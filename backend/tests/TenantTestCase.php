@@ -118,7 +118,13 @@ abstract class TenantTestCase extends TestCase
     protected function tokenFor(User $user, string $client = 'web', ?Tenant $tenant = null): string
     {
         $tenant ??= $this->tenant;
-        return $tenant->id.'~'.$this->inTenant(fn () => $user->createToken($client)->plainTextToken, $tenant);
+        return $tenant->id.'~'.$this->inTenant(function () use ($user, $client) {
+            // Web staff tokens are only valid from a bound IP; tests call from 127.0.0.1.
+            if (\App\Support\LoginIpGuard::applies($user, $client)) {
+                \App\Support\LoginIpGuard::allowAndRecord($user, '127.0.0.1');
+            }
+            return $user->createToken($client)->plainTextToken;
+        }, $tenant);
     }
 
     protected function actingAsTenantUser(User $user, string $client = 'web', ?Tenant $tenant = null): static

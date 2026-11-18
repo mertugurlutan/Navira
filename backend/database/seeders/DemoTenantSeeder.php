@@ -36,7 +36,7 @@ class DemoTenantSeeder extends Seeder
 
         foreach ($firms as $code => [$name, $users]) {
             // create(): firma veritabanını açar ve tenant migration'larını çalıştırır
-            $tenant = Tenant::find($code) ?? Tenant::create(['id' => $code, 'name' => $name, 'status' => 'active']);
+            $tenant = Tenant::find($code) ?? \App\Support\AdminDatabase::run(fn () => Tenant::create(['id' => $code, 'name' => $name, 'status' => 'active']));
 
             $tenant->run(function () use ($users) {
                 foreach ($users as $row) {

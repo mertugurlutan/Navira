@@ -19,9 +19,10 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
     // tenant.token: firma veritabanına geçer, sonra auth:sanctum oturumu doğrular
-    Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class])->group(function () {
+    Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class, \App\Http\Middleware\EnforceLoginIp::class])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::put('me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
         Route::post('device-tokens', [DeviceTokenController::class, 'store'])->middleware('throttle:10,1');
         Route::delete('device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:10,1');
 
@@ -55,10 +56,14 @@ Route::prefix('v1')->group(function () {
         Route::put('finance/jobs/{id}', [FinanceController::class, 'update']);
         Route::post('finance/jobs/{id}/route-estimate', [FinanceController::class, 'routeEstimate'])->middleware('throttle:10,1');
 
+        Route::get('company/settings', [\App\Http\Controllers\Api\CompanySettingsController::class, 'show']);
+        Route::put('company/settings', [\App\Http\Controllers\Api\CompanySettingsController::class, 'update']);
         Route::get('company/users', [CompanyUserController::class, 'index']);
         Route::post('company/users', [CompanyUserController::class, 'store']);
         Route::put('company/users/{id}', [CompanyUserController::class, 'update']);
         Route::delete('company/users/{id}', [CompanyUserController::class, 'destroy']);
+        Route::get('company/users/{id}/login-ips', [CompanyUserController::class, 'loginIps']);
+        Route::delete('company/users/{id}/login-ips', [CompanyUserController::class, 'resetLoginIps']);
     });
 });
 
@@ -70,5 +75,7 @@ Route::prefix('platform/v1')->group(function () {
         Route::get('tenants', [PlatformTenantController::class, 'index']);
         Route::post('tenants', [PlatformTenantController::class, 'store'])->middleware('throttle:3,1');
         Route::put('tenants/{id}', [PlatformTenantController::class, 'update']);
+        Route::get('tenants/{id}/admins', [PlatformTenantController::class, 'admins']);
+        Route::delete('tenants/{id}/users/{userId}/login-ips', [PlatformTenantController::class, 'resetLoginIps']);
     });
 });

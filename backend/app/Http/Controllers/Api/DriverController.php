@@ -8,6 +8,7 @@ use App\Models\Job;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\AccountRules;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -50,11 +51,12 @@ class DriverController extends Controller
     public function store(Request $request)
     {
         $this->staffOnly($request);
+        AccountRules::normalizeRequest($request, 'username');
         $data = $request->validate([
-            'username' => ['required', 'string', 'max:100', Rule::unique('users', 'username')],
+            'username' => ['required', ...AccountRules::username(), Rule::unique('users', 'username')],
             'name' => 'required|string|max:120',
             'phone' => 'nullable|string|max:40',
-            'password' => 'required|string|min:8|max:200',
+            'password' => ['required', 'string', AccountRules::password()],
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
         ]);
         if (!empty($data['vehicle_id']) && !\App\Models\Vehicle::whereKey($data['vehicle_id'])->where('is_active', true)->exists()) {
@@ -87,11 +89,12 @@ class DriverController extends Controller
     {
         $this->staffOnly($request);
         $driver = Driver::with('user')->findOrFail($id);
+        AccountRules::normalizeRequest($request, 'username');
         $data = $request->validate([
-            'username' => ['sometimes', 'required', 'string', 'max:100', Rule::unique('users', 'username')->ignore($driver->user_id)],
+            'username' => ['sometimes', 'required', ...AccountRules::username(), Rule::unique('users', 'username')->ignore($driver->user_id)],
             'name' => 'sometimes|required|string|max:120',
             'phone' => 'sometimes|nullable|string|max:40',
-            'password' => 'sometimes|nullable|string|min:8|max:200',
+            'password' => ['sometimes', 'nullable', 'string', AccountRules::password()],
             'is_active' => 'sometimes|boolean',
             'vehicle_id' => 'sometimes|nullable|integer|exists:vehicles,id',
         ]);
@@ -116,6 +119,10 @@ class DriverController extends Controller
             }
             if ($userData) {
                 $driver->user->update($userData);
+            }
+            // Password reset or deactivation ends every session of that user.
+            if (isset($userData['password']) || ($userData['is_active'] ?? true) === false) {
+                $driver->user->tokens()->delete();
             }
             if (array_key_exists('vehicle_id', $data)) {
                 $driver->update(['current_vehicle_id' => $data['vehicle_id']]);
@@ -156,6 +163,7 @@ class DriverController extends Controller
         }
         DB::transaction(function () use ($driver) {
             $driver->user->update(['is_active' => false]);
+            $driver->user->tokens()->delete();
             $driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
         });
         return response()->json(['ok' => true]);

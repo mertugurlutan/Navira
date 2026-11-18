@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Artius Transfer App</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <main class="login"><div class="lc">
@@ -19,21 +19,10 @@
     <button class="btn" type="submit">Giriş yap</button>
   </form>
   <a class="platform-entry" href="platform.html">Artius platform yönetimi</a>
+  <a class="legal-link" href="gizlilik.html">KVKK aydınlatma metni</a>
 </div></main>
 <script src="config.js?v=5"></script>
 <script src="common.js?v=5"></script>
-<script>
-const go = role => location.replace(['operator', 'company_admin'].includes(role) ? 'ops.html' : 'driver.html');
-if (SESSION?.token) go(SESSION.role);
-document.getElementById('f').onsubmit = async e => {
-  e.preventDefault();
-  const button = e.currentTarget.querySelector('button[type="submit"]');
-  button.disabled = true;
-  document.getElementById('e').textContent = '';
-  try { const session = await login(document.getElementById('u').value, document.getElementById('p').value); go(session.role); }
-  catch (error) { document.getElementById('e').textContent = error.message; }
-  finally { button.disabled = false; }
-};
-</script>
+<script src="login.js?v=1"></script>
 </body>
 </html>

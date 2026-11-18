@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\AccountRules;
+use App\Support\LoginIpGuard;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -32,11 +34,12 @@ class CompanyUserController extends Controller
     public function store(Request $request)
     {
         $this->adminOnly($request);
+        AccountRules::normalizeRequest($request, 'username');
         $data = $request->validate([
-            'username' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/i', Rule::unique('users', 'username')],
+            'username' => ['required', ...AccountRules::username(), Rule::unique('users', 'username')],
             'name' => 'required|string|max:120',
             'phone' => 'nullable|string|max:40',
-            'password' => 'required|string|min:8|max:200',
+            'password' => ['required', 'string', AccountRules::password()],
             'role' => 'required|in:operator,driver',
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
         ]);
@@ -76,11 +79,12 @@ class CompanyUserController extends Controller
         if (!in_array($user->role, ['operator', 'driver'], true)) {
             abort(response()->json(['code' => 'protected_user', 'message' => 'Firma yöneticisi hesabı bu ekrandan değiştirilemez.'], 409));
         }
+        AccountRules::normalizeRequest($request, 'username');
         $data = $request->validate([
-            'username' => ['sometimes', 'required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/i', Rule::unique('users', 'username')->ignore($user->id)],
+            'username' => ['sometimes', 'required', ...AccountRules::username(), Rule::unique('users', 'username')->ignore($user->id)],
             'name' => 'sometimes|required|string|max:120',
             'phone' => 'sometimes|nullable|string|max:40',
-            'password' => 'sometimes|nullable|string|min:8|max:200',
+            'password' => ['sometimes', 'nullable', 'string', AccountRules::password()],
             'is_active' => 'sometimes|boolean',
         ]);
         if (array_key_exists('is_active', $data) && !$data['is_active'] && $user->role === 'driver') {
@@ -106,8 +110,10 @@ class CompanyUserController extends Controller
                 $data['username'] = mb_strtolower(trim($data['username']));
             }
             $user->update($data);
-            if (array_key_exists('is_active', $data) && !$data['is_active']) {
+            if (isset($data['password']) || (array_key_exists('is_active', $data) && !$data['is_active'])) {
                 $user->tokens()->delete();
+            }
+            if (array_key_exists('is_active', $data) && !$data['is_active']) {
                 if ($user->driver) {
                     $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
                 }
@@ -137,6 +143,20 @@ class CompanyUserController extends Controller
                 $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
             }
         });
+        return response()->json(['ok' => true]);
+    }
+
+    public function loginIps(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        return response()->json(['data' => LoginIpGuard::list(User::findOrFail($id)), 'max' => LoginIpGuard::MAX_IPS]);
+    }
+
+    // Admins may reset their own list too; the current web session then ends and they sign in again.
+    public function resetLoginIps(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        LoginIpGuard::reset(User::findOrFail($id));
         return response()->json(['ok' => true]);
     }
 

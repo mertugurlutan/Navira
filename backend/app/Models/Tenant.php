@@ -13,7 +13,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     // tenants tablosundaki gerçek sütunlar (diğerleri data json alanına gider)
     public static function getCustomColumns(): array
     {
-        return ['id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone'];
+        return ['id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone', 'data_retention_months'];
     }
 
     public function isActive(): bool

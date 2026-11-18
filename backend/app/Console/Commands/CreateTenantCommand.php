@@ -41,7 +41,7 @@ class CreateTenantCommand extends Command
         ], [
             'code' => ['required', 'regex:/^[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$/'],
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/'],
+            'username' => ['required', ...\App\Support\AccountRules::username()],
             'adminName' => ['required', 'string', 'max:120'],
             'maxDrivers' => ['required', 'integer', 'min:1', 'max:10000'],
             'maxUsers' => ['required', 'integer', 'min:1', 'max:10000'],
@@ -69,7 +69,7 @@ class CreateTenantCommand extends Command
 
         try {
             // TenantCreated pipeline creates the database and runs tenant migrations synchronously.
-            $tenant = Tenant::create([
+            $tenant = \App\Support\AdminDatabase::run(fn () => Tenant::create([
                 'id' => $code,
                 'name' => trim((string) $this->argument('name')),
                 'status' => 'active',
@@ -77,7 +77,7 @@ class CreateTenantCommand extends Command
                 'max_drivers' => $maxDrivers,
                 'max_users' => $maxUsers,
                 'timezone' => $timezone,
-            ]);
+            ]));
 
             $tenant->run(function () use ($username, $adminName, $password): void {
                 User::create([
@@ -90,7 +90,7 @@ class CreateTenantCommand extends Command
             });
         } catch (Throwable $exception) {
             try {
-                Tenant::query()->whereKey($code)->first()?->delete();
+                \App\Support\AdminDatabase::run(fn () => Tenant::query()->whereKey($code)->first()?->delete());
             } catch (Throwable $cleanupException) {
                 report($cleanupException);
                 $this->warn('Firma kaydı temizlenemedi; merkezi tenants tablosu ve veritabanı adını elle kontrol edin.');

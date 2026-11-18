@@ -15,8 +15,8 @@ if command -v composer >/dev/null 2>&1; then
   composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 fi
 
-"$PHP" artisan migrate --force             # central DB (tenants, platform)
-"$PHP" artisan tenants:migrate --force     # every firm DB
+"$PHP" artisan config:clear                # migrations must see current .env
+"$PHP" artisan db:migrate-all --force      # central + every firm DB, admin DB account
 "$PHP" artisan config:cache
 "$PHP" artisan route:cache
 "$PHP" artisan queue:restart || true       # workers pick up new code

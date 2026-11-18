@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use App\Support\AccountRules;
+use App\Support\AdminDatabase;
+use App\Support\LoginIpGuard;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -15,18 +18,19 @@ class PlatformTenantController extends Controller
     public function index()
     {
         return response()->json(['data' => Tenant::query()->orderBy('name')->get([
-            'id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone',
+            'id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone', 'data_retention_months',
         ])]);
     }
 
     public function store(Request $request)
     {
+        AccountRules::normalizeRequest($request, 'code', 'admin_username');
         $data = $request->validate([
             'code' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$/', Rule::unique('tenants', 'id')],
             'name' => 'required|string|max:255',
-            'admin_username' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/i'],
+            'admin_username' => ['required', ...AccountRules::username()],
             'admin_name' => 'required|string|max:120',
-            'admin_password' => 'required|string|min:8|max:200',
+            'admin_password' => ['required', 'string', AccountRules::password()],
             'max_users' => 'required|integer|min:1|max:10000',
             'max_drivers' => 'required|integer|min:1|max:10000',
             'timezone' => 'required|timezone',
@@ -35,7 +39,7 @@ class PlatformTenantController extends Controller
         $username = mb_strtolower(trim($data['admin_username']));
         $tenant = null;
         try {
-            $tenant = Tenant::create([
+            $tenant = AdminDatabase::run(fn () => Tenant::create([
                 'id' => $code,
                 'name' => trim($data['name']),
                 'status' => 'active',
@@ -43,7 +47,7 @@ class PlatformTenantController extends Controller
                 'max_drivers' => $data['max_drivers'],
                 'max_users' => $data['max_users'],
                 'timezone' => $data['timezone'],
-            ]);
+            ]));
             $tenant->run(function () use ($username, $data): void {
                 User::create([
                     'username' => $username,
@@ -54,7 +58,7 @@ class PlatformTenantController extends Controller
                 ]);
             });
         } catch (Throwable $exception) {
-            try { $tenant?->delete(); } catch (Throwable $cleanupException) { report($cleanupException); }
+            try { AdminDatabase::run(fn () => $tenant?->delete()); } catch (Throwable $cleanupException) { report($cleanupException); }
             report($exception);
             abort(response()->json(['code' => 'tenant_creation_failed', 'message' => 'Firma oluşturulamadı; uygulama logunu kontrol edin.'], 500));
         }
@@ -73,6 +77,7 @@ class PlatformTenantController extends Controller
             'max_users' => 'sometimes|required|integer|min:1|max:10000',
             'max_drivers' => 'sometimes|required|integer|min:1|max:10000',
             'timezone' => 'sometimes|required|timezone',
+            'data_retention_months' => 'sometimes|nullable|integer|min:1|max:240',
         ]);
 
         if (isset($data['max_users']) || isset($data['max_drivers'])) {
@@ -91,6 +96,22 @@ class PlatformTenantController extends Controller
         }
 
         $tenant->update($data);
-        return response()->json(['data' => $tenant->fresh()->only(['id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone'])]);
+        return response()->json(['data' => $tenant->fresh()->only(['id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone', 'data_retention_months'])]);
+    }
+
+    // Company admins locked out by the IP rule are unlocked here (they cannot reach their own panel).
+    public function admins(string $id)
+    {
+        $tenant = Tenant::findOrFail($id);
+        $admins = $tenant->run(fn () => User::where('role', 'company_admin')->orderBy('id')->get(['id', 'username', 'name', 'is_active'])
+            ->map(fn (User $user) => $user->only(['id', 'username', 'name', 'is_active']) + ['login_ips' => LoginIpGuard::list($user)])->all());
+        return response()->json(['data' => $admins]);
+    }
+
+    public function resetLoginIps(string $id, int $userId)
+    {
+        $tenant = Tenant::findOrFail($id);
+        $tenant->run(fn () => LoginIpGuard::reset(User::findOrFail($userId)));
+        return response()->json(['ok' => true]);
     }
 }

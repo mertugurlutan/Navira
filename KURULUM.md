@@ -14,7 +14,7 @@ phpMyAdmin'i açıp `artius_central` adında boş bir veritabanı oluştur. Kara
 
 ```bash
 cd ~/Desktop/transfer-frontend/backend
-/opt/lampp/bin/php artisan migrate
+/opt/lampp/bin/php artisan db:migrate-all
 ```
 
 Bu komut merkezi `tenants` tablosunu oluşturur. Tenant tabloları `database/migrations/tenant/` altındadır ve yeni bir firma kaydında `TenantCreated` event pipeline'ı tarafından sırayla çalıştırılır: önce veritabanı oluşturulur, sonra migration yapılır. Pipeline senkron çalışacak şekilde ayarlı.
@@ -67,7 +67,7 @@ Testler MariaDB'ye dokunmaz: merkezi DB bellekte SQLite, her test için geçici 
 
 ## Zamanlayıcı (scheduler)
 
-Şoför yola çıkış hatırlatmaları ve periyodik bakım işleri Laravel zamanlayıcısıyla çalışır. Sunucuda uygulama kullanıcısının crontab'ına (`crontab -e`) şu satır eklenir:
+Periyodik işler Laravel zamanlayıcısıyla çalışır: şoför yola çıkış hatırlatması (her dakika), süresi dolmuş oturum anahtarlarının silinmesi (`tokens:prune-expired`, her gün), KVKK anonimleştirmesi (`privacy:anonymize`, her gün) ve readiness kontrolü için bir heartbeat. Sunucuda uygulama kullanıcısının crontab'ına (`crontab -e`) şu satır eklenir:
 
 ```cron
 * * * * * cd /srv/artius/backend && php artisan schedule:run >> /dev/null 2>&1
@@ -75,9 +75,49 @@ Testler MariaDB'ye dokunmaz: merkezi DB bellekte SQLite, her test için geçici 
 
 Yerelde aynı işi ayrı bir terminalde `/opt/lampp/bin/php artisan schedule:work` yapar. Planlanan görevler: `/opt/lampp/bin/php artisan schedule:list`.
 
+## Kuyruk
+
+Bildirim gönderimi gibi dış servis çağrıları kuyruğa alınır; API isteği Expo'yu beklemez. Üretimde `QUEUE_CONNECTION=database`. Kuyruk kayıtları her zaman **merkezi** DB'deki `queue_jobs` tablosuna yazılır (firma DB'lerindeki `jobs` tablosu transfer işleridir, karıştırılmamalı). İşçi `deploy/artius-queue.service` systemd birimiyle sürekli çalışır. Yerelde `.env` içinde `QUEUE_CONNECTION=sync` kalabilir; işler anında çalışır.
+
 ## Dağıtım (deploy)
 
-Her kod güncellemesinden sonra sunucuda `scripts/deploy.sh` çalıştırılır (`PHP=/opt/lampp/bin/php scripts/deploy.sh` ile PHP yolu verilebilir). Betik uygulamayı bakım moduna alır, merkezi **ve tüm firma** migration'larını çalıştırır, config/route önbelleğini yeniler, kuyruk işçilerini yeniden başlatır ve `app:production-readiness` kontrolünü yapar. `tenants:migrate` atlanırsa yeni sütunları kullanan istekler `Unknown column` hatasıyla düşer (12 Kasım loglarındaki `route_distance_km` hatası bu yüzdendi).
+Her kod güncellemesinden sonra sunucuda `scripts/deploy.sh` çalıştırılır (`PHP=/opt/lampp/bin/php scripts/deploy.sh` ile PHP yolu verilebilir). Betik uygulamayı bakım moduna alır, merkezi **ve tüm firma** migration'larını admin DB hesabıyla çalıştırır (`db:migrate-all`), config/route önbelleğini yeniler, kuyruk işçilerini yeniden başlatır ve `app:production-readiness` kontrolünü yapar. Firma migration'ları atlanırsa yeni sütunları kullanan istekler `Unknown column` hatasıyla düşer (12 Kasım loglarındaki `route_distance_km` hatası bu yüzdendi).
+
+## Veritabanı hesapları
+
+Üretimde üç ayrı MariaDB hesabı kullanılır; `deploy/db-users.sql` parolalar değiştirilip root ile bir kez çalıştırılır:
+
+- `artius_app` (`DB_USERNAME`): API'nin günlük bağlantısı; yalnızca veri okur/yazar, tablo ya da veritabanı oluşturamaz/silemez.
+- `artius_admin` (`DB_ADMIN_CONNECTION=mysql_admin`, `DB_ADMIN_USERNAME`): migration, yeni firma DB'si açma ve firma silme. Uygulama bu hesabı yalnız bu işlemler sırasında kullanır.
+- `artius_backup`: yalnız okuma; `scripts/backup.sh` için.
+
+Migration'lar `php artisan db:migrate-all --force` ile (merkezi + tüm firmalar, admin hesabıyla) çalıştırılır; `scripts/deploy.sh` bunu yapar.
+
+## Yedekleme ve geri yükleme
+
+- `scripts/backup.sh`: merkezi DB, tüm `tenant*` DB'leri ve `backend/storage/app` (araç gideri fişleri) için sıkıştırılmış, SHA-256 doğrulamalı bir yedek seti oluşturur; `RETENTION_DAYS` (varsayılan 14) günden eski setleri siler. Başarılı her çalışmada `BACKUP_DIR/last_success` yazılır; `.env` içindeki `BACKUP_LAST_SUCCESS_FILE` bu dosyayı gösterirse readiness kontrolü yedeğin 26 saatten eski olmadığını doğrular. Uzak depo henüz seçilmedi; seçildiğinde `BACKUP_POST_HOOK` ile set dışarı kopyalanır.
+- `scripts/restore-test.sh`: son seti geçici `restoretest_*` DB'lerine yükler, tablo sayılarını canlıyla karşılaştırır ve siler. Haftada bir çalıştırılmalı.
+- `scripts/restore.sh <set> <db>`: tek bir DB'yi yedekten geri yükler (onay ister; önce `php artisan down`).
+
+```cron
+30 2 * * *  MYSQL_DEFAULTS_FILE=/etc/artius/backup.cnf BACKUP_DIR=/var/backups/artius /srv/artius/scripts/backup.sh
+0  4 * * 0  MYSQL_DEFAULTS_FILE=/etc/artius/admin.cnf  BACKUP_DIR=/var/backups/artius /srv/artius/scripts/restore-test.sh
+```
+
+`/etc/artius/*.cnf` dosyaları `[client]` altında `user=` ve `password=` içerir, izni `600` olur. Yerel XAMPP'ta: `MYSQL=/opt/lampp/bin/mysql MYSQLDUMP=/opt/lampp/bin/mysqldump MYSQL_USER=root BACKUP_DIR=~/artius-backups scripts/backup.sh`.
+
+## Güvenlik kuralları
+
+- **Şifre değişikliği:** kullanıcı kendi şifresini `PUT /api/v1/me/password` ile değiştirir (mevcut şifre gerekir); diğer cihazlardaki oturumları kapanır. Yönetici/operasyon bir kullanıcının şifresini sıfırlarsa o kullanıcının tüm oturumları kapanır.
+- **IP kısıtı:** web'den giren operasyon ve firma yöneticisi hesapları en fazla 2 farklı IP adresinden kullanılabilir; ilk iki adres otomatik kaydedilir. Firma yöneticisi `DELETE /api/v1/company/users/{id}/login-ips` ile sıfırlar; kilitlenen firma yöneticisini platform yöneticisi açar. Mobil uygulama ve şoförler muaftır. Sunucu bir proxy/yük dengeleyici arkasındaysa `TRUSTED_PROXIES` ayarlanmalıdır, yoksa tüm istemciler proxy IP'siyle görünür.
+- **Kullanıcı adları:** küçük harf, rakam, `.`, `_`, `-`; harf/rakamla başlar. `@` ve boşluk içeremez.
+- **CSP:** sayfalarda inline script/stil yoktur. Laravel yanıtları `Content-Security-Policy` başlığını taşır; statik dosyalar için web sunucusuna `deploy/nginx-security-headers.conf` eklenir.
+
+## KVKK
+
+- Firma yöneticisi `PUT /api/v1/company/settings` ile kişisel veri saklama süresini (ay) belirler; platform yöneticisi de değiştirebilir. Süre dolan tamamlanmış/iptal/no-show işlerde yolcu adı, telefonu, uçuş no ve notlar her gece anonimleştirilir; tutar ve tarih gibi mali veriler kalır. Süre tanımlı değilse hiçbir şey silinmez ve readiness kontrolü uyarır.
+- Kişisel veri içeren dışa aktarmalar (ör. e-posta raporu) firma DB'sindeki `personal_data_access_logs` tablosuna kim/ne zaman/hangi IP ile kaydedilir.
+- `gizlilik.html` aydınlatma metni **taslaktır**; `[DOLDURULACAK]` alanları veri sorumlusu ve hukuk danışmanı tarafından tamamlanmalıdır.
 
 ## Yapı ve ayarlar
 
@@ -127,10 +167,10 @@ Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindek
 - MariaDB yalnızca sunucu tarafında kalır. `artius_central` firma kayıtlarını; `tenant<kısa-kod>` veritabanları firmaların kullanıcı, araç, şoför, iş ve oturum verilerini tutar. Telefon uygulaması veritabanına doğrudan bağlanamaz.
 - Veritabanı portu internete açılmaz; yalnızca uygulama sunucusu erişir. Günlük yedekler uygulama sunucusundan ayrı bir depoda tutulur ve geri yükleme düzenli olarak denenir.
 - Üretimde bu dosyadaki XAMPP/root ayarları kullanılmaz. Sunucuda `backend/.env.production.example` örnek alınarak gerçek `.env` oluşturulur; `APP_DEBUG=false`, benzersiz `APP_KEY`, güçlü veritabanı parolaları ve `APP_URL=https://...` ayarlanır. Gerçek `.env` yedek depolarına veya kaynak koduna eklenmez.
-- Yayından önce `cd backend && php artisan app:production-readiness` çalıştırılır. Komut uygulama ayarlarını denetler; güvenlik duvarı, TLS sonlandırması, veritabanı yedekleri ve DB kullanıcı izinlerini sunucu tarafında ayrıca kontrol etmek gerekir.
+- Yayından önce ve her deploy sonrasında `cd backend && php artisan app:production-readiness` çalıştırılır. Uygulama ayarlarını, DB hesap yetkilerini, bekleyen merkezi/firma migration'larını, kuyruğu, zamanlayıcının çalıştığını, yedeğin tazeliğini, CSP'yi ve KVKK saklama süresini denetler. FAIL satırı varsa yayına çıkılmaz. Güvenlik duvarı, TLS sonlandırması ve yedeklerin uzak kopyası sunucu tarafında ayrıca kontrol edilir.
 - API tokenları 30 gün sonra geçersiz olur. Mobil uygulama tokenı iOS Keychain / Android Keystore üzerinden Expo SecureStore ile saklar. Üretim derlemesi HTTPS olmayan API adresini reddeder.
 - Web ve mobil adres araması doğrudan Google'a gitmez; Laravel API sunucu tarafındaki `GOOGLE_PLACES_API_KEY` ile istekleri proxy'ler. Genel adres araması için Google Cloud Places API (New) anahtarı `backend/.env` içine konur; anahtar uygulama dosyalarına eklenmez. Places istekleri kullanıma göre ücretlendirilebilir; anahtarı etkinleştirmeden önce API kısıtlaması, kota ve bütçe uyarısı ayarla. Anahtar eklenene kadar Antalya'daki kayıtlı demo noktaları seçilebilir.
-- Yeni firma açma/silme işlemi veritabanı oluşturma/silme yetkisi gerektirir. Üretim kurulumu öncesinde bu yönetim yetkisini günlük API bağlantısından ayırmak gerekir; API'nin kullandığı DB hesabına tüm veritabanlarını silme yetkisi verilmemelidir. Mevcut onboarding komutu bu ayrım yapılmadan canlıda kullanılmaya hazır sayılmaz.
+- Yeni firma açma/silme işlemi veritabanı oluşturma/silme yetkisi gerektirir; bu yetki yalnız `artius_admin` hesabındadır (bkz. "Veritabanı hesapları"). API'nin günlük hesabı veritabanı veya tablo silemez.
 - Üretim sunucusu, alan adı, TLS ve yedekleme sağlayıcısı henüz seçilmedi. Bu nedenle üretim veritabanını açma ve gerçek firma verisini taşıma adımı beklemede; sağlayıcı belirlendiğinde `artius_central` ve firma DB'leri sunucuda oluşturulup migration ile kurulacak.
 
 Mobil önizleme derlemesi için Expo hesabı gerekir. Android ve iOS yayın paketleri EAS Build ile üretilebilir; mağaza hesapları ve API'nin HTTPS adresi belli olduktan sonra `mobile/eas.json` ve uygulama kimlikleri kesinleştirilmelidir. Bu aşamadaki `com.artius.transfer` kimliklerinin mağazada uygunluğu ayrıca kontrol edilmelidir.

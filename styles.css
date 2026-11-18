@@ -234,3 +234,15 @@ input[type=file]{font-size:12px;padding:9px}
 .finance-history-event div{color:var(--mute);clear:both}
 @media(max-width:420px){.finance-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:440px){.report-email-form{grid-template-columns:1fr}.report-email-form .warn{grid-column:auto}}
+
+/* Utility classes replacing inline style="" attributes (CSP has no 'unsafe-inline'). */
+.grow { flex: 1; }
+.row-between { display: flex; justify-content: space-between; align-items: center; }
+.fw-normal { font-weight: 500; }
+.mb-16 { margin-bottom: 16px; }
+.td-actions { text-align: right; white-space: nowrap; }
+.float-right { float: right; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.legal { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; line-height: 1.6; }
+.legal h2 { margin-top: 28px; font-size: 1.1rem; }
+.legal-link { display: block; margin-top: 10px; font-size: .85rem; text-align: center; }

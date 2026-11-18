@@ -27,7 +27,7 @@ function render() {
     .sort((a, b) => a.pt.localeCompare(b.pt));
   const cnt = f => S.jobs.filter(j => f(j)).length;
   m.innerHTML = `<div class="bar"><div><h1>Bugünün işleri</h1><div class="mute">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn" id="add">Yeni iş ekle</button></div>
-  <div class="stats" style="margin-bottom:16px">
+  <div class="stats mb-16">
     <div class="stat"><b>${S.jobs.length}</b><span class="mute">toplam</span></div>
     <div class="stat"><b>${cnt(j => ['on_the_way', 'arrived', 'picked_up'].includes(j.status))}</b><span class="mute">devam ediyor</span></div>
     <div class="stat"><b>${cnt(j => ['created', 'rejected'].includes(j.status))}</b><span class="mute">şoför bekliyor</span></div>
@@ -299,7 +299,7 @@ function listPage(title, heads, rows, add) {
   return `<div class="bar"><h1>${title}</h1><button class="btn" data-add="${add[0]}">${add[1]}</button></div><div class="tw"><table class="ct"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 function crudPage(v) {
-  const act = (t, id, active = true) => `<td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-e="${t}" data-id="${id}">Düzenle</button> <button class="btn ghost sm" data-d="${t}" data-id="${id}">${active ? 'Devre dışı' : 'Etkinleştir'}</button></td>`;
+  const act = (t, id, active = true) => `<td class="td-actions"><button class="btn ghost sm" data-e="${t}" data-id="${id}">Düzenle</button> <button class="btn ghost sm" data-d="${t}" data-id="${id}">${active ? 'Devre dışı' : 'Etkinleştir'}</button></td>`;
   const m = $('view');
   m.innerHTML = v === 'drivers'
     ? listPage('Şoförler', ['Ad', 'Telefon', 'Araç', 'İş', ''], S.drivers.map(d => { const x = vOf(d.id);
@@ -361,10 +361,10 @@ function openJob(id) {
   const j = S.jobs.find(x => x.id === id); if (!j) return; openId = id;
   const d = $('drawer'), locked = ['completed', 'cancelled', 'no_show'].includes(j.status);
   const editable = ['created', 'assigned', 'rejected'].includes(j.status) && ['operator', 'company_admin'].includes(SESSION.role);
-  d.innerHTML = `<button class="btn ghost sm" id="x" style="float:right">Kapat</button>
+  d.innerHTML = `<button class="btn ghost sm" id="x" class="float-right">Kapat</button>
   <h2>${esc(j.code)}</h2><div>${badge(j.status)}</div>
   ${editable ? '<div class="blk"><button class="btn ghost" id="edit-transfer">Transferi düzenle</button></div>' : ''}
-  <div class="blk"><div class="times" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+  <div class="blk"><div class="times grid-2">
     <div class="tb"><small>Alış saati</small><strong>${j.pt}</strong></div><div class="tb dl"><small>En geç bırakış</small><strong>${j.dl}</strong></div></div></div>
   <div class="blk"><div class="route">
     <div class="stop"><small class="mute">Nereden</small><div>${esc(j.from)}</div>${navLinks(j.from, j.fromC)}</div>

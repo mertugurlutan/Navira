@@ -9,7 +9,13 @@ use Illuminate\Support\Facades\Log;
 
 class ExpoPushService
 {
+    /** Queue the assignment push (see SendJobAssignedPush). */
     public function jobAssigned(Job $job): void
+    {
+        \App\Jobs\SendJobAssignedPush::dispatch((int) $job->id);
+    }
+
+    public function sendJobAssigned(Job $job): void
     {
         $this->sendToDriver($job, 'Yeni transfer atandı', $job->code.' · '.($job->pickup_at?->timezone(tenant('timezone') ?: 'Europe/Istanbul')->format('H:i') ?? ''), 'job_assigned');
     }

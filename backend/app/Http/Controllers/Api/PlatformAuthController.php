@@ -15,7 +15,7 @@ class PlatformAuthController extends Controller
     {
         $data = $request->validate(['username' => 'required|string|max:100', 'password' => 'required|string|max:200']);
         $user = PlatformUser::where('username', mb_strtolower(trim($data['username'])))->where('is_active', true)->first();
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (!$user || !Hash::check($data['password'], $user->password) || !$user->isPlatformAdmin()) {
             return response()->json(['code' => 'invalid_credentials', 'message' => 'Kullanıcı adı veya şifre hatalı.'], 401);
         }
 
@@ -27,7 +27,7 @@ class PlatformAuthController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        return response()->json(['token' => $plain, 'user' => $user->only(['id', 'username', 'name'])]);
+        return response()->json(['token' => $plain, 'user' => $user->only(['id', 'username', 'name', 'role'])]);
     }
 
     public function me(Request $request)

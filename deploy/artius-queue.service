@@ -1,0 +1,17 @@
+# systemd unit for the queue worker (push notifications etc.).
+#   sudo cp deploy/artius-queue.service /etc/systemd/system/ && sudo systemctl enable --now artius-queue
+# Adjust User and paths to the server layout. scripts/deploy.sh runs queue:restart; systemd restarts the worker.
+[Unit]
+Description=Artius Transfer queue worker
+After=network.target mariadb.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/artius/backend
+ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

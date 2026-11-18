@@ -15,4 +15,12 @@ class HealthTest extends TestCase
     {
         $this->get('/up')->assertOk();
     }
+
+    public function test_responses_carry_content_security_policy(): void
+    {
+        $csp = $this->get('/up')->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self'", $csp);
+        $this->assertStringNotContainsString('unsafe-inline', $csp);
+        $this->assertStringContainsString("frame-ancestors 'none'", $csp);
+    }
 }

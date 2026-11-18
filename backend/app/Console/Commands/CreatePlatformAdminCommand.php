@@ -15,7 +15,7 @@ class CreatePlatformAdminCommand extends Command
     {
         $username = mb_strtolower(trim((string) $this->argument('username')));
         $name = trim((string) $this->argument('name'));
-        if (!preg_match('/^[a-z0-9._-]{1,100}$/', $username) || $name === '' || mb_strlen($name) > 120) {
+        if (!preg_match(\App\Support\AccountRules::USERNAME_PATTERN, $username) || $name === '' || mb_strlen($name) > 120) {
             $this->error('Kullanıcı adı veya ad geçersiz.');
             return self::FAILURE;
         }

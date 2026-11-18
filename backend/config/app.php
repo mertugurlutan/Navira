@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Comma separated proxy IPs/CIDRs in front of the app (or '*'); empty = trust none.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

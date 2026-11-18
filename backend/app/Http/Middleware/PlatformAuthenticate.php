@@ -21,8 +21,8 @@ class PlatformAuthenticate
             ->where('token_hash', hash('sha256', $bearer))
             ->where('expires_at', '>', now())
             ->first();
-        $user = $token ? PlatformUser::whereKey($token->platform_user_id)->where('is_active', true)->first() : null;
-        if (!$user) {
+        $user = $token ? PlatformUser::whereKey($token->platform_user_id)->first() : null;
+        if (!$user?->isPlatformAdmin()) {
             return response()->json(['code' => 'unauthenticated', 'message' => 'Platform oturumu geçersiz veya süresi dolmuş.'], 401);
         }
 

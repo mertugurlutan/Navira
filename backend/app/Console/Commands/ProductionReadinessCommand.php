@@ -2,59 +2,162 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Tenant;
+use App\Support\AdminDatabase;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
+/**
+ * Pre-launch / post-deploy check. FAIL = must be fixed before going live (exit code 1).
+ * WARN = works, but a feature is degraded or an operational duty is unverified.
+ */
 class ProductionReadinessCommand extends Command
 {
     protected $signature = 'app:production-readiness';
-    protected $description = 'Check the application configuration before production deployment';
+    protected $description = 'Check configuration, database, queue, scheduler, backups and privacy settings before production';
+
+    private bool $failed = false;
+
+    private function check(string $label, bool $passed, string $level = 'fail', ?string $hint = null): void
+    {
+        if ($passed) {
+            $this->line("<fg=green>PASS</> {$label}");
+            return;
+        }
+        if ($level === 'warn') {
+            $this->line("<fg=yellow>WARN</> {$label}".($hint ? " — {$hint}" : ''));
+            return;
+        }
+        $this->failed = true;
+        $this->line("<fg=red>FAIL</> {$label}".($hint ? " — {$hint}" : ''));
+    }
+
+    private function safely(callable $probe, mixed $fallback = false): mixed
+    {
+        try {
+            return $probe();
+        } catch (\Throwable) {
+            return $fallback;
+        }
+    }
 
     private function logLevelIsSafe(): bool
     {
         $name = (string) config('logging.default');
         $channel = config('logging.channels.'.$name, []);
         $names = ($channel['driver'] ?? null) === 'stack' ? ($channel['channels'] ?? []) : [$name];
-
         foreach ($names as $channelName) {
             if (in_array(strtolower((string) config('logging.channels.'.$channelName.'.level', 'debug')), ['debug', 'trace'], true)) {
                 return false;
             }
         }
-
         return true;
+    }
+
+    private function isRealSecret(string $value, int $min = 24): bool
+    {
+        return strlen($value) >= $min && !str_contains($value, 'REPLACE_WITH');
+    }
+
+    /** Migration names on disk that are not recorded in the given connection's migrations table. */
+    private function pendingMigrations(string $path, ?string $connection = null): array
+    {
+        $files = collect(glob($path.'/*.php'))->map(fn ($file) => basename($file, '.php'));
+        $ran = DB::connection($connection)->table('migrations')->pluck('migration');
+        return $files->diff($ran)->values()->all();
+    }
+
+    /** True when the API account cannot create/alter/drop (MySQL/MariaDB only). */
+    private function apiAccountHasNoDdl(): ?bool
+    {
+        if (!in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return null;
+        }
+        $grants = collect(DB::select('SHOW GRANTS FOR CURRENT_USER()'))->map(fn ($row) => strtoupper((string) array_values((array) $row)[0]));
+        return !$grants->contains(fn ($grant) => str_contains($grant, 'ALL PRIVILEGES') || preg_match('/\b(CREATE|DROP|ALTER)\b(?! ROUTINE)/', $grant));
     }
 
     public function handle(): int
     {
-        $checks = [
-            'APP_ENV is production' => app()->environment('production'),
-            'APP_DEBUG is disabled' => !config('app.debug'),
-            'APP_URL uses HTTPS and a real domain' => str_starts_with((string) config('app.url'), 'https://') && !str_contains((string) config('app.url'), 'example.com'),
-            'APP_KEY is configured' => str_starts_with((string) config('app.key'), 'base64:') && strlen((string) config('app.key')) >= 40,
-            'Database driver is MySQL or MariaDB' => in_array(config('database.default'), ['mysql', 'mariadb'], true),
-            'Database username is not root' => config('database.connections.'.config('database.default').'.username') !== 'root',
-            'Database password is set and not a placeholder' => strlen((string) config('database.connections.'.config('database.default').'.password')) >= 24 && !str_contains((string) config('database.connections.'.config('database.default').'.password'), 'REPLACE_WITH'),
-            'Google Places API key is configured' => strlen((string) config('services.google_places.key')) >= 20 && !str_contains((string) config('services.google_places.key'), 'REPLACE_WITH'),
-            'Session cookies require HTTPS' => (bool) config('session.secure'),
-            'Session data is encrypted' => (bool) config('session.encrypt'),
-            'API token lifetime is 30 days or less' => (int) config('sanctum.expiration') > 0 && (int) config('sanctum.expiration') <= 43200,
-            'Log level is not debug' => $this->logLevelIsSafe(),
-        ];
+        $default = (string) config('database.default');
+        $db = 'database.connections.'.$default;
 
-        $failed = false;
-        foreach ($checks as $label => $passed) {
-            $passed ? $this->line("<fg=green>PASS</> {$label}") : $this->error("FAIL {$label}");
-            $failed = $failed || !$passed;
+        $this->info('Uygulama');
+        $this->check('APP_ENV is production', app()->environment('production'));
+        $this->check('APP_DEBUG is disabled', !config('app.debug'));
+        $this->check('APP_URL uses HTTPS and a real domain', str_starts_with((string) config('app.url'), 'https://') && !str_contains((string) config('app.url'), 'example.com'));
+        $this->check('APP_KEY is configured', str_starts_with((string) config('app.key'), 'base64:') && strlen((string) config('app.key')) >= 40);
+        $this->check('Log level is not debug', $this->logLevelIsSafe());
+        $this->check('Session cookies require HTTPS', (bool) config('session.secure'));
+        $this->check('Session data is encrypted', (bool) config('session.encrypt'));
+        $this->check('API token lifetime is 30 days or less', (int) config('sanctum.expiration') > 0 && (int) config('sanctum.expiration') <= 43200);
+        $csp = (string) config('security.csp');
+        $this->check('Content-Security-Policy is strict', str_contains($csp, "script-src 'self'") && !str_contains($csp, 'unsafe-inline') && !str_contains($csp, 'unsafe-eval'));
+        $this->check('Trusted proxies configured (real client IP for IP rule and rate limits)', (bool) config('app.trusted_proxies'), 'warn', 'TLS/proxy arkasındaysa TRUSTED_PROXIES ayarlanmazsa herkes proxy IP\'siyle görünür');
+        $this->check('Storage is writable', is_writable(storage_path('app')) && is_writable(storage_path('logs')));
+
+        $this->info('Veritabanı');
+        $this->check('Database driver is MySQL or MariaDB', in_array($default, ['mysql', 'mariadb'], true));
+        $this->check('Database username is not root', config($db.'.username') !== 'root');
+        $this->check('Database password is set and not a placeholder', $this->isRealSecret((string) config($db.'.password')));
+        $connected = $this->safely(fn () => (bool) DB::connection()->getPdo());
+        $this->check('Database connection works', $connected);
+        $admin = AdminDatabase::connection();
+        $this->check('Separate admin DB connection for migrations/onboarding (DB_ADMIN_CONNECTION)', $admin && config("database.connections.{$admin}.username") !== config($db.'.username'));
+        if ($connected) {
+            $noDdl = $this->safely(fn () => $this->apiAccountHasNoDdl(), false);
+            $this->check('API DB account has no CREATE/ALTER/DROP rights', $noDdl !== false, 'fail', 'deploy/db-users.sql');
+            $central = $this->safely(fn () => $this->pendingMigrations(database_path('migrations'), $admin), ['?']);
+            $this->check('Central migrations are up to date', $central === [], 'fail', $central ? implode(', ', $central) : null);
+
+            $tenantPath = database_path('migrations/tenant');
+            $behind = [];
+            $retentionMissing = [];
+            foreach ($this->safely(fn () => Tenant::all(), collect()) as $tenant) {
+                $pending = $this->safely(fn () => $tenant->run(fn () => $this->pendingMigrations($tenantPath)), ['?']);
+                if ($pending) $behind[] = $tenant->id;
+                if (!$tenant->data_retention_months) $retentionMissing[] = $tenant->id;
+            }
+            $this->check('Every firm DB is migrated (db:migrate-all)', !$behind, 'fail', $behind ? implode(', ', $behind) : null);
+            $this->check('KVKK retention period set for every firm', !$retentionMissing, 'warn', $retentionMissing ? implode(', ', $retentionMissing) : null);
         }
 
-        if ($failed) {
-            $this->newLine();
-            $this->warn('Üretim ayarlarını düzeltin ve önbelleği temizleyip yeniden kontrol edin: php artisan config:clear');
-            return self::FAILURE;
+        $this->info('Kuyruk ve zamanlayıcı');
+        $queue = (string) config('queue.default');
+        $this->check('Queue is asynchronous (not sync)', !in_array($queue, ['sync', 'null'], true));
+        if ($queue === 'database' && $connected) {
+            $qc = config('queue.connections.database.connection');
+            $qt = (string) config('queue.connections.database.table');
+            $this->check('Queue table is on the central DB and not named "jobs"', $qt !== 'jobs' && $this->safely(fn () => Schema::connection($qc)->hasTable($qt)));
+            $stuck = $this->safely(fn () => DB::connection($qc)->table($qt)->where('available_at', '<', now()->subMinutes(10)->getTimestamp())->count(), 0);
+            $this->check('No queued work older than 10 minutes (queue:work running)', $stuck === 0, 'fail', "{$stuck} bekleyen iş");
+            $failedJobs = $this->safely(fn () => DB::connection(config('queue.failed.database'))->table((string) config('queue.failed.table'))->count(), 0);
+            $this->check('No failed queue jobs', $failedJobs === 0, 'warn', "{$failedJobs} başarısız iş: php artisan queue:failed");
         }
+        $heartbeat = $this->safely(fn () => Cache::get('scheduler:last_run'), null);
+        $this->check('Scheduler ran in the last 5 minutes (cron schedule:run)', $heartbeat && Carbon::parse($heartbeat)->gt(now()->subMinutes(5)));
+
+        $this->info('Yedekleme');
+        $marker = (string) config('backup.last_success_file');
+        $fresh = $marker && is_readable($marker) && Carbon::parse(trim((string) file_get_contents($marker)))->gt(now()->subHours((int) config('backup.max_age_hours')));
+        $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
+
+        $this->info('Dış servisler');
+        $mailer = (string) config('mail.default');
+        $this->check('Mail is configured (reports by e-mail)', !in_array($mailer, ['log', 'array'], true) && config('mail.from.address') !== 'hello@example.com', 'warn');
+        $this->check('Google Places API key is configured', $this->isRealSecret((string) config('services.google_places.key'), 20));
+        $this->check('Google Routes API key is configured', $this->isRealSecret((string) config('services.google_routes.key'), 20), 'warn', 'mesafe elle girilir');
+        $this->check('Expo push access token is configured', $this->isRealSecret((string) config('services.expo_push.access_token'), 20), 'warn', 'Expo "enhanced security" açıksa zorunlu');
 
         $this->newLine();
-        $this->info('Temel uygulama kontrolleri geçti. Sunucu güvenlik duvarı, TLS, yedekleme ve DB yetkilerini ayrıca doğrulayın.');
+        if ($this->failed) {
+            $this->error('Üretime hazır değil. FAIL satırlarını düzeltin, sonra: php artisan config:clear && php artisan app:production-readiness');
+            return self::FAILURE;
+        }
+        $this->info('Kontroller geçti. Güvenlik duvarı, TLS ve yedeklerin uzak kopyasını sunucu tarafında ayrıca doğrulayın.');
         return self::SUCCESS;
     }
 }

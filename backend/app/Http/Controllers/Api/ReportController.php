@@ -135,6 +135,7 @@ class ReportController extends Controller
             report($exception);
             abort(response()->json(['code' => 'mail_send_failed', 'message' => 'E-posta gönderilemedi. SMTP ayarlarını ve alıcı adresini kontrol edin.'], 502));
         }
+        \App\Support\PersonalDataLog::record($request, 'report_email', count($rows), $input['date'].' → '.$input['email']);
         return response()->json(['ok' => true, 'message' => 'Rapor e-postayla gönderildi.']);
     }
 }
