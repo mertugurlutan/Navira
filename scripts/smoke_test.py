@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Artius Transfer API duman testi (ek paket gerekmez).
-Kullanım:  python3 smoke_test.py [http://localhost:8000]
+Kullanım:  python3 scripts/smoke_test.py [http://localhost:8000]
 Önce:      php artisan serve  ve  php artisan db:seed --class=DemoTenantSeeder
 """
 import json
@@ -40,7 +40,7 @@ def check(name, cond, detail=''):
         print('  HATA  ' + name + ('  ->  ' + str(detail) if detail else ''))
 
 
-def login(user, client='mobile', pw='1234'):
+def login(user, client='mobile', pw='demo1234'):
     return call('POST', '/auth/login', {'username': user, 'password': pw, 'client': client})
 
 

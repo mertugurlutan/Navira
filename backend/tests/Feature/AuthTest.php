@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TenantTestCase;
+
+class AuthTest extends TenantTestCase
+{
+    public function test_user_can_log_in_with_username_at_tenant(): void
+    {
+        $user = $this->makeUser('operator', ['username' => 'ayse']);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'username' => 'Ayse@'.strtoupper($this->tenant->id), 'password' => 'secret-pass-1', 'client' => 'web',
+        ]);
+
+        $response->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonPath('tenant.code', $this->tenant->id);
+        $this->assertStringStartsWith($this->tenant->id.'~', $response->json('token'));
+    }
+
+    public function test_wrong_password_and_unknown_tenant_look_the_same(): void
+    {
+        $this->makeUser('operator', ['username' => 'ayse']);
+
+        $wrong = $this->postJson('/api/v1/auth/login', ['username' => 'ayse@'.$this->tenant->id, 'password' => 'nope', 'client' => 'web']);
+        $unknown = $this->postJson('/api/v1/auth/login', ['username' => 'ayse@yokboylefirma', 'password' => 'nope', 'client' => 'web']);
+
+        $wrong->assertStatus(401)->assertJsonPath('code', 'invalid_credentials');
+        $unknown->assertStatus(401)->assertJsonPath('code', 'invalid_credentials');
+    }
+
+    public function test_inactive_user_cannot_log_in(): void
+    {
+        $this->makeUser('operator', ['username' => 'pasif', 'is_active' => false]);
+
+        $this->postJson('/api/v1/auth/login', ['username' => 'pasif@'.$this->tenant->id, 'password' => 'secret-pass-1', 'client' => 'web'])
+            ->assertStatus(401);
+    }
+
+    public function test_suspended_tenant_blocks_existing_tokens(): void
+    {
+        $user = $this->makeUser('operator');
+        $this->actingAsTenantUser($user);
+        $this->tenant->update(['status' => 'suspended']);
+
+        $this->getJson('/api/v1/me')->assertStatus(403)->assertJsonPath('code', 'tenant_suspended');
+    }
+
+    public function test_token_from_one_tenant_does_not_work_in_another(): void
+    {
+        $other = $this->createTenant();
+        $user = $this->makeUser('operator');
+        [, $plain] = explode('~', $this->tokenFor($user), 2);
+
+        $this->withToken($other->id.'~'.$plain)->getJson('/api/v1/me')->assertStatus(401);
+    }
+
+    public function test_logout_revokes_current_token(): void
+    {
+        $user = $this->makeUser('operator');
+        $token = $this->tokenFor($user);
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/me')->assertStatus(401);
+    }
+}

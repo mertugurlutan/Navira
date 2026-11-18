@@ -21,18 +21,17 @@ Bu komut merkezi `tenants` tablosunu oluşturur. Tenant tabloları `database/mig
 
 ## 3. Demo firma (isteğe bağlı)
 
-Yalnızca yerel geliştirme için iki demo firmayı ve kullanıcıları oluşturur:
+Yalnızca yerel geliştirme için iki demo firmayı, kullanıcıları ve şoför araçlarını oluşturur (`db:seed` de aynı işi yapar; production ortamında çalışmayı reddeder):
 
 ```bash
-/opt/lampp/bin/php artisan db:seed --class=DemoTenantSeeder
+/opt/lampp/bin/php artisan db:seed
 ```
 
-Demo kullanıcılarının parolası `1234`:
+Demo kullanıcılarının parolası `demo1234`:
 
-- `operasyon@akdeniz` (operasyon)
-- `emre@akdeniz`, `selim@akdeniz` (şoför)
-- `operasyon@lara` (operasyon)
-- `can@lara` (şoför)
+- `yonetici@akdeniz`, `yonetici@lara` (firma yöneticisi)
+- `operasyon@akdeniz`, `operasyon@lara` (operasyon)
+- `emre@akdeniz`, `selim@akdeniz`, `can@lara` (şoför)
 
 Bu hesapları canlı ortamda kullanma.
 
@@ -56,6 +55,29 @@ cd ~/Desktop/transfer-frontend/backend
 ```
 
 Tarayıcıda `http://127.0.0.1:8000/` adresini aç. Sağlık kontrolü `http://127.0.0.1:8000/up`, API girişi `http://127.0.0.1:8000/api/v1/auth/login`.
+
+## Testler
+
+```bash
+cd ~/Desktop/transfer-frontend/backend
+/opt/lampp/bin/php artisan test
+```
+
+Testler MariaDB'ye dokunmaz: merkezi DB bellekte SQLite, her test için geçici bir tenant SQLite dosyası açılıp silinir (`tests/TenantTestCase.php`). Çalışan bir sunucuya karşı uçtan uca kontrol için `python3 scripts/smoke_test.py http://127.0.0.1:8000` (önce demo verisi yüklenmeli).
+
+## Zamanlayıcı (scheduler)
+
+Şoför yola çıkış hatırlatmaları ve periyodik bakım işleri Laravel zamanlayıcısıyla çalışır. Sunucuda uygulama kullanıcısının crontab'ına (`crontab -e`) şu satır eklenir:
+
+```cron
+* * * * * cd /srv/artius/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Yerelde aynı işi ayrı bir terminalde `/opt/lampp/bin/php artisan schedule:work` yapar. Planlanan görevler: `/opt/lampp/bin/php artisan schedule:list`.
+
+## Dağıtım (deploy)
+
+Her kod güncellemesinden sonra sunucuda `scripts/deploy.sh` çalıştırılır (`PHP=/opt/lampp/bin/php scripts/deploy.sh` ile PHP yolu verilebilir). Betik uygulamayı bakım moduna alır, merkezi **ve tüm firma** migration'larını çalıştırır, config/route önbelleğini yeniler, kuyruk işçilerini yeniden başlatır ve `app:production-readiness` kontrolünü yapar. `tenants:migrate` atlanırsa yeni sütunları kullanan istekler `Unknown column` hatasıyla düşer (12 Kasım loglarındaki `route_distance_km` hatası bu yüzdendi).
 
 ## Yapı ve ayarlar
 
