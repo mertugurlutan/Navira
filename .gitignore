@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+._*
+
+# Local tooling / caches
+.tools/
+
+# Secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies
+node_modules/
+vendor/

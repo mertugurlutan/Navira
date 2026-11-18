@@ -1,0 +1,74 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DriverController;
+use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\CompanyUserController;
+use App\Http\Controllers\Api\FinanceController;
+use App\Http\Controllers\Api\PlatformAuthController;
+use App\Http\Controllers\Api\PlatformTenantController;
+use App\Http\Middleware\PlatformAuthenticate;
+use App\Http\Controllers\Api\JobController;
+use App\Http\Controllers\Api\PlaceController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\VehicleController;
+use App\Http\Controllers\Api\VehicleExpenseController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function () {
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    // tenant.token: firma veritabanına geçer, sonra auth:sanctum oturumu doğrular
+    Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class])->group(function () {
+        Route::get('me', [AuthController::class, 'me']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::post('device-tokens', [DeviceTokenController::class, 'store'])->middleware('throttle:10,1');
+        Route::delete('device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:10,1');
+
+        Route::get('places/autocomplete', [PlaceController::class, 'autocomplete'])->middleware('throttle:60,1');
+        Route::get('places/details/{placeId}', [PlaceController::class, 'details'])->middleware('throttle:60,1');
+
+        Route::get('jobs', [JobController::class, 'index']);
+        Route::post('jobs', [JobController::class, 'store']);
+        Route::put('jobs/{id}', [JobController::class, 'update']);
+        Route::post('jobs/{id}/assign', [JobController::class, 'assign']);
+        Route::post('jobs/{id}/remind-driver', [JobController::class, 'remindDriver'])->middleware('throttle:6,1');
+        Route::post('jobs/{id}/status', [JobController::class, 'status']);
+
+        Route::get('drivers', [DriverController::class, 'index']);
+        Route::post('drivers', [DriverController::class, 'store']);
+        Route::put('drivers/{id}', [DriverController::class, 'update']);
+        Route::delete('drivers/{id}', [DriverController::class, 'destroy']);
+
+        Route::get('vehicles', [VehicleController::class, 'index']);
+        Route::post('vehicles', [VehicleController::class, 'store']);
+        Route::put('vehicles/{id}', [VehicleController::class, 'update']);
+        Route::delete('vehicles/{id}', [VehicleController::class, 'destroy']);
+        Route::get('vehicle-expenses', [VehicleExpenseController::class, 'index']);
+        Route::post('vehicle-expenses', [VehicleExpenseController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('vehicle-expenses/{id}/receipt', [VehicleExpenseController::class, 'receipt']);
+
+        Route::get('reports/daily', [ReportController::class, 'daily']);
+        Route::post('reports/daily/email', [ReportController::class, 'emailDaily'])->middleware('throttle:5,1');
+        Route::get('finance/jobs', [FinanceController::class, 'index']);
+        Route::get('finance/jobs/{id}/history', [FinanceController::class, 'history']);
+        Route::put('finance/jobs/{id}', [FinanceController::class, 'update']);
+        Route::post('finance/jobs/{id}/route-estimate', [FinanceController::class, 'routeEstimate'])->middleware('throttle:10,1');
+
+        Route::get('company/users', [CompanyUserController::class, 'index']);
+        Route::post('company/users', [CompanyUserController::class, 'store']);
+        Route::put('company/users/{id}', [CompanyUserController::class, 'update']);
+        Route::delete('company/users/{id}', [CompanyUserController::class, 'destroy']);
+    });
+});
+
+Route::prefix('platform/v1')->group(function () {
+    Route::post('auth/login', [PlatformAuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::middleware(PlatformAuthenticate::class)->group(function () {
+        Route::get('me', [PlatformAuthController::class, 'me']);
+        Route::post('auth/logout', [PlatformAuthController::class, 'logout']);
+        Route::get('tenants', [PlatformTenantController::class, 'index']);
+        Route::post('tenants', [PlatformTenantController::class, 'store'])->middleware('throttle:3,1');
+        Route::put('tenants/{id}', [PlatformTenantController::class, 'update']);
+    });
+});

@@ -1,0 +1,114 @@
+# Artius Transfer — yerel backend
+
+Backend, Laravel 12 + Sanctum + `stancl/tenancy` ile `backend/` klasöründe kurulu. Her firmanın kullanıcı, araç, şoför, iş ve token tabloları kendi MariaDB veritabanında bulunur. Merkezi `artius_central` veritabanında yalnızca tenant kayıtları ve Laravel'in merkezi altyapı tabloları tutulur.
+
+Ön yüz dosyaları geliştirme sırasında `backend/public/` altındaki symlink'lerle sunulur. Böylece arayüz ve API aynı origin'de çalışır; `config.js` API adresi `/api/v1` olarak ayarlı.
+
+## 1. XAMPP ve veritabanı
+
+XAMPP MariaDB'yi başlat. XAMPP yönetim penceresinden MySQL'i başlatabilir veya terminalde `sudo /opt/lampp/lampp start` çalıştırabilirsin. Apache bu projeyi sunmak için gerekli değil; Laravel geliştirme sunucusu kullanılıyor.
+
+phpMyAdmin'i açıp `artius_central` adında boş bir veritabanı oluştur. Karakter seti `utf8mb4` olsun. Yerel `.env` XAMPP varsayılanı olan `root` / boş parola ile bu DB'ye bağlanacak.
+
+## 2. Merkezi tabloları oluştur
+
+```bash
+cd ~/Desktop/transfer-frontend/backend
+/opt/lampp/bin/php artisan migrate
+```
+
+Bu komut merkezi `tenants` tablosunu oluşturur. Tenant tabloları `database/migrations/tenant/` altındadır ve yeni bir firma kaydında `TenantCreated` event pipeline'ı tarafından sırayla çalıştırılır: önce veritabanı oluşturulur, sonra migration yapılır. Pipeline senkron çalışacak şekilde ayarlı.
+
+## 3. Demo firma (isteğe bağlı)
+
+Yalnızca yerel geliştirme için iki demo firmayı ve kullanıcıları oluşturur:
+
+```bash
+/opt/lampp/bin/php artisan db:seed --class=DemoTenantSeeder
+```
+
+Demo kullanıcılarının parolası `1234`:
+
+- `operasyon@akdeniz` (operasyon)
+- `emre@akdeniz`, `selim@akdeniz` (şoför)
+- `operasyon@lara` (operasyon)
+- `can@lara` (şoför)
+
+Bu hesapları canlı ortamda kullanma.
+
+## 4. Gerçek firma oluştur
+
+Yetkili sistem yöneticisi yeni firma için şu komutu çalıştırır. İlk yönetici parolası terminalde gizli istenir:
+
+```bash
+/opt/lampp/bin/php artisan tenants:onboard acme "Acme Transfer" admin "Firma Yöneticisi" --max-drivers=20 --timezone=Europe/Istanbul
+```
+
+Komut ayrı tenant DB'sini ve tablolarını kurar, `company_admin` hesabını ekler. Kullanıcı `admin@acme` ile giriş yapar. DB isimleri `config/tenancy.php` içindeki `database.prefix` ayarına göre oluşur (`tenantacme`). XAMPP MySQL kullanıcısının tenant DB'lerini oluşturma yetkisi olmalı.
+
+Bir tenant kapatılırken merkezi kaydı silmek o firmanın DB'sini de `TenantDeleted` pipeline'ıyla siler. Bu işlem geri alınamaz; önce yedek al.
+
+## 5. Uygulamayı aç
+
+```bash
+cd ~/Desktop/transfer-frontend/backend
+/opt/lampp/bin/php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Tarayıcıda `http://127.0.0.1:8000/` adresini aç. Sağlık kontrolü `http://127.0.0.1:8000/up`, API girişi `http://127.0.0.1:8000/api/v1/auth/login`.
+
+## Yapı ve ayarlar
+
+- Merkezi migration: `backend/database/migrations/`
+- Firma migration'ları: `backend/database/migrations/tenant/`
+- API rotaları: `backend/routes/api.php`
+- Tenant açma komutu: `backend/app/Console/Commands/CreateTenantCommand.php`
+- Tenant oluşturma/silme ve DB geçiş event'leri: `backend/app/Providers/TenancyServiceProvider.php`
+- DB bağlantısı: `backend/.env`; canlı ortama taşırken `APP_DEBUG=false`, güçlü DB kimlik bilgileri ve ayrı DB yetkili kullanıcı ayarla.
+
+Bu XAMPP kurulumu yalnızca yerel geliştirme içindir. Proje henüz canlı sunucuya dağıtılmadı.
+
+## Mobil uygulama (Android ve iOS)
+
+`mobile/` tek Expo / React Native uygulamasıdır; aynı kaynak kod iki platformda derlenir. Firma yöneticisi ve operasyon personeli tarih seçerek işleri görüntüler, transfer oluşturur/düzenler, şoför ve araç kayıtlarını yönetir, şoför atar ve işi iptal eder. Yalnız firma yöneticisi günlük rapor ve ayrı gelir/gider alanını görür; bu alanda transfer geliri, Google Routes tahmini mesafesi, yakıt tüketimi/fiyatı ve diğer giderler tutulur. Yöneticiler operasyon ve şoför kullanıcılarını açıp devre dışı bırakabilir. Şoför kendisine atanmış işleri görür, alış/bırakış noktalarını haritada açar ve yalnızca iş durumunu günceller. Transfer bilgilerini API tarafında yalnızca operasyon personeli ve firma yöneticisi değiştirebilir; şoför kabul ettikten sonra iş kilitlenir. Firma başına etkin kullanıcı terminal kotası tüm rolleri sayar; ayrıca etkin şoför kotası uygulanır. API oturumu cihazın güvenli anahtar deposunda tutulur. Uygulama hiçbir veritabanı adresi, kullanıcı adı veya parolası taşımaz.
+
+Yerel geliştirme:
+
+```bash
+cd ~/Desktop/transfer-frontend/mobile
+cp .env.example .env
+# .env içindeki IP'yi bu bilgisayarın yerel ağ IP'siyle değiştir.
+npm install
+npx expo start
+```
+
+Expo'dan önce ikinci bir terminalde backend'i yerel ağa aç:
+
+```bash
+cd ~/Desktop/transfer-frontend/backend
+/opt/lampp/bin/php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindeki adres bilgisayarın yerel ağ IP'si olmalı, telefon ve bilgisayar aynı ağda bulunmalı; modemden port yönlendirmesi yapma. Telefonda Expo Go ile QR kodu açılabilir; gerçek anlık bildirimler için Expo projesi kimliği, Android FCM ve iOS APNs kimlik bilgileri ile development build gerekir. Bunun için mağazaya yayın yapmak gerekmez; bu kimlik bilgileri henüz tanımlı değilse bildirim teslimi kurulmuş sayılmaz.
+
+
+### Firma ve platform yöneticisi
+
+- `/platform.html` yalnızca Artius platform yöneticilerine ait giriş alanıdır; müşteri firma oturumlarından ayrıdır. İlk platform yöneticisini central veritabanında `cd backend && /opt/lampp/bin/php artisan migrate` sonrasında `/opt/lampp/bin/php artisan platform:admin kullaniciadi "Ad Soyad"` ile oluştur; parola terminalde gizli sorulur.
+- Platform yöneticisi bu ekrandan firma ve ilk firma yöneticisini oluşturur, firma durumunu ve kullanıcı/şoför limitlerini değiştirir. Her müşteri kendi tenant veritabanında kalır. Firma kullanıcı kotası firma yöneticisini de kapsar.
+- Google Maps üzerinden sürüş mesafesi Google Routes API ile alınır. `GOOGLE_ROUTES_API_KEY` yalnız backend `.env` dosyasına konur; Routes API ve billing etkin olmalıdır. İstekler kullanıma göre ücretlendirilebilir; Google Cloud kota sınırı koy. Anahtar yoksa mesafe manuel girilebilir.
+- Yeni finans alanı ve kullanıcı kotası tenant migration'larıyla açılır: `cd backend && /opt/lampp/bin/php artisan tenants:migrate`.
+
+### Canlı sistem mimarisi ve güvenlik
+
+- XAMPP geliştirme içindir; internete açık üretim sunucusu değildir. Üretimde HTTPS sertifikalı bir Linux sunucuda Laravel API çalışır. Mobil uygulamalar bu API'ye bağlanır.
+- MariaDB yalnızca sunucu tarafında kalır. `artius_central` firma kayıtlarını; `tenant<kısa-kod>` veritabanları firmaların kullanıcı, araç, şoför, iş ve oturum verilerini tutar. Telefon uygulaması veritabanına doğrudan bağlanamaz.
+- Veritabanı portu internete açılmaz; yalnızca uygulama sunucusu erişir. Günlük yedekler uygulama sunucusundan ayrı bir depoda tutulur ve geri yükleme düzenli olarak denenir.
+- Üretimde bu dosyadaki XAMPP/root ayarları kullanılmaz. Sunucuda `backend/.env.production.example` örnek alınarak gerçek `.env` oluşturulur; `APP_DEBUG=false`, benzersiz `APP_KEY`, güçlü veritabanı parolaları ve `APP_URL=https://...` ayarlanır. Gerçek `.env` yedek depolarına veya kaynak koduna eklenmez.
+- Yayından önce `cd backend && php artisan app:production-readiness` çalıştırılır. Komut uygulama ayarlarını denetler; güvenlik duvarı, TLS sonlandırması, veritabanı yedekleri ve DB kullanıcı izinlerini sunucu tarafında ayrıca kontrol etmek gerekir.
+- API tokenları 30 gün sonra geçersiz olur. Mobil uygulama tokenı iOS Keychain / Android Keystore üzerinden Expo SecureStore ile saklar. Üretim derlemesi HTTPS olmayan API adresini reddeder.
+- Web ve mobil adres araması doğrudan Google'a gitmez; Laravel API sunucu tarafındaki `GOOGLE_PLACES_API_KEY` ile istekleri proxy'ler. Genel adres araması için Google Cloud Places API (New) anahtarı `backend/.env` içine konur; anahtar uygulama dosyalarına eklenmez. Places istekleri kullanıma göre ücretlendirilebilir; anahtarı etkinleştirmeden önce API kısıtlaması, kota ve bütçe uyarısı ayarla. Anahtar eklenene kadar Antalya'daki kayıtlı demo noktaları seçilebilir.
+- Yeni firma açma/silme işlemi veritabanı oluşturma/silme yetkisi gerektirir. Üretim kurulumu öncesinde bu yönetim yetkisini günlük API bağlantısından ayırmak gerekir; API'nin kullandığı DB hesabına tüm veritabanlarını silme yetkisi verilmemelidir. Mevcut onboarding komutu bu ayrım yapılmadan canlıda kullanılmaya hazır sayılmaz.
+- Üretim sunucusu, alan adı, TLS ve yedekleme sağlayıcısı henüz seçilmedi. Bu nedenle üretim veritabanını açma ve gerçek firma verisini taşıma adımı beklemede; sağlayıcı belirlendiğinde `artius_central` ve firma DB'leri sunucuda oluşturulup migration ile kurulacak.
+
+Mobil önizleme derlemesi için Expo hesabı gerekir. Android ve iOS yayın paketleri EAS Build ile üretilebilir; mağaza hesapları ve API'nin HTTPS adresi belli olduktan sonra `mobile/eas.json` ve uygulama kimlikleri kesinleştirilmelidir. Bu aşamadaki `com.artius.transfer` kimliklerinin mağazada uygunluğu ayrıca kontrol edilmelidir.

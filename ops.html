@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operasyon paneli</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css?v=10">
+</head>
+<body>
+<div class="app">
+  <header class="topbar"><div><b id="co"></b><div class="mute" id="usr"></div></div><button class="btn ghost sm" id="logout">Çıkış yap</button></header>
+  <nav class="side" aria-label="Ana menü">
+    <div class="brand">Transfer Panel</div>
+    <div class="co">Akdeniz VIP Transfer</div>
+    <a href="#jobs" data-v="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>İşler</a>
+    <a href="#drivers" data-v="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Şoförler</a>
+    <a href="#vehicles" data-v="vehicles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h14l2 5v4H3z"/><path d="M7 19v-3M17 19v-3M3 12h18"/></svg>Araçlar</a>
+    <a href="#reports" data-v="reports" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>Raporlar</a>
+    <a href="#finance" data-v="finance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>Finans</a>
+    <a href="#users" data-v="users" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 2.5-5.5 6.5-5.5s6.5 2 6.5 5.5M17 8h5M19.5 5.5v5"/></svg>Kullanıcılar</a>
+    <div class="grow"></div>
+  </nav>
+  <main class="main" id="view"></main>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="İş detayı"></aside>
+
+<dialog id="dlg">
+  <h2>Yeni iş</h2>
+  <form class="form" id="nf" method="dialog">
+    <label class="ac">Alış noktası<input name="from" data-addr required autocomplete="off" placeholder="Otel, havalimanı veya açık adres yazın"></label>
+    <label class="ac">Bırakış noktası<input name="to" data-addr required autocomplete="off" placeholder="Otel, havalimanı veya açık adres yazın"></label>
+    <div class="two">
+      <label class="ac">Alış saati<input name="pt" data-time data-plus="dl" required autocomplete="off" inputmode="numeric" placeholder="14:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="SS:DD biçiminde, örn. 14:30"></label>
+      <label class="ac">En geç bırakış<input name="dl" data-time required autocomplete="off" inputmode="numeric" placeholder="15:45" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="SS:DD biçiminde, örn. 15:45"></label>
+    </div>
+    <div class="two">
+      <label>Müşteri adı<input name="name" required></label>
+      <label>Telefon<input name="phone" type="tel" placeholder="+90"></label>
+    </div>
+    <div class="two">
+      <label>Yolcu sayısı<input name="pax" type="number" min="1" value="2"></label>
+      <label>Uçuş no<input name="flight" placeholder="TK 2412"></label>
+    </div>
+    <label>Şoför<select name="driver"></select></label>
+    <div class="warn" id="geo" hidden></div>
+    <div class="acts">
+      <button class="btn ghost" type="button" id="cancel">Vazgeç</button>
+      <button class="btn" type="submit">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="vehicle-expense-dialog"><h2>Araç gideri ekle</h2><form class="form" id="vehicle-expense-form">
+  <label>Araç<select name="vehicle_id" required></select></label>
+  <div class="two"><label>Kayıt türü<select name="type"><option value="fuel">Yakıt</option><option value="maintenance">Bakım</option><option value="insurance">Sigorta</option><option value="toll">Otoyol / otopark</option><option value="wash">Yıkama</option><option value="repair">Onarım</option><option value="other">Diğer</option></select></label><label>Kategori<input name="category" required maxlength="60" value="Yakıt"></label></div>
+  <label>Açıklama<input name="description" maxlength="255" placeholder="Örn. motor yağı değişimi"></label>
+  <label>Ödenen tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+  <div id="fuel-expense-fields" class="two"><label>Alınan yakıt (L)<input name="liters" type="number" min="0.01" step="0.01" required></label><label>Km sayacı<input name="odometer_km" type="number" min="0" step="0.1" required></label></div>
+  <p id="fuel-expense-hint" class="mute">Tüketim hesabı için her yakıt alımını depoyu doldurduktan sonra kaydedin.</p>
+  <div class="two"><label>Tarih<input name="date" type="date" required></label><label>Saat<input name="time" type="time" required></label></div>
+  <label>Fiş / fatura (JPG, PNG, WEBP veya PDF; en fazla 8 MB)<input name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+  <div class="warn" id="vehicle-expense-error" hidden></div>
+  <div class="acts"><button class="btn ghost" type="button" id="vehicle-expense-cancel">Vazgeç</button><button class="btn" type="submit">Kaydı ekle</button></div>
+</form></dialog>
+
+<dialog id="edd"><h2 id="edt"></h2><form class="form" id="edf" method="dialog"></form></dialog>
+<dialog id="edit-job-dialog"><h2>Transferi düzenle</h2><form class="form" id="edit-job-form">
+  <label class="ac">Alış noktası<input name="from" data-addr required autocomplete="off"></label>
+  <label class="ac">Bırakış noktası<input name="to" data-addr required autocomplete="off"></label>
+  <div class="two"><label>Alış tarihi<input name="pickupDate" type="date" required></label><label>Alış saati<input name="pt" type="time" required></label></div>
+  <div class="two"><label>Bırakış tarihi<input name="deadlineDate" type="date" required></label><label>En geç bırakış<input name="dl" type="time" required></label></div>
+  <div class="two"><label>Müşteri adı<input name="name" required maxlength="120"></label><label>Telefon<input name="phone" type="tel" maxlength="40"></label></div>
+  <div class="two"><label>Yolcu sayısı<input name="pax" type="number" min="1" max="60" required></label><label>Bagaj sayısı<input name="luggage" type="number" min="0" max="60" required></label></div>
+  <label>Uçuş no<input name="flight" maxlength="20"></label><label>Operasyon notu<textarea name="notes" maxlength="1000" rows="3"></textarea></label>
+  <div class="warn" id="edit-job-error" hidden></div>
+  <div class="acts"><button class="btn ghost" type="button" id="edit-job-cancel">Vazgeç</button><button class="btn" type="submit">Değişiklikleri kaydet</button></div>
+</form></dialog>
+<dialog id="fndlg"><h2 id="fnt">İş mali detayları</h2><form class="form" id="fnf">
+  <label>Transfer geliri (₺)<input name="price" type="number" min="0" step="0.01"></label>
+  <label>Rota mesafesi (km)<input name="distance" type="number" min="0" step="0.01"></label>
+  <button class="btn ghost" type="button" id="fnroute">Google Maps'ten tahmini mesafeyi al</button>
+  <div class="two"><label>Yakıt (litre)<input name="fuel" type="number" min="0" step="0.01"></label><label>Yakıt litre fiyatı (₺)<input name="fuelPrice" type="number" min="0" step="0.01"></label></div>
+  <label>Diğer giderler (₺)<input name="other" type="number" min="0" step="0.01"></label>
+  <label>Gider notu<input name="note" maxlength="500"></label>
+  <section class="payment-fields"><h3>Tahsilat</h3><label>Tahsil edilen toplam (₺)<input name="paidAmount" type="number" min="0" step="0.01"></label><label>Ödeme yöntemi<select name="paymentMethod"><option value="">Belirtilmedi</option><option value="cash">Nakit</option><option value="card">Kart</option><option value="bank">Banka havalesi</option><option value="online">Çevrimiçi</option><option value="other">Diğer</option></select></label><label>Tahsilat notu<input name="paymentNote" maxlength="500"></label></section>
+  <div id="fnsummary" class="mute" aria-live="polite"></div>
+  <section class="finance-history"><h3>Değişiklik geçmişi</h3><div id="finance-history-list" class="mute" aria-live="polite">Geçmiş yükleniyor…</div></section>
+  <div class="acts"><button class="btn ghost" type="button" id="fncancel">Vazgeç</button><button class="btn" type="submit">Kaydet</button></div>
+</form></dialog>
+<dialog id="udlg"><h2>Kullanıcı ekle</h2><form class="form" id="uf">
+  <label>Kullanıcı türü<select name="role"><option value="operator">Operasyon</option><option value="driver">Şoför</option></select></label>
+  <label>Kullanıcı adı<input name="username" required autocomplete="off"></label>
+  <label>Ad soyad<input name="name" required></label>
+  <label>Telefon<input name="phone" type="tel"></label>
+  <label>İlk şifre<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+  <label id="user-vehicle-row" hidden>Araç<select name="vehicle_id"></select></label>
+  <div class="acts"><button class="btn ghost" type="button" id="ucancel">Vazgeç</button><button class="btn" type="submit">Kullanıcıyı oluştur</button></div>
+</form></dialog>
+
+<script src="config.js?v=5"></script>
+<script src="common.js?v=8"></script>
+<script src="places.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script src="app.js?v=11"></script>
+</body>
+</html>

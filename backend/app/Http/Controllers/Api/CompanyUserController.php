@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Driver;
+use App\Models\Job;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class CompanyUserController extends Controller
+{
+    private function adminOnly(Request $request): void
+    {
+        if ($request->user()->role !== 'company_admin') {
+            abort(response()->json(['code' => 'forbidden', 'message' => 'Kullanıcı yönetimini yalnız firma yöneticisi yapabilir.'], 403));
+        }
+    }
+
+    public function index(Request $request)
+    {
+        $this->adminOnly($request);
+        return response()->json(['data' => User::query()->with('driver:id,user_id,current_vehicle_id')->orderBy('name')->get([
+            'id', 'username', 'name', 'phone', 'role', 'is_active',
+        ])]);
+    }
+
+    public function store(Request $request)
+    {
+        $this->adminOnly($request);
+        $data = $request->validate([
+            'username' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/i', Rule::unique('users', 'username')],
+            'name' => 'required|string|max:120',
+            'phone' => 'nullable|string|max:40',
+            'password' => 'required|string|min:8|max:200',
+            'role' => 'required|in:operator,driver',
+            'vehicle_id' => 'nullable|integer|exists:vehicles,id',
+        ]);
+        if ($data['role'] === 'driver') {
+            if (!empty($data['vehicle_id']) && !Vehicle::whereKey($data['vehicle_id'])->where('is_active', true)->exists()) {
+                throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+            }
+        } elseif (!empty($data['vehicle_id'])) {
+            throw ValidationException::withMessages(['vehicle_id' => 'Operasyon kullanıcısına araç atanamaz.']);
+        }
+
+        $user = DB::transaction(function () use ($data) {
+            $this->lockQuotaRow();
+            $this->enforceUserLimit();
+            if ($data['role'] === 'driver') $this->enforceDriverLimit();
+            $user = User::create([
+                'username' => mb_strtolower(trim($data['username'])),
+                'name' => trim($data['name']),
+                'phone' => $data['phone'] ?? null,
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'is_active' => true,
+            ]);
+            if ($data['role'] === 'driver') {
+                Driver::create(['user_id' => $user->id, 'current_vehicle_id' => $data['vehicle_id'], 'status' => 'off_shift']);
+            }
+            return $user->load('driver:id,user_id,current_vehicle_id');
+        });
+
+        return response()->json(['data' => $user], 201);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        $user = User::with('driver')->findOrFail($id);
+        if (!in_array($user->role, ['operator', 'driver'], true)) {
+            abort(response()->json(['code' => 'protected_user', 'message' => 'Firma yöneticisi hesabı bu ekrandan değiştirilemez.'], 409));
+        }
+        $data = $request->validate([
+            'username' => ['sometimes', 'required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/i', Rule::unique('users', 'username')->ignore($user->id)],
+            'name' => 'sometimes|required|string|max:120',
+            'phone' => 'sometimes|nullable|string|max:40',
+            'password' => 'sometimes|nullable|string|min:8|max:200',
+            'is_active' => 'sometimes|boolean',
+        ]);
+        if (array_key_exists('is_active', $data) && !$data['is_active'] && $user->role === 'driver') {
+            $driverId = $user->driver?->id;
+            if ($driverId && Job::where('driver_id', $driverId)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
+                throw ValidationException::withMessages(['is_active' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
+            }
+        }
+        if ($user->is($request->user()) && array_key_exists('is_active', $data) && !$data['is_active']) {
+            throw ValidationException::withMessages(['is_active' => 'Kendi yönetici hesabınızı devre dışı bırakamazsınız.']);
+        }
+
+        DB::transaction(function () use ($user, $data) {
+            if (($data['is_active'] ?? false) && !$user->is_active) {
+                $this->lockQuotaRow();
+                $this->enforceUserLimit();
+                if ($user->role === 'driver') $this->enforceDriverLimit();
+            }
+            if (($data['password'] ?? null) === null) {
+                unset($data['password']);
+            }
+            if (isset($data['username'])) {
+                $data['username'] = mb_strtolower(trim($data['username']));
+            }
+            $user->update($data);
+            if (array_key_exists('is_active', $data) && !$data['is_active']) {
+                $user->tokens()->delete();
+                if ($user->driver) {
+                    $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+                }
+            }
+        });
+
+        return response()->json(['data' => $user->fresh('driver:id,user_id,current_vehicle_id')]);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        $user = User::with('driver')->findOrFail($id);
+        if (!in_array($user->role, ['operator', 'driver'], true)) {
+            abort(response()->json(['code' => 'protected_user', 'message' => 'Bu kullanıcı hesabı bu ekrandan devre dışı bırakılamaz.'], 409));
+        }
+        if ($user->is($request->user())) {
+            throw ValidationException::withMessages(['user' => 'Kendi hesabınızı devre dışı bırakamazsınız.']);
+        }
+        if ($user->role === 'driver' && $user->driver && Job::where('driver_id', $user->driver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
+            throw ValidationException::withMessages(['user' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
+        }
+        DB::transaction(function () use ($user) {
+            $user->update(['is_active' => false]);
+            $user->tokens()->delete();
+            if ($user->driver) {
+                $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+            }
+        });
+        return response()->json(['ok' => true]);
+    }
+
+    private function enforceDriverLimit(): void
+    {
+        $limit = tenant('max_drivers') === null ? 10 : (int) tenant('max_drivers');
+        if (Driver::whereHas('user', fn ($users) => $users->where('is_active', true))->count() >= $limit) {
+            throw ValidationException::withMessages(['limit' => 'Firmanın etkin şoför sınırına ulaşıldı.']);
+        }
+    }
+
+    /** Serialize user and driver creation against the same tenant-local row. */
+    private function lockQuotaRow(): void
+    {
+        User::query()->where('role', 'company_admin')->orderBy('id')->lockForUpdate()->first();
+    }
+
+    private function enforceUserLimit(): void
+    {
+        $limit = tenant('max_users') === null ? 20 : (int) tenant('max_users');
+        if (User::where('is_active', true)->count() >= $limit) {
+            throw ValidationException::withMessages(['limit' => 'Firmanın etkin kullanıcı terminal sınırına ulaşıldı.']);
+        }
+    }
+}
