@@ -37,8 +37,11 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                     return $query->update([
                         'customer_name' => 'Anonim',
                         'customer_phone' => null,
+                        'customer_notice_channel' => null,
+                        'customer_notice_consent_at' => null,
                         'flight_no' => null,
                         'notes' => null,
+                        'uetds_note' => null,
                         'anonymized_at' => now('UTC'),
                         'updated_at' => now('UTC'),
                     ]);

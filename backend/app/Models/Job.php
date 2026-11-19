@@ -13,6 +13,8 @@ class Job extends Model
     protected $casts = [
         'pickup_at' => 'datetime',
         'deadline_at' => 'datetime',
+        'customer_notice_consent_at' => 'datetime',
+        'uetds_reported_at' => 'datetime',
         'pickup_lat' => 'float', 'pickup_lng' => 'float',
         'dropoff_lat' => 'float', 'dropoff_lng' => 'float',
     ];

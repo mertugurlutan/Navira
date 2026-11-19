@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PlatformAuthController;
 use App\Http\Controllers\Api\PlatformTenantController;
 use App\Http\Middleware\PlatformAuthenticate;
 use App\Http\Controllers\Api\JobController;
+use App\Http\Controllers\Api\IntegrationController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\VehicleController;
@@ -36,6 +37,7 @@ Route::prefix('v1')->group(function () {
         Route::get('jobs', [JobController::class, 'index']);
         Route::post('jobs', [JobController::class, 'store']);
         Route::put('jobs/{id}', [JobController::class, 'update']);
+        Route::put('jobs/{id}/uetds', [JobController::class, 'updateUetds']);
         Route::post('jobs/{id}/assign', [JobController::class, 'assign']);
         Route::post('jobs/{id}/remind-driver', [JobController::class, 'remindDriver'])->middleware('throttle:6,1');
         Route::post('jobs/{id}/status', [JobController::class, 'status']);
@@ -74,7 +76,13 @@ Route::prefix('v1')->group(function () {
         Route::delete('company/users/{id}', [CompanyUserController::class, 'destroy']);
         Route::get('company/users/{id}/login-ips', [CompanyUserController::class, 'loginIps']);
         Route::delete('company/users/{id}/login-ips', [CompanyUserController::class, 'resetLoginIps']);
+        Route::get('company/integrations/tokens', [IntegrationController::class, 'tokens']);
+        Route::post('company/integrations/tokens', [IntegrationController::class, 'createToken'])->middleware('throttle:5,1');
+        Route::delete('company/integrations/tokens/{id}', [IntegrationController::class, 'revokeToken']);
     });
+
+    Route::post('integrations/jobs', [IntegrationController::class, 'receiveJob'])
+        ->middleware(['throttle:60,1', 'integration.token']);
 });
 
 Route::prefix('platform/v1')->group(function () {

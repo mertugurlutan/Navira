@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant.token' => \App\Http\Middleware\TenantFromToken::class,
+            'integration.token' => \App\Http\Middleware\IntegrationToken::class,
         ]);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->prependToPriorityList(

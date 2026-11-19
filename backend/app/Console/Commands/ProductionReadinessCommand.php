@@ -151,6 +151,14 @@ class ProductionReadinessCommand extends Command
         $this->check('Google Places API key is configured', $this->isRealSecret((string) config('services.google_places.key'), 20));
         $this->check('Google Routes API key is configured', $this->isRealSecret((string) config('services.google_routes.key'), 20), 'warn', 'mesafe elle girilir');
         $this->check('Expo push access token is configured', $this->isRealSecret((string) config('services.expo_push.access_token'), 20), 'warn', 'Expo "enhanced security" açıksa zorunlu');
+        $twilioReady = $this->isRealSecret((string) config('services.twilio.account_sid'), 20)
+            && $this->isRealSecret((string) config('services.twilio.auth_token'), 20)
+            && (bool) config('services.twilio.sms_from');
+        $this->check('Twilio SMS customer notifications are configured', $twilioReady, 'warn', 'Bildirim için müşteri izni, E.164 telefon ve Twilio sender gerekir');
+        if (config('services.twilio.whatsapp_from')) {
+            $this->check('Twilio WhatsApp sender and approved Content Template are configured',
+                (bool) config('services.twilio.whatsapp_content_sid'), 'warn', 'İşletme kaynaklı WhatsApp bildirimleri onaylı ContentSid şablonu ister');
+        }
 
         $this->newLine();
         if ($this->failed) {

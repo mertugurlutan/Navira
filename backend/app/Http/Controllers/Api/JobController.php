@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\Job;
 use App\Models\Vehicle;
+use App\Jobs\SendCustomerStatusNotification;
 use App\Services\ExpoPushService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -178,6 +179,8 @@ class JobController extends Controller
             'deadline_at' => 'required|date|after:pickup_at',
             'customer_name' => 'required|string|max:120',
             'customer_phone' => 'nullable|string|max:40',
+            'customer_notice_channel' => 'nullable|in:sms,whatsapp',
+            'customer_notice_consent' => 'nullable|boolean',
             'pax_count' => 'nullable|integer|min:1|max:60',
             'luggage_count' => 'nullable|integer|min:0|max:60',
             'flight_no' => 'nullable|string|max:20',
@@ -194,6 +197,7 @@ class JobController extends Controller
             $rules['price'] = 'nullable|numeric|min:0|max:99999999.99';
         }
         $data = $request->validate($rules);
+        $this->applyCustomerNoticeConsent($data, $request, true);
         $returnTrip = (bool) ($data['return_trip'] ?? false);
         $frequency = $data['repeat_frequency'] ?? 'none';
         $repeatCount = $frequency === 'none' ? 1 : (int) $data['repeat_count'];
@@ -246,6 +250,7 @@ class JobController extends Controller
 
         foreach ($jobs as $job) {
             if ($job->driver_id) app(ExpoPushService::class)->jobAssigned($job);
+            if ($job->status === 'assigned') $this->notifyCustomerStatus($job, 'assigned');
         }
 
         return response()->json(['data' => $jobs[0], 'created_jobs' => $jobs, 'series_id' => $seriesId], 201);
@@ -276,6 +281,27 @@ class JobController extends Controller
         return $job->fresh(['driver.user', 'events']);
     }
 
+    private function applyCustomerNoticeConsent(array &$data, Request $request, bool $creating = false): void
+    {
+        if (!$creating && !$request->exists('customer_notice_consent') && !$request->exists('customer_notice_channel')) return;
+        $consented = filter_var($request->input('customer_notice_consent', false), FILTER_VALIDATE_BOOLEAN);
+        $channel = $consented ? ($data['customer_notice_channel'] ?? null) : null;
+        if ($consented && !$channel) {
+            throw ValidationException::withMessages(['customer_notice_channel' => 'Müşteri bilgilendirmesi için SMS veya WhatsApp seçin.']);
+        }
+        if ($channel && empty($data['customer_phone'])) {
+            throw ValidationException::withMessages(['customer_phone' => 'Müşteri bildirimi için telefon numarası gerekli.']);
+        }
+        $data['customer_notice_channel'] = $channel;
+        $data['customer_notice_consent_at'] = $consented ? now() : null;
+        unset($data['customer_notice_consent']);
+    }
+
+    private function notifyCustomerStatus(Job $job, string $status): void
+    {
+        if (tenant('id')) SendCustomerStatusNotification::dispatch((string) tenant('id'), (int) $job->id, $status);
+    }
+
     // PUT /jobs/{id}; only operations may edit before a driver starts the transfer.
     public function update(Request $request, int $id)
     {
@@ -291,12 +317,15 @@ class JobController extends Controller
             'deadline_at' => 'required|date|after:pickup_at',
             'customer_name' => 'required|string|max:120',
             'customer_phone' => 'nullable|string|max:40',
+            'customer_notice_channel' => 'nullable|in:sms,whatsapp',
+            'customer_notice_consent' => 'nullable|boolean',
             'pax_count' => 'required|integer|min:1|max:60',
             'luggage_count' => 'required|integer|min:0|max:60',
             'flight_no' => 'nullable|string|max:20',
             'notes' => 'nullable|string|max:1000',
         ];
         $data = $request->validate($rules);
+        $this->applyCustomerNoticeConsent($data, $request);
 
         $data['pickup_at'] = Carbon::parse($data['pickup_at'])->utc();
         $data['deadline_at'] = Carbon::parse($data['deadline_at'])->utc();
@@ -364,6 +393,7 @@ class JobController extends Controller
 
         if ($job->driver_id) {
             app(ExpoPushService::class)->jobAssigned($job);
+            $this->notifyCustomerStatus($job, 'assigned');
         }
 
         return response()->json(['data' => $job]);
@@ -484,6 +514,7 @@ class JobController extends Controller
             $data['status'],
             $request->user()->role === 'driver',
         );
+        $this->notifyCustomerStatus($job, $data['status']);
 
         return response()->json(['data' => $job]);
     }
@@ -516,5 +547,27 @@ class JobController extends Controller
         app(ExpoPushService::class)->jobStatusChanged($job, $job->status, false);
 
         return response()->json(['data' => $job]);
+    }
+
+    /** Update the local U-ETDS tracking record; this does not submit to the U-ETDS service. */
+    public function updateUetds(Request $request, int $id)
+    {
+        $this->staffOnly($request);
+        $data = $request->validate([
+            'status' => 'required|in:not_reported,pending,reported,failed,not_required',
+            'reference' => 'nullable|string|max:100',
+            'note' => 'nullable|string|max:2000',
+        ]);
+        if ($data['status'] === 'reported' && empty($data['reference'])) {
+            throw ValidationException::withMessages(['reference' => 'Bildirildi durumu için U-ETDS referans numarası girin.']);
+        }
+        $job = Job::findOrFail($id);
+        $job->update([
+            'uetds_status' => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
+            'uetds_note' => $data['note'] ?? null,
+            'uetds_reported_at' => $data['status'] === 'reported' ? ($job->uetds_reported_at ?? now()) : null,
+            'uetds_updated_by' => $request->user()->id,
+        ]);
+        return response()->json(['data' => $job->fresh()]);
     }
 }

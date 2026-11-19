@@ -146,6 +146,8 @@ function normalizeJob(job) {
     seriesId: job.series_id, seriesOccurrence: job.series_occurrence, seriesLeg: job.series_leg, seriesFrequency: job.series_frequency,
     driver: job.driver_id, vehicle: job.vehicle_id, status: job.status,
     name: job.customer_name, phone: job.customer_phone || '', pax: job.pax_count,
+    customer_notice_channel: job.customer_notice_channel, customer_notice_consent_at: job.customer_notice_consent_at,
+    uetds_status: job.uetds_status, uetds_reference: job.uetds_reference, uetds_note: job.uetds_note,
     luggage: job.luggage_count, flight: job.flight_no || '', notes: job.notes || '', price: job.price,
     needsDriverCheck: !!job.needs_driver_check, departureOverdue: !!job.departure_overdue,
     events: (job.events || []).map(event => ({
@@ -216,6 +218,7 @@ async function createJob(form) {
     pickup_at: localDateTimeToUtc(form.pickupDate, form.pt),
     deadline_at: localDateTimeToUtc(form.pickupDate, form.dl),
     customer_name: form.name.trim(), customer_phone: form.phone || null,
+    customer_notice_channel: form.noticeChannel || null, customer_notice_consent: !!form.noticeConsent,
     pax_count: +form.pax || 1, luggage_count: +form.luggage || 0,
     flight_no: form.flight || null, notes: form.notes || null,
     driver_id: form.driver ? +form.driver : null,
@@ -241,6 +244,7 @@ async function updateJob(jobId, form) {
     pickup_at: localDateTimeToUtc(form.pickupDate, form.pt),
     deadline_at: localDateTimeToUtc(form.deadlineDate, form.dl),
     customer_name: form.name.trim(), customer_phone: form.phone || null,
+    customer_notice_channel: form.noticeChannel || null, customer_notice_consent: !!form.noticeConsent,
     pax_count: +form.pax || 1, luggage_count: +form.luggage || 0,
     flight_no: form.flight || null, notes: form.notes || null
   } });

@@ -20,6 +20,7 @@
     <a href="#reports" data-v="reports" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>Raporlar</a>
     <a href="#finance" data-v="finance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>Finans</a>
     <a href="#users" data-v="users" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 2.5-5.5 6.5-5.5s6.5 2 6.5 5.5M17 8h5M19.5 5.5v5"/></svg>Kullanıcılar</a>
+    <a href="#integrations" data-v="integrations" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8M8 17h8M7 4H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2zM17 14h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2z"/><circle cx="12" cy="12" r="2"/></svg>Entegrasyonlar</a>
     <div class="grow"></div>
   </nav>
   <main class="main" id="view"></main>
@@ -47,6 +48,10 @@
     <div class="two">
       <label>Müşteri adı<input name="name" required></label>
       <label>Telefon<input name="phone" type="tel" placeholder="+90"></label>
+    </div>
+    <div class="two">
+      <label>Müşteri durum bildirimi<select name="noticeChannel"><option value="">Kapalı</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+      <label><span><input name="noticeConsent" type="checkbox"> Müşteri bu bildirim kanalına izin verdi</span></label>
     </div>
     <div class="two">
       <label>Yolcu sayısı<input name="pax" type="number" min="1" value="2"></label>
@@ -87,8 +92,14 @@
   <div class="two"><label>Alış tarihi<input name="pickupDate" type="date" required></label><label>Alış saati<input name="pt" type="time" required></label></div>
   <div class="two"><label>Bırakış tarihi<input name="deadlineDate" type="date" required></label><label>En geç bırakış<input name="dl" type="time" required></label></div>
   <div class="two"><label>Müşteri adı<input name="name" required maxlength="120"></label><label>Telefon<input name="phone" type="tel" maxlength="40"></label></div>
+  <div class="two"><label>Müşteri durum bildirimi<select name="noticeChannel"><option value="">Kapalı</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label><label><span><input name="noticeConsent" type="checkbox"> Müşteri bu bildirim kanalına izin verdi</span></label></div>
   <div class="two"><label>Yolcu sayısı<input name="pax" type="number" min="1" max="60" required></label><label>Bagaj sayısı<input name="luggage" type="number" min="0" max="60" required></label></div>
   <label>Uçuş no<input name="flight" maxlength="20"></label><label>Operasyon notu<textarea name="notes" maxlength="1000" rows="3"></textarea></label>
+  <section><h3>U-ETDS bildirimi takibi</h3><p class="mute">Bu alan yerel takip kaydıdır; U-ETDS servisine otomatik bildirim göndermez.</p>
+    <label>Durum<select name="uetdsStatus"><option value="not_reported">Bildirilmedi</option><option value="pending">Bekliyor</option><option value="reported">Bildirildi</option><option value="failed">Hata</option><option value="not_required">Gerekli değil</option></select></label>
+    <label>U-ETDS referans numarası<input name="uetdsReference" maxlength="100"></label>
+    <label>Takip notu<textarea name="uetdsNote" maxlength="2000" rows="2"></textarea></label>
+  </section>
   <div class="warn" id="edit-job-error" hidden></div>
   <div class="acts"><button class="btn ghost" type="button" id="edit-job-cancel">Vazgeç</button><button class="btn" type="submit">Değişiklikleri kaydet</button></div>
 </form></dialog>

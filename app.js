@@ -7,8 +7,8 @@ const dName = id => (S.drivers.find(d => d.id === id) || {}).name || null;
 const vOf = id => { const d = S.drivers.find(x => x.id === id); return d && S.vehicles.find(v => v.id === d.vehicle); };
 const view = () => (location.hash || '#jobs').slice(1);
 const ini = n => n.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-if (SESSION.role === 'company_admin') document.querySelectorAll('.side [data-v=finance], .side [data-v=reports], .side [data-v=users]').forEach(link => link.hidden = false);
-else document.querySelectorAll('.side [data-v=finance], .side [data-v=reports], .side [data-v=users]').forEach(link => link.remove());
+if (SESSION.role === 'company_admin') document.querySelectorAll('.side [data-v=finance], .side [data-v=reports], .side [data-v=users], .side [data-v=integrations]').forEach(link => link.hidden = false);
+else document.querySelectorAll('.side [data-v=finance], .side [data-v=reports], .side [data-v=users], .side [data-v=integrations]').forEach(link => link.remove());
 
 const FILTERS = [['all', 'Tümü'], ['waiting', 'Şoför bekliyor'], ['active', 'Devam eden'], ['done', 'Tamamlanan']];
 const inFilter = j => filter === 'all' || (filter === 'waiting' && ['created', 'rejected'].includes(j.status)) ||
@@ -23,7 +23,8 @@ function render() {
   if (v === 'finance' && SESSION.role === 'company_admin') return financePage();
   if (v === 'reports' && SESSION.role === 'company_admin') return reportPage();
   if (v === 'users' && SESSION.role === 'company_admin') return usersPage();
-  if (['finance', 'reports', 'users', 'vehicle-expenses'].includes(v)) { location.hash = v === 'vehicle-expenses' ? '#finance' : '#jobs'; return; }
+  if (v === 'integrations' && SESSION.role === 'company_admin') return integrationsPage();
+  if (['finance', 'reports', 'users', 'integrations', 'vehicle-expenses'].includes(v)) { location.hash = v === 'vehicle-expenses' ? '#finance' : '#jobs'; return; }
   const jobs = S.jobs.filter(j => inFilter(j) && (`${j.code} ${j.name} ${j.from} ${j.to}`).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.pt.localeCompare(b.pt));
   const cnt = f => S.jobs.filter(j => f(j)).length;
@@ -354,6 +355,35 @@ async function usersPage() {
     $('company-users').querySelectorAll('[data-user-toggle]').forEach(button => button.onclick = () => toggleCompanyUser(Number(button.dataset.userToggle), button.dataset.active === '1'));
   } catch (error) { if (view() === 'users' && $('company-users')) $('company-users').innerHTML = `<div class="empty warn">${esc(error.message)}</div>`; }
 }
+let integrationTokens = [], oneTimeIntegrationToken = '';
+async function integrationsPage() {
+  $('view').innerHTML = `<div class="bar"><div><h1>Entegrasyonlar</h1><div class="mute">Dış sistemlerden transfer kabul etmek için firma API anahtarları.</div></div></div>
+    <section class="report-status"><h2>Gelen işler API'si</h2><p>POST <code>/api/v1/integrations/jobs</code> · Bearer API anahtarı · <code>Idempotency-Key</code> başlığı</p>
+    <p class="mute">JSON alanları: pickup_address/lat/lng, dropoff_address/lat/lng, pickup_at, deadline_at, customer_name; opsiyonel customer_phone, pax_count, luggage_count, flight_no, notes, price ve external_id.</p></section>
+    <section class="report-status"><h2>API anahtarları</h2><form id="integration-token-form" class="report-email-form"><label>Anahtar adı<input name="label" maxlength="100" required placeholder="Rezervasyon sistemi"></label><button class="btn" type="submit">Anahtar oluştur</button></form><div id="integration-token-once">${oneTimeIntegrationToken ? `<div class="warn">Anahtar yalnızca şimdi gösterilir; güvenli bir yere kaydedin.<br><code>${esc(oneTimeIntegrationToken)}</code></div>` : ''}</div><div id="integration-token-list" class="empty">Yükleniyor…</div></section>`;
+  oneTimeIntegrationToken = '';
+  const list = $('integration-token-list');
+  try {
+    const result = await api('/company/integrations/tokens'); integrationTokens = result.data || [];
+    if (view() !== 'integrations') return;
+    list.className = integrationTokens.length ? 'tw' : 'empty';
+    list.innerHTML = integrationTokens.length ? `<table class="ct"><thead><tr><th>Ad</th><th>Durum</th><th>Son kullanım</th><th></th></tr></thead><tbody>${integrationTokens.map(token => `<tr><td>${esc(token.label)}</td><td>${token.is_active ? 'Etkin' : 'İptal edildi'}</td><td>${token.last_used_at ? esc(new Date(token.last_used_at).toLocaleString('tr-TR')) : 'Henüz kullanılmadı'}</td><td>${token.is_active ? `<button class="btn ghost sm" data-revoke-token="${token.id}">İptal et</button>` : ''}</td></tr>`).join('')}</tbody></table>` : 'Henüz entegrasyon anahtarı yok.';
+    list.querySelectorAll('[data-revoke-token]').forEach(button => button.onclick = async () => {
+      if (!confirm('Bu API anahtarı hemen iptal edilsin mi?')) return;
+      try { await api(`/company/integrations/tokens/${button.dataset.revokeToken}`, { method: 'DELETE' }); integrationsPage(); }
+      catch (error) { toast(error.message); }
+    });
+  } catch (error) { list.className = 'empty warn'; list.textContent = error.message; }
+  $('integration-token-form').addEventListener('submit', async event => {
+    event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type=submit]'); button.disabled = true;
+    try {
+      const result = await api('/company/integrations/tokens', { method: 'POST', body: { label: form.elements.label.value.trim() } });
+      oneTimeIntegrationToken = result.data.token;
+      form.reset(); await integrationsPage();
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  }, { once: true });
+}
 function openUserCreate() {
   const form = $('uf'); form.reset(); form.elements.role.value = 'operator';
   const vehicles = S.vehicles.filter(vehicle => vehicle.isActive);
@@ -513,6 +543,11 @@ function openJobEdit(job) {
   form.elements.name.value = job.name; form.elements.phone.value = job.phone;
   form.elements.pax.value = job.pax; form.elements.luggage.value = job.luggage;
   form.elements.flight.value = job.flight; form.elements.notes.value = job.notes;
+  form.elements.noticeChannel.value = job.customer_notice_channel || '';
+  form.elements.noticeConsent.checked = !!job.customer_notice_consent_at;
+  form.elements.uetdsStatus.value = job.uetds_status || 'not_reported';
+  form.elements.uetdsReference.value = job.uetds_reference || '';
+  form.elements.uetdsNote.value = job.uetds_note || '';
   $('edit-job-error').hidden = true; $('edit-job-dialog').showModal();
 }
 $('edit-job-cancel').onclick = () => $('edit-job-dialog').close();
@@ -526,7 +561,13 @@ $('edit-job-form').addEventListener('submit', async event => {
   if (deadline <= pickup) { error.textContent = 'Bırakış zamanı alış zamanından sonra olmalı.'; error.hidden = false; return; }
   const button = form.querySelector('[type="submit"]'); button.disabled = true; error.hidden = true;
   try {
-    await updateJob(openId, { ...values, fromLat: from.dataset.lat, fromLon: from.dataset.lon, toLat: to.dataset.lat, toLon: to.dataset.lon });
+    await updateJob(openId, {
+      ...values, noticeConsent: form.elements.noticeConsent.checked,
+      fromLat: from.dataset.lat, fromLon: from.dataset.lon, toLat: to.dataset.lat, toLon: to.dataset.lon
+    });
+    await api(`/jobs/${openId}/uetds`, { method: 'PUT', body: {
+      status: values.uetdsStatus, reference: values.uetdsReference || null, note: values.uetdsNote || null
+    } });
     const editedId = openId; $('edit-job-dialog').close(); await refresh();
     if (S.jobs.some(item => item.id === editedId)) openJob(editedId);
     toast('Transfer bilgileri güncellendi');
