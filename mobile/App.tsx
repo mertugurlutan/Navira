@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import * as Location from 'expo-location';
 import Constants from 'expo-constants';
 
 declare const __DEV__: boolean;
@@ -37,8 +38,9 @@ type Job = {
 };
 type Driver = { id: number; current_vehicle_id?: number | null; notifications_ready?: boolean; user?: { name?: string; username?: string; phone?: string | null; is_active?: boolean }; vehicle?: { plate?: string } | null };
 type Vehicle = { id: number; plate: string; brand?: string | null; model: string; type?: string | null; capacity: number; is_active: boolean };
-type Report = { total_jobs: number; active_jobs: number; waiting_jobs: number; completed_jobs: number; cancelled_jobs: number; no_show_jobs: number; revenue_completed: number; priced_completed_jobs: number };
+type Report = { total_jobs: number; active_jobs: number; waiting_jobs: number; completed_jobs: number; cancelled_jobs: number; no_show_jobs: number; revenue_completed: number; priced_completed_jobs: number; start_date?: string; end_date?: string };
 type Tab = 'jobs' | 'drivers' | 'vehicles' | 'reports' | 'finance';
+type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type FinanceJob = { id: number; code: string; status: string; customer_name: string; price: number | string | null; paid_amount: number | string; payment_method?: string | null; payment_note?: string | null };
 type FinanceSummary = { revenue: number; received: number; outstanding: number; fuel_cost: number; other_expenses: number; vehicle_expenses_total: number; jobs: FinanceJob[] };
 type Address = { label: string; lat: number; lng: number };
@@ -73,6 +75,15 @@ function apiUrl(): string {
   return API_BASE;
 }
 
+function shiftPeriodDate(date: string, period: ReportPeriod, direction: number): string {
+  const value = new Date(`${date}T12:00:00Z`);
+  if (period === 'daily') value.setUTCDate(value.getUTCDate() + direction);
+  else if (period === 'weekly') value.setUTCDate(value.getUTCDate() + 7 * direction);
+  else if (period === 'monthly') value.setUTCMonth(value.getUTCMonth() + direction);
+  else value.setUTCFullYear(value.getUTCFullYear() + direction);
+  return value.toISOString().slice(0, 10);
+}
+
 async function request(path: string, token?: string, method = 'GET', body?: unknown) {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -91,6 +102,17 @@ async function request(path: string, token?: string, method = 'GET', body?: unkn
     throw new ApiError(String(validation || data.message || `İstek başarısız (${response.status}).`), response.status);
   }
   return data;
+}
+
+async function requestAllPages(path: string, token: string, perPage = 100) {
+  let page = 1, rows: any[] = [], lastPage = 1;
+  do {
+    const result = await request(`${path}${path.includes('?') ? '&' : '?'}per_page=${perPage}&page=${page}`, token);
+    rows = rows.concat(result.data || []);
+    lastPage = result.meta?.last_page || 1;
+    page++;
+  } while (page <= lastPage);
+  return rows;
 }
 
 function time(value: string, timezone = 'Europe/Istanbul') {
@@ -224,6 +246,7 @@ export default function App() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [report, setReport] = useState<Report | null>(null);
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('daily');
   const [finance, setFinance] = useState<FinanceSummary | null>(null);
   const [editingFinanceJob, setEditingFinanceJob] = useState<FinanceJob | null>(null);
   const [financePaidAmount, setFinancePaidAmount] = useState('');
@@ -256,6 +279,7 @@ export default function App() {
   const [pushSetupMessage, setPushSetupMessage] = useState('');
   const [pushCanOpenSettings, setPushCanOpenSettings] = useState(false);
   const pushSetupStartedFor = useRef<string | null>(null);
+  const lastLocationSentAt = useRef(0);
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -268,6 +292,7 @@ export default function App() {
   const [luggageCount, setLuggageCount] = useState('0');
   const [flightNumber, setFlightNumber] = useState('');
   const [jobNotes, setJobNotes] = useState('');
+  const [jobPrice, setJobPrice] = useState('');
   const [pickupTime, setPickupTime] = useState('14:30');
   const [deadlineTime, setDeadlineTime] = useState('15:45');
   const [newJobDriver, setNewJobDriver] = useState<number | null>(null);
@@ -291,13 +316,13 @@ export default function App() {
     try {
       const date = dateOverride || selectedDate || dateInZone(current.tenant.timezone || 'Europe/Istanbul');
       const isStaff = current.user.role !== 'driver';
-      const jobsRequest = request(`/jobs?date=${encodeURIComponent(date)}&per_page=100`, current.token);
-      const driversRequest = isStaff ? request('/drivers', current.token) : Promise.resolve({ data: [] });
-      const vehiclesRequest = isStaff ? request('/vehicles', current.token) : Promise.resolve({ data: [] });
+      const jobsRequest = requestAllPages(`/jobs?date=${encodeURIComponent(date)}`, current.token);
+      const driversRequest = isStaff ? requestAllPages('/drivers', current.token) : Promise.resolve([]);
+      const vehiclesRequest = isStaff ? requestAllPages('/vehicles', current.token) : Promise.resolve([]);
       const [jobResult, driverResult, vehicleResult] = await Promise.all([jobsRequest, driversRequest, vehiclesRequest]);
-      setJobs(jobResult.data || []);
-      setDrivers(driverResult.data || []);
-      setVehicles(vehicleResult.data || []);
+      setJobs(jobResult);
+      setDrivers(driverResult);
+      setVehicles(vehicleResult);
       setError('');
     } catch (e) {
       const message = e instanceof Error ? e.message : 'İşler alınamadı.';
@@ -326,6 +351,23 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (session && selectedDate && (session.user.role !== 'driver' || pushReady)) refresh(session); }, [session, selectedDate, pushReady, refresh]);
+  const hasActiveDriverJob = session?.user.role === 'driver' && jobs.some(job => ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'].includes(job.status));
+  useEffect(() => {
+    if (!session || session.user.role !== 'driver' || !pushReady || !hasActiveDriverJob) return;
+    let active = true;
+    let subscription: Location.LocationSubscription | null = null;
+    (async () => {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted' || !active) return;
+      subscription = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 30_000, distanceInterval: 100 }, location => {
+        const now = Date.now();
+        if (now - lastLocationSentAt.current < 25_000) return;
+        lastLocationSentAt.current = now;
+        request('/driver/location', session.token, 'POST', { lat: location.coords.latitude, lng: location.coords.longitude }).catch(() => undefined);
+      });
+    })().catch(() => undefined);
+    return () => { active = false; subscription?.remove(); };
+  }, [session, pushReady, hasActiveDriverJob]);
   useEffect(() => {
     if (!session || (session.user.role === 'driver' && !pushReady)) return;
     const timer = setInterval(() => refresh(session), 30_000);
@@ -335,18 +377,27 @@ export default function App() {
     if (!session || session.user.role !== 'company_admin' || activeTab !== 'reports' || !selectedDate) return;
     let current = true;
     setReport(null);
-    request(`/reports/daily?date=${encodeURIComponent(selectedDate)}`, session.token)
+    request(reportPeriod === 'daily' ? `/reports/daily?date=${encodeURIComponent(selectedDate)}` : `/reports/period?period=${reportPeriod}&date=${encodeURIComponent(selectedDate)}`, session.token)
       .then(result => { if (current) setReport(result.data); })
       .catch(e => { if (current) setError(e instanceof Error ? e.message : 'Rapor alınamadı.'); });
     return () => { current = false; };
-  }, [session, selectedDate, activeTab]);
+  }, [session, selectedDate, activeTab, reportPeriod]);
 
   useEffect(() => {
     if (!session || session.user.role !== 'company_admin' || activeTab !== 'finance' || !selectedDate) return;
     let current = true;
     setFinance(null);
-    request(`/finance/jobs?date=${encodeURIComponent(selectedDate)}`, session.token)
-      .then(result => { if (current) setFinance(result.data); })
+    (async () => {
+      const first = await request(`/finance/jobs?date=${encodeURIComponent(selectedDate)}&per_page=100&page=1`, session.token);
+      const result = first.data;
+      let allJobs = result.jobs || [];
+      for (let page = 2; page <= (result.jobs_meta?.last_page || 1); page++) {
+        const next = await request(`/finance/jobs?date=${encodeURIComponent(selectedDate)}&per_page=100&page=${page}`, session.token);
+        allJobs = allJobs.concat(next.data?.jobs || []);
+      }
+      result.jobs = allJobs;
+      if (current) setFinance(result);
+    })()
       .catch(e => { if (current) setError(e instanceof Error ? e.message : 'Finans kayıtları alınamadı.'); });
     return () => { current = false; };
   }, [session, selectedDate, activeTab]);
@@ -454,6 +505,7 @@ export default function App() {
     setPickup(null); setDropoff(null); setCustomerName(''); setCustomerPhone('');
     setPassengerCount('2'); setLuggageCount('0'); setFlightNumber(''); setJobNotes('');
     setPickupTime('14:30'); setDeadlineTime('15:45'); setNewJobDriver(null); setCreateError('');
+    setJobPrice('');
     setNewJobOpen(true);
   };
 
@@ -495,6 +547,7 @@ export default function App() {
         pax_count: pax, luggage_count: luggage, flight_no: flightNumber.trim() || null,
         notes: jobNotes.trim() || null,
       };
+      if (!editingJob && session?.user.role === 'company_admin' && jobPrice.trim() !== '') payload.price = Number(jobPrice.replace(',', '.'));
       if (!editingJob) payload.driver_id = newJobDriver;
       await request(editingJob ? `/jobs/${editingJob.id}` : '/jobs', session?.token, editingJob ? 'PUT' : 'POST', payload);
       setNewJobOpen(false);
@@ -639,14 +692,15 @@ export default function App() {
       </View>
     </View>
     <View style={styles.dateBar}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Önceki gün" style={styles.dateArrow} onPress={() => setSelectedDate(value => shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Önceki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, -1) : shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
       <View style={styles.dateCenter}><Text style={styles.dateText}>{selectedDate ? displayDate(selectedDate, session.tenant.timezone || 'Europe/Istanbul') : 'Tarih seçiliyor…'}</Text><Text style={styles.dateCount}>{activeTab === 'finance' ? (finance?.jobs.length ?? 0) : jobs.length} {activeTab === 'finance' ? 'mali kayıt' : 'transfer'}</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Sonraki gün" style={styles.dateArrow} onPress={() => setSelectedDate(value => shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Sonraki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, 1) : shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
       {selectedDate && selectedDate !== dateInZone(session.tenant.timezone || 'Europe/Istanbul') ? <Pressable accessibilityRole="button" style={styles.todayButton} onPress={() => setSelectedDate(dateInZone(session.tenant.timezone || 'Europe/Istanbul'))}><Text style={styles.todayText}>Bugün</Text></Pressable> : null}
     </View>
     {!isDriver ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
       {([['jobs', 'Transferler'], ['drivers', 'Şoförler'], ['vehicles', 'Araçlar'], ...(session.user.role === 'company_admin' ? [['reports', 'Raporlar'], ['finance', 'Finans'] as [Tab, string]] : [])] as [Tab, string][]).map(([tab, label]) => <Pressable key={tab} onPress={() => setActiveTab(tab)} style={[styles.tab, activeTab === tab && styles.tabActive]}><Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{label}</Text></Pressable>)}
     </ScrollView> : null}
+    {activeTab === 'reports' && session.user.role === 'company_admin' ? <View style={styles.reportPeriodRow}>{([['daily', 'Günlük'], ['weekly', 'Haftalık'], ['monthly', 'Aylık'], ['yearly', 'Yıllık']] as [ReportPeriod, string][]).map(([period, label]) => <Pressable key={period} onPress={() => setReportPeriod(period)} style={[styles.periodChip, reportPeriod === period && styles.periodChipActive]}><Text style={[styles.tabText, reportPeriod === period && styles.tabTextActive]}>{label}</Text></Pressable>)}</View> : null}
     {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
     {activeTab === 'jobs' || isDriver ? <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       {visibleJobs.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>Şu an gösterilecek iş yok</Text><Text style={styles.muted}>Yeni işler geldiğinde bu listeyi aşağı çekerek yenileyin.</Text></View> : visibleJobs.map(job => {
@@ -739,6 +793,7 @@ export default function App() {
             <View style={styles.formColumn}><Text style={styles.formLabel}>Bagaj</Text><TextInput accessibilityLabel="Bagaj sayısı" value={luggageCount} onChangeText={setLuggageCount} keyboardType="number-pad" style={styles.input} /></View>
           </View>
           <Text style={styles.formLabel}>Uçuş numarası (isteğe bağlı)</Text><TextInput accessibilityLabel="Uçuş numarası" value={flightNumber} onChangeText={setFlightNumber} autoCapitalize="characters" style={styles.input} placeholder="TK 2412" />
+          {!editingJob && session.user.role === 'company_admin' ? <><Text style={styles.formLabel}>Transfer geliri (₺, isteğe bağlı)</Text><TextInput accessibilityLabel="Transfer geliri" value={jobPrice} onChangeText={setJobPrice} keyboardType="decimal-pad" style={styles.input} placeholder="0,00" /></> : null}
           <Text style={styles.formLabel}>Not (isteğe bağlı)</Text><TextInput accessibilityLabel="Transfer notu" value={jobNotes} onChangeText={setJobNotes} multiline numberOfLines={3} style={[styles.input, styles.notesInput]} placeholder="Operasyon notu" />
           {assignableDrivers.length ? <View><Text style={styles.formLabel}>Şoför (isteğe bağlı)</Text><View style={styles.driverPills}>
             <Pressable onPress={() => setNewJobDriver(null)} style={[styles.driverPill, newJobDriver === null && styles.driverPillSelected]}><Text style={[styles.driverPillText, newJobDriver === null && styles.driverPillTextSelected]}>Sonra ata</Text></Pressable>
@@ -782,6 +837,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, tenant: { color: COLORS.muted, fontSize: 13, marginBottom: 3 }, headerTitle: { fontSize: 23, color: COLORS.ink, fontWeight: '800' }, logout: { color: COLORS.blue, fontWeight: '700', padding: 8 },
   headerActions: { alignItems: 'center', flexDirection: 'row', gap: 4 }, headerButton: { paddingHorizontal: 11, paddingVertical: 10, borderRadius: 10, backgroundColor: COLORS.blue }, headerButtonText: { color: COLORS.white, fontSize: 12, fontWeight: '700' }, notificationButton: { paddingHorizontal: 8, paddingVertical: 8 }, notificationButtonText: { color: COLORS.blue, fontSize: 12, fontWeight: '700' },
   tabs: { paddingHorizontal: 15, paddingBottom: 9, gap: 8 }, tab: { paddingHorizontal: 15, paddingVertical: 9, borderRadius: 20, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line }, tabActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue }, tabText: { color: COLORS.ink, fontWeight: '700', fontSize: 13 }, tabTextActive: { color: COLORS.white },
+  reportPeriodRow: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingHorizontal: 12, paddingBottom: 10 }, periodChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white }, periodChipActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue },
   reportGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }, reportTile: { width: '50%', paddingVertical: 13, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: COLORS.line }, reportValue: { color: COLORS.ink, fontSize: 23, fontWeight: '800' }, reportRevenue: { color: COLORS.green, fontSize: 26, fontWeight: '800', marginTop: 10 }, badgeInactive: { backgroundColor: '#EEF1F4', color: COLORS.muted },
   dateBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 15, marginBottom: 9, backgroundColor: COLORS.white, borderRadius: 13, borderColor: COLORS.line, borderWidth: 1, paddingHorizontal: 8, minHeight: 58 }, dateArrow: { width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }, dateArrowText: { color: COLORS.blue, fontSize: 30, lineHeight: 34 }, dateCenter: { flex: 1, alignItems: 'center' }, dateText: { color: COLORS.ink, fontSize: 14, fontWeight: '700', textTransform: 'capitalize' }, dateCount: { color: COLORS.muted, fontSize: 12, marginTop: 2 }, todayButton: { paddingHorizontal: 9, paddingVertical: 8, backgroundColor: '#E9F3FC', borderRadius: 9 }, todayText: { color: COLORS.blue, fontWeight: '700', fontSize: 12 },
   list: { padding: 15, paddingTop: 6, gap: 12 }, card: { backgroundColor: COLORS.white, padding: 15, borderRadius: 16, borderColor: COLORS.line, borderWidth: 1 }, cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, code: { color: COLORS.ink, fontWeight: '800', fontSize: 16 }, badge: { color: COLORS.blue, backgroundColor: '#E9F3FC', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, fontSize: 12, fontWeight: '700', overflow: 'hidden' }, badgeDone: { backgroundColor: '#E8F5EF', color: COLORS.green },

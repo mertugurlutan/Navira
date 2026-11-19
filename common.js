@@ -63,7 +63,8 @@ async function api(path, options = {}) {
   return data;
 }
 
-async function apiFile(path, formData) {
+async function apiFile(path, formData, method = 'POST') {
+  if (method !== 'POST') formData.set('_method', method);
   const headers = { Accept: 'application/json' };
   if (SESSION?.token) headers.Authorization = 'Bearer ' + SESSION.token;
   let response;
@@ -167,7 +168,8 @@ function normalizeDriver(driver) {
     id: driver.id, userId: driver.user_id, username: driver.user?.username || '',
     name: driver.user?.name || '', phone: driver.user?.phone || '',
     vehicle: driver.current_vehicle_id, status: driver.status, isActive: !!driver.user?.is_active,
-    notificationsReady: driver.notifications_ready !== false
+    notificationsReady: driver.notifications_ready !== false,
+    lastLat: driver.last_lat == null ? null : Number(driver.last_lat), lastLng: driver.last_lng == null ? null : Number(driver.last_lng), lastSeenAt: driver.last_seen_at || null
   };
 }
 
@@ -191,8 +193,8 @@ async function load(date = tenantToday()) {
     page++;
   } while (page <= lastPage);
 
-  const requests = [api('/drivers')];
-  if (SESSION.role !== 'driver') requests.push(api('/vehicles'));
+  const requests = [apiAllPages('/drivers')];
+  if (SESSION.role !== 'driver') requests.push(apiAllPages('/vehicles'));
   const [driversResult, vehiclesResult = { data: [] }] = await Promise.all(requests);
   const state = {
     jobs: jobs.map(normalizeJob),
@@ -201,6 +203,18 @@ async function load(date = tenantToday()) {
   };
   cacheState(state);
   return state;
+}
+
+async function apiAllPages(path, pageSize = 100) {
+  let page = 1, rows = [], lastPage = 1;
+  do {
+    const separator = path.includes('?') ? '&' : '?';
+    const result = await api(`${path}${separator}per_page=${pageSize}&page=${page}`);
+    rows.push(...(result.data || []));
+    lastPage = result.meta?.last_page || 1;
+    page++;
+  } while (page <= lastPage);
+  return { data: rows };
 }
 
 async function createJob(form) {
@@ -213,7 +227,8 @@ async function createJob(form) {
     pax_count: +form.pax || 1, luggage_count: +form.luggage || 0,
     flight_no: form.flight || null, notes: form.notes || null,
     driver_id: form.driver ? +form.driver : null,
-    vehicle_id: form.driver ? (loadCacheDriverVehicle(form.driver) || null) : null
+    vehicle_id: form.driver ? (loadCacheDriverVehicle(form.driver) || null) : null,
+    ...(SESSION.role === 'company_admin' && form.price !== '' ? { price: Number(form.price) } : {})
   } });
 }
 

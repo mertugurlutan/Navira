@@ -28,8 +28,10 @@ class FinanceController extends Controller
         $day = Carbon::createFromFormat('!Y-m-d', $date, $timezone);
         $jobs = Job::query()
             ->whereBetween('pickup_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()])
-            ->orderBy('pickup_at')
-            ->get(['id', 'code', 'pickup_at', 'pickup_address', 'dropoff_address', 'customer_name', 'status', 'price', 'paid_amount', 'payment_method', 'payment_note', 'route_distance_km', 'fuel_liters', 'fuel_unit_price', 'other_expenses', 'expense_note']);
+            ->orderBy('pickup_at');
+        $allJobs = (clone $jobs)->get(['id', 'code', 'pickup_at', 'pickup_address', 'dropoff_address', 'customer_name', 'status', 'price', 'paid_amount', 'payment_method', 'payment_note', 'route_distance_km', 'fuel_liters', 'fuel_unit_price', 'other_expenses', 'expense_note']);
+        $page = $jobs->paginate(min(max((int) $request->query('per_page', 100), 1), 200), ['id', 'code', 'pickup_at', 'pickup_address', 'dropoff_address', 'customer_name', 'status', 'price', 'paid_amount', 'payment_method', 'payment_note', 'route_distance_km', 'fuel_liters', 'fuel_unit_price', 'other_expenses', 'expense_note']);
+        $jobs = collect($page->items());
         $jobs->each(fn (Job $job) => $job->makeVisible(['price', 'paid_amount', 'payment_method', 'payment_note', 'route_distance_km', 'fuel_liters', 'fuel_unit_price', 'other_expenses', 'expense_note']));
         $vehicleExpenses = DB::table('vehicle_expenses')
             ->whereBetween('occurred_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()])
@@ -38,15 +40,16 @@ class FinanceController extends Controller
         return response()->json(['data' => [
             'date' => $date,
             'jobs' => $jobs,
-            'revenue' => (float) $jobs->sum(fn (Job $job) => (float) ($job->price ?? 0)),
-            'received' => (float) $jobs->sum(fn (Job $job) => (float) ($job->paid_amount ?? 0)),
-            'outstanding' => (float) $jobs->sum(fn (Job $job) => max(0, (float) ($job->price ?? 0) - (float) ($job->paid_amount ?? 0))),
-            'fuel_cost' => (float) $jobs->sum(fn (Job $job) => (float) ($job->fuel_liters ?? 0) * (float) ($job->fuel_unit_price ?? 0)),
-            'other_expenses' => (float) $jobs->sum(fn (Job $job) => (float) ($job->other_expenses ?? 0)),
+            'jobs_meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+            'revenue' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->price ?? 0)),
+            'received' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->paid_amount ?? 0)),
+            'outstanding' => (float) $allJobs->sum(fn (Job $job) => max(0, (float) ($job->price ?? 0) - (float) ($job->paid_amount ?? 0))),
+            'fuel_cost' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->fuel_liters ?? 0) * (float) ($job->fuel_unit_price ?? 0)),
+            'other_expenses' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->other_expenses ?? 0)),
             'vehicle_expenses_total' => (float) $vehicleExpenses->sum(fn ($expense) => (float) $expense->amount),
             'vehicle_fuel_expenses' => (float) $vehicleExpenses->where('type', 'fuel')->sum(fn ($expense) => (float) $expense->amount),
-            'distance_km' => (float) $jobs->sum(fn (Job $job) => (float) ($job->route_distance_km ?? 0)),
-            'fuel_liters' => (float) $jobs->sum(fn (Job $job) => (float) ($job->fuel_liters ?? 0)),
+            'distance_km' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->route_distance_km ?? 0)),
+            'fuel_liters' => (float) $allJobs->sum(fn (Job $job) => (float) ($job->fuel_liters ?? 0)),
         ]]);
     }
 

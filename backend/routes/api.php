@@ -35,8 +35,11 @@ Route::prefix('v1')->group(function () {
         Route::post('jobs/{id}/assign', [JobController::class, 'assign']);
         Route::post('jobs/{id}/remind-driver', [JobController::class, 'remindDriver'])->middleware('throttle:6,1');
         Route::post('jobs/{id}/status', [JobController::class, 'status']);
+        Route::post('jobs/{id}/revert-status', [JobController::class, 'revertStatus']);
+        Route::get('jobs/{id}/history', [JobController::class, 'history']);
 
         Route::get('drivers', [DriverController::class, 'index']);
+        Route::post('driver/location', [DriverController::class, 'location'])->middleware('throttle:30,1');
         Route::post('drivers', [DriverController::class, 'store']);
         Route::put('drivers/{id}', [DriverController::class, 'update']);
         Route::delete('drivers/{id}', [DriverController::class, 'destroy']);
@@ -47,9 +50,12 @@ Route::prefix('v1')->group(function () {
         Route::delete('vehicles/{id}', [VehicleController::class, 'destroy']);
         Route::get('vehicle-expenses', [VehicleExpenseController::class, 'index']);
         Route::post('vehicle-expenses', [VehicleExpenseController::class, 'store'])->middleware('throttle:20,1');
+        Route::put('vehicle-expenses/{id}', [VehicleExpenseController::class, 'update']);
+        Route::delete('vehicle-expenses/{id}', [VehicleExpenseController::class, 'destroy']);
         Route::get('vehicle-expenses/{id}/receipt', [VehicleExpenseController::class, 'receipt']);
 
         Route::get('reports/daily', [ReportController::class, 'daily']);
+        Route::get('reports/period', [ReportController::class, 'period']);
         Route::post('reports/daily/email', [ReportController::class, 'emailDaily'])->middleware('throttle:5,1');
         Route::get('finance/jobs', [FinanceController::class, 'index']);
         Route::get('finance/jobs/{id}/history', [FinanceController::class, 'history']);

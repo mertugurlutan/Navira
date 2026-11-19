@@ -31,8 +31,7 @@ class VehicleExpenseController extends Controller
         $query = DB::table('vehicle_expenses')
             ->join('vehicles', 'vehicles.id', '=', 'vehicle_expenses.vehicle_id')
             ->leftJoin('users', 'users.id', '=', 'vehicle_expenses.created_by')
-            ->orderByDesc('vehicle_expenses.occurred_at')
-            ->limit(200);
+            ->orderByDesc('vehicle_expenses.occurred_at');
         if (!empty($filters['date_from'])) {
             $from = Carbon::createFromFormat('!Y-m-d', $filters['date_from'], $timezone)->startOfDay()->utc();
             $query->where('vehicle_expenses.occurred_at', '>=', $from);
@@ -43,17 +42,18 @@ class VehicleExpenseController extends Controller
         }
         if (!empty($filters['vehicle_id'])) $query->where('vehicle_id', $filters['vehicle_id']);
 
-        $entries = $query->get([
+        $page = $query->paginate(min(max((int) $request->query('per_page', 100), 1), 200), [
             'vehicle_expenses.id', 'vehicle_expenses.vehicle_id', 'vehicles.plate', 'vehicle_expenses.type',
             'vehicle_expenses.category', 'vehicle_expenses.description', 'vehicle_expenses.amount',
             'vehicle_expenses.liters', 'vehicle_expenses.odometer_km', 'vehicle_expenses.distance_since_previous_km',
             'vehicle_expenses.consumption_l_per_100km', 'vehicle_expenses.occurred_at', 'vehicle_expenses.receipt_name',
             'users.name as created_by_name',
-        ])->map(function ($entry) {
+        ]);
+        $entries = collect($page->items())->map(function ($entry) {
             $entry->occurred_at = Carbon::parse($entry->occurred_at, 'UTC')->toIso8601String();
             return $entry;
         });
-        return response()->json(['data' => $entries]);
+        return response()->json(['data' => $entries, 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function store(Request $request)
@@ -104,6 +104,67 @@ class VehicleExpenseController extends Controller
         }
 
         return response()->json(['data' => ['id' => $entryId]], 201);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        $entry = DB::table('vehicle_expenses')->where('id', $id)->first();
+        abort_unless($entry, 404);
+        $data = $request->validate([
+            'vehicle_id' => 'required|integer|exists:vehicles,id',
+            'type' => 'required|in:fuel,maintenance,insurance,toll,wash,repair,other',
+            'category' => 'required|string|max:60', 'description' => 'nullable|string|max:255',
+            'amount' => 'required|numeric|min:0.01|max:99999999.99',
+            'liters' => 'required_if:type,fuel|nullable|numeric|gt:0|max:500',
+            'odometer_km' => 'required_if:type,fuel|nullable|numeric|min:0|max:99999999.9',
+            'occurred_at' => 'required|date', 'receipt' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:8192',
+        ]);
+        $newPath = null;
+        $newName = null;
+        if ($request->hasFile('receipt')) {
+            $tenantId = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) (tenant('id') ?? 'tenant'));
+            $newPath = $request->file('receipt')->store("tenant/{$tenantId}/vehicle-expenses", 'local');
+            $newName = preg_replace('/[^A-Za-z0-9._ -]/u', '_', basename($request->file('receipt')->getClientOriginalName()));
+        }
+        $oldPath = $entry->receipt_path;
+        $oldVehicleId = (int) $entry->vehicle_id;
+        try {
+            DB::transaction(function () use ($entry, $data, $request, $newPath, $newName, $oldVehicleId) {
+                DB::table('vehicle_expenses')->where('id', $entry->id)->update([
+                    'vehicle_id' => $data['vehicle_id'], 'type' => $data['type'], 'category' => $data['category'],
+                    'description' => $data['description'] ?? null, 'amount' => $data['amount'],
+                    'liters' => $data['type'] === 'fuel' ? $data['liters'] : null,
+                    'odometer_km' => $data['type'] === 'fuel' ? $data['odometer_km'] : null,
+                    'occurred_at' => Carbon::parse($data['occurred_at'])->utc(),
+                    'receipt_path' => $newPath ?: $entry->receipt_path,
+                    'receipt_name' => $newPath ? $newName : $entry->receipt_name,
+                    'updated_at' => now(),
+                ]);
+                if ($entry->type === 'fuel' || $data['type'] === 'fuel') {
+                    $this->recalculateFuelMetrics($oldVehicleId);
+                    if ((int) $data['vehicle_id'] !== $oldVehicleId) $this->recalculateFuelMetrics((int) $data['vehicle_id']);
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($newPath) Storage::disk('local')->delete($newPath);
+            throw $exception;
+        }
+        if ($newPath && $oldPath) Storage::disk('local')->delete($oldPath);
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $this->adminOnly($request);
+        $entry = DB::table('vehicle_expenses')->where('id', $id)->first();
+        abort_unless($entry, 404);
+        DB::transaction(function () use ($entry) {
+            DB::table('vehicle_expenses')->where('id', $entry->id)->delete();
+            if ($entry->type === 'fuel') $this->recalculateFuelMetrics((int) $entry->vehicle_id);
+        });
+        if ($entry->receipt_path) Storage::disk('local')->delete($entry->receipt_path);
+        return response()->json(['ok' => true]);
     }
 
     public function receipt(Request $request, int $id)

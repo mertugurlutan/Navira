@@ -26,9 +26,10 @@ class CompanyUserController extends Controller
     public function index(Request $request)
     {
         $this->adminOnly($request);
-        return response()->json(['data' => User::query()->with('driver:id,user_id,current_vehicle_id')->orderBy('name')->get([
+        $page = User::query()->with('driver:id,user_id,current_vehicle_id')->orderBy('name')->paginate(min(max((int) $request->query('per_page', 100), 1), 200), [
             'id', 'username', 'name', 'phone', 'role', 'is_active',
-        ])]);
+        ]);
+        return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function store(Request $request)

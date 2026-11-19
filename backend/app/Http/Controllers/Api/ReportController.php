@@ -11,6 +11,49 @@ use Illuminate\Support\Facades\Mail;
 
 class ReportController extends Controller
 {
+    public function period(Request $request)
+    {
+        if ($request->user()->role !== 'company_admin') {
+            abort(response()->json(['code' => 'forbidden', 'message' => 'Bu işlem için yetkiniz yok.'], 403));
+        }
+        $input = $request->validate(['period' => 'required|in:daily,weekly,monthly,yearly', 'date' => 'nullable|date_format:Y-m-d', 'format' => 'nullable|in:json,csv']);
+        $timezone = tenant('timezone') ?: 'Europe/Istanbul';
+        $anchor = Carbon::createFromFormat('!Y-m-d', $input['date'] ?? now($timezone)->toDateString(), $timezone);
+        [$start, $end] = match ($input['period']) {
+            'daily' => [$anchor->copy()->startOfDay(), $anchor->copy()->endOfDay()],
+            'weekly' => [$anchor->copy()->startOfWeek(Carbon::MONDAY), $anchor->copy()->endOfWeek(Carbon::SUNDAY)],
+            'monthly' => [$anchor->copy()->startOfMonth(), $anchor->copy()->endOfMonth()],
+            'yearly' => [$anchor->copy()->startOfYear(), $anchor->copy()->endOfYear()],
+        };
+        $query = Job::query()->whereBetween('pickup_at', [$start->copy()->startOfDay()->utc(), $end->copy()->endOfDay()->utc()]);
+        if (($input['format'] ?? 'json') === 'csv') {
+            $rows = (clone $query)->orderBy('pickup_at')->get(['code', 'pickup_at', 'deadline_at', 'status', 'customer_name', 'customer_phone', 'pickup_address', 'dropoff_address', 'pax_count', 'price']);
+            $periodLabel = $input['period'];
+            return response()->streamDownload(function () use ($rows, $timezone) {
+                $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['İş kodu', 'Alış zamanı', 'Bırakış zamanı', 'Durum', 'Müşteri', 'Telefon', 'Alış adresi', 'Bırakış adresi', 'Yolcu', 'Gelir (₺)'], ';', '"', '\\');
+                foreach ($rows as $row) {
+                    $values = [$row->code, Carbon::parse($row->pickup_at, 'UTC')->setTimezone($timezone)->format('d.m.Y H:i'), Carbon::parse($row->deadline_at, 'UTC')->setTimezone($timezone)->format('d.m.Y H:i'), $row->status, $row->customer_name, $row->customer_phone, $row->pickup_address, $row->dropoff_address, $row->pax_count, $row->price];
+                    $values = array_map(fn ($value) => preg_match('/^[=+@\\-\\t\\r]/u', (string) ($value ?? '')) ? "'".(string) $value : (string) ($value ?? ''), $values);
+                    fputcsv($out, $values, ';', '"', '\\');
+                }
+                fclose($out);
+            }, "transfer-raporu-{$periodLabel}-{$start->format('Y-m-d')}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        $jobs = (clone $query)->get(['status', 'price']);
+        $completed = $jobs->where('status', 'completed');
+        $pricedCompleted = $completed->whereNotNull('price');
+        return response()->json(['data' => [
+            'period' => $input['period'], 'date' => $anchor->toDateString(), 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(),
+            'total_jobs' => $jobs->count(), 'active_jobs' => $jobs->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->count(),
+            'waiting_jobs' => $jobs->whereIn('status', ['created', 'rejected'])->count(), 'completed_jobs' => $completed->count(),
+            'cancelled_jobs' => $jobs->where('status', 'cancelled')->count(), 'no_show_jobs' => $jobs->where('status', 'no_show')->count(),
+            'revenue_completed' => (float) $pricedCompleted->sum(fn (Job $job) => (float) $job->price),
+            'priced_completed_jobs' => $pricedCompleted->count(), 'status_counts' => $jobs->countBy('status'),
+        ]]);
+    }
+
     public function daily(Request $request)
     {
         if ($request->user()->role !== 'company_admin') {

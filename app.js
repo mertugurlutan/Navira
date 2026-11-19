@@ -45,16 +45,40 @@ function render() {
   m.querySelectorAll('tbody tr').forEach(r => r.onclick = () => openJob(+r.dataset.id));
 }
 let reportRequestId = 0;
+async function financeAllPages(date) {
+  const first = await api(`/finance/jobs?date=${encodeURIComponent(date)}&per_page=100&page=1`);
+  const data = first.data || {};
+  let jobs = data.jobs || [];
+  for (let page = 2; page <= (data.jobs_meta?.last_page || 1); page++) {
+    const next = await api(`/finance/jobs?date=${encodeURIComponent(date)}&per_page=100&page=${page}`);
+    jobs = jobs.concat(next.data?.jobs || []);
+  }
+  data.jobs = jobs;
+  return { data };
+}
 function reportPage() {
   const date = $('view').dataset.reportDate || tenantToday(); $('view').dataset.reportDate = date;
-  $('view').innerHTML = `<div class="bar"><div><h1>Günlük rapor</h1><div class="mute">Transfer hacmi ve tamamlanma özeti</div></div></div>
-    <div class="report-date"><button class="btn ghost" id="report-prev" aria-label="Önceki gün">‹</button><label>Tarih<input id="report-date" type="date" value="${esc(date)}"></label><button class="btn ghost" id="report-next" aria-label="Sonraki gün">›</button><button class="btn ghost" id="report-today">Bugün</button></div>
+  const period = $('view').dataset.reportPeriod || 'daily'; $('view').dataset.reportPeriod = period;
+  const periodLabel = { daily: 'Günlük rapor', weekly: 'Haftalık rapor', monthly: 'Aylık rapor', yearly: 'Yıllık rapor' }[period];
+  $('view').innerHTML = `<div class="bar"><div><h1>${periodLabel}</h1><div class="mute">Transfer hacmi ve tamamlanma özeti</div></div></div>
+    <div class="report-date"><label>Dönem<select id="report-period"><option value="daily" ${period === 'daily' ? 'selected' : ''}>Günlük</option><option value="weekly" ${period === 'weekly' ? 'selected' : ''}>Haftalık</option><option value="monthly" ${period === 'monthly' ? 'selected' : ''}>Aylık</option><option value="yearly" ${period === 'yearly' ? 'selected' : ''}>Yıllık</option></select></label><button class="btn ghost" id="report-prev" aria-label="Önceki dönem">‹</button><label>Tarih<input id="report-date" type="date" value="${esc(date)}"></label><button class="btn ghost" id="report-next" aria-label="Sonraki dönem">›</button><button class="btn ghost" id="report-today">Bugün</button><button class="btn ghost" id="report-csv">CSV indir</button></div>
     <div id="report-content" aria-live="polite"><div class="empty">Rapor yükleniyor…</div></div>`;
   const changeDate = next => { $('view').dataset.reportDate = next; reportPage(); };
-  $('report-prev').onclick = () => changeDate(shiftDate(date, -1)); $('report-next').onclick = () => changeDate(shiftDate(date, 1));
+  const shift = direction => { const d = new Date(`${date}T12:00:00`); if (period === 'daily') d.setDate(d.getDate() + direction); else if (period === 'weekly') d.setDate(d.getDate() + 7 * direction); else if (period === 'monthly') d.setMonth(d.getMonth() + direction); else d.setFullYear(d.getFullYear() + direction); return d.toLocaleDateString('en-CA'); };
+  $('report-prev').onclick = () => changeDate(shift(-1)); $('report-next').onclick = () => changeDate(shift(1));
   $('report-today').onclick = () => changeDate(tenantToday()); $('report-date').onchange = e => { if (e.target.value) changeDate(e.target.value); };
+  $('report-period').onchange = e => { $('view').dataset.reportPeriod = e.target.value; reportPage(); };
+  $('report-csv').onclick = async () => {
+    try {
+      const endpoint = `/reports/period?period=${period}&date=${encodeURIComponent(date)}&format=csv`;
+      const response = await fetch(API_BASE + endpoint, { headers: { Authorization: `Bearer ${SESSION.token}` } });
+      if (!response.ok) throw new Error('CSV raporu indirilemedi.');
+      const blob = await response.blob(), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `transfer-raporu-${period}-${date}.csv`; link.click(); URL.revokeObjectURL(url);
+    } catch (error) { toast(error.message); }
+  };
   const requestId = ++reportRequestId;
-  api(`/reports/daily?date=${encodeURIComponent(date)}`).then(result => {
+  const reportUrl = period === 'daily' ? `/reports/daily?date=${encodeURIComponent(date)}` : `/reports/period?period=${period}&date=${encodeURIComponent(date)}`;
+  api(reportUrl).then(result => {
     if (requestId !== reportRequestId || view() !== 'reports') return;
     const data = result.data;
     $('report-content').innerHTML = `<div class="stats report-stats">
@@ -66,8 +90,8 @@ function reportPage() {
       <div class="stat"><b>${Number(data.no_show_jobs) || 0}</b><span class="mute">yolcu gelmedi</span></div>
     </div><section class="report-revenue"><div><div class="mute">Tamamlanan transfer geliri</div><strong>${money(data.revenue_completed)}</strong></div><div class="mute">${Number(data.priced_completed_jobs) || 0} fiyat kaydı</div></section>
     <section class="report-status"><h2>Durum dağılımı</h2><div class="report-status-list">${Object.entries(data.status_counts || {}).map(([key, count]) => `<div><span>${esc((STATUS[key] || [key])[0])}</span><b>${Number(count)}</b></div>`).join('') || '<div class="mute">Bu tarihte transfer yok.</div>'}</div></section>
-    <section class="report-status"><h2>Raporu e-postayla gönder</h2><p class="mute">Seçili günün transfer ve tahsilat dökümü CSV eki olarak gönderilir.</p><form id="report-email-form" class="report-email-form"><label>Alıcı e-posta adresi<input name="email" type="email" required maxlength="254" placeholder="muhasebe@firma.com"></label><button class="btn" type="submit">Raporu gönder</button><div class="warn" id="report-email-result" hidden></div></form></section>`;
-    $('report-email-form').addEventListener('submit', async event => {
+    ${period === 'daily' ? `<section class="report-status"><h2>Raporu e-postayla gönder</h2><p class="mute">Seçili günün transfer ve tahsilat dökümü CSV eki olarak gönderilir.</p><form id="report-email-form" class="report-email-form"><label>Alıcı e-posta adresi<input name="email" type="email" required maxlength="254" placeholder="muhasebe@firma.com"></label><button class="btn" type="submit">Raporu gönder</button><div class="warn" id="report-email-result" hidden></div></form></section>` : ''}`;
+    $('report-email-form')?.addEventListener('submit', async event => {
       event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type="submit"]'), resultBox = $('report-email-result');
       button.disabled = true; resultBox.hidden = true;
       try { const sent = await api('/reports/daily/email', { method: 'POST', body: { date, email: form.elements.email.value.trim() } }); resultBox.textContent = sent.message; resultBox.classList.remove('error'); resultBox.classList.add('success'); resultBox.hidden = false; }
@@ -99,7 +123,7 @@ function financePage() {
   $('finance-today').onclick = () => changeDate(tenantToday());
   $('finance-date').onchange = e => { if (e.target.value) changeDate(e.target.value); };
   const requestId = ++financeRequestId;
-  api(`/finance/jobs?date=${encodeURIComponent(date)}`).then(result => {
+  financeAllPages(date).then(result => {
     if (requestId !== financeRequestId || view() !== 'finance' || $('view').dataset.financeSection === 'vehicle-expenses') return;
     const summary = result.data, jobs = summary.jobs || [];
     const fuelCost = Number(summary.fuel_cost) || 0, otherCost = Number(summary.other_expenses) || 0;
@@ -185,23 +209,33 @@ function vehicleExpensesPage() {
   bindFinanceTabs();
   $('vehicle-metrics').innerHTML = S.vehicles.map(vehicle => `<article class="vehicle-metric-card"><b>${esc(vehicle.plate)}</b><span>${vehicle.currentOdometer == null ? 'Km girilmemiş' : `${Number(vehicle.currentOdometer).toLocaleString('tr-TR')} km`}</span><small>${vehicle.averageFuelConsumption == null ? 'Tüketim için ikinci yakıt kaydı gerekli' : `${Number(vehicle.averageFuelConsumption).toLocaleString('tr-TR')} L/100 km · ${money(vehicle.averageFuelCostPerKm)}/km`}</small></article>`).join('') || '<div class="empty">Önce araç ekleyin.</div>';
   $('add-vehicle-expense').onclick = openVehicleExpenseForm;
-  api('/vehicle-expenses').then(result => {
+  apiAllPages('/vehicle-expenses').then(result => {
     if (view() !== 'finance' || $('view').dataset.financeSection !== 'vehicle-expenses') return;
     const entries = result.data || [];
     $('vehicle-expense-list').innerHTML = entries.map(entry => {
       const time = new Intl.DateTimeFormat('tr-TR', { timeZone: SESSION.timezone, dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.occurred_at));
       const fuelDetails = entry.type === 'fuel' ? `<div class="mute">${Number(entry.liters).toLocaleString('tr-TR')} L · sayaç ${Number(entry.odometer_km).toLocaleString('tr-TR')} km${entry.consumption_l_per_100km == null ? '' : ` · ${Number(entry.consumption_l_per_100km).toLocaleString('tr-TR')} L/100 km`}</div>` : '';
-      return `<article class="finance-job"><div class="finance-job-head"><div><b>${esc(entry.plate)} · ${esc(expenseTypeLabels[entry.type] || entry.type)} · ${esc(entry.category)}</b><div class="mute">${esc(time)} · ${esc(entry.created_by_name || 'Kullanıcı silinmiş')}</div></div><strong>${money(entry.amount)}</strong></div>${fuelDetails}${entry.description ? `<div>${esc(entry.description)}</div>` : ''}${entry.receipt_name ? `<button class="btn ghost sm" data-expense-receipt="${entry.id}">Fişi indir · ${esc(entry.receipt_name)}</button>` : '<span class="mute">Fiş eklenmemiş</span>'}</article>`;
+      return `<article class="finance-job"><div class="finance-job-head"><div><b>${esc(entry.plate)} · ${esc(expenseTypeLabels[entry.type] || entry.type)} · ${esc(entry.category)}</b><div class="mute">${esc(time)} · ${esc(entry.created_by_name || 'Kullanıcı silinmiş')}</div></div><strong>${money(entry.amount)}</strong></div>${fuelDetails}${entry.description ? `<div>${esc(entry.description)}</div>` : ''}${entry.receipt_name ? `<button class="btn ghost sm" data-expense-receipt="${entry.id}">Fişi indir · ${esc(entry.receipt_name)}</button>` : '<span class="mute">Fiş eklenmemiş</span>'}<div class="row-actions"><button class="btn ghost sm" data-expense-edit="${entry.id}">Düzenle</button><button class="btn ghost sm" data-expense-delete="${entry.id}">Sil</button></div></article>`;
     }).join('') || '<div class="empty">Henüz araç gider kaydı yok. İlk kaydı ekleyebilirsiniz.</div>';
     $('vehicle-expense-list').querySelectorAll('[data-expense-receipt]').forEach(button => button.onclick = () => downloadVehicleReceipt(button.dataset.expenseReceipt));
+    $('vehicle-expense-list').querySelectorAll('[data-expense-edit]').forEach(button => button.onclick = () => openVehicleExpenseForm(entries.find(entry => entry.id === Number(button.dataset.expenseEdit))));
+    $('vehicle-expense-list').querySelectorAll('[data-expense-delete]').forEach(button => button.onclick = async () => {
+      const id = Number(button.dataset.expenseDelete); if (!confirm('Bu araç gideri ve ekli fişi silinsin mi?')) return;
+      try { await api(`/vehicle-expenses/${id}`, { method: 'DELETE' }); S = await load(); vehicleExpensesPage(); toast('Araç gideri silindi'); } catch (error) { toast(error.message); }
+    });
   }).catch(error => { if (view() === 'finance' && $('view').dataset.financeSection === 'vehicle-expenses') $('vehicle-expense-list').innerHTML = `<div class="empty warn">${esc(error.message)}</div>`; });
 }
-function openVehicleExpenseForm() {
+let editingExpenseId = null;
+function openVehicleExpenseForm(entry = null) {
+  editingExpenseId = entry?.id || null;
   const form = $('vehicle-expense-form'); form.reset();
-  form.elements.vehicle_id.innerHTML = S.vehicles.filter(vehicle => vehicle.isActive).map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.plate)} · ${esc(vehicle.model)}</option>`).join('');
+  form.elements.vehicle_id.innerHTML = S.vehicles.filter(vehicle => vehicle.isActive || vehicle.id === entry?.vehicle_id).map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.plate)} · ${esc(vehicle.model)}${vehicle.isActive ? '' : ' (devre dışı)'}</option>`).join('');
   if (!S.vehicles.some(vehicle => vehicle.isActive)) return toast('Önce etkin bir araç ekleyin.');
-  form.elements.type.value = 'fuel'; form.elements.category.value = 'Yakıt'; form.elements.date.value = tenantToday();
-  form.elements.time.value = new Intl.DateTimeFormat('en-GB', { timeZone: SESSION.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  form.elements.type.value = entry?.type || 'fuel'; form.elements.category.value = entry?.category || 'Yakıt'; form.elements.date.value = entry ? dateInTenantZone(entry.occurred_at) : tenantToday();
+  form.elements.time.value = entry ? new Intl.DateTimeFormat('en-GB', { timeZone: SESSION.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(entry.occurred_at)) : new Intl.DateTimeFormat('en-GB', { timeZone: SESSION.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  if (entry) { form.elements.vehicle_id.value = entry.vehicle_id; form.elements.description.value = entry.description || ''; form.elements.amount.value = entry.amount; form.elements.liters.value = entry.liters ?? ''; form.elements.odometer_km.value = entry.odometer_km ?? ''; }
+  $('vehicle-expense-title').textContent = entry ? 'Araç giderini düzenle' : 'Araç gideri ekle';
+  form.querySelector('[type="submit"]').textContent = entry ? 'Değişiklikleri kaydet' : 'Kaydı ekle';
   updateVehicleExpenseFields(); $('vehicle-expense-error').hidden = true; $('vehicle-expense-dialog').showModal();
 }
 function updateVehicleExpenseFields() {
@@ -217,7 +251,7 @@ $('vehicle-expense-form').addEventListener('submit', async event => {
   event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type="submit"]'), error = $('vehicle-expense-error');
   const data = new FormData(form); data.set('occurred_at', localDateTimeToUtc(data.get('date'), data.get('time'))); data.delete('date'); data.delete('time');
   button.disabled = true; error.hidden = true;
-  try { await apiFile('/vehicle-expenses', data); $('vehicle-expense-dialog').close(); S = await load(); vehicleExpensesPage(); toast('Araç gideri eklendi'); }
+  try { await apiFile(editingExpenseId ? `/vehicle-expenses/${editingExpenseId}` : '/vehicle-expenses', data, editingExpenseId ? 'PUT' : 'POST'); $('vehicle-expense-dialog').close(); S = await load(); vehicleExpensesPage(); toast(editingExpenseId ? 'Araç gideri güncellendi' : 'Araç gideri eklendi'); editingExpenseId = null; }
   catch (e) { error.textContent = e.message; error.hidden = false; }
   finally { button.disabled = false; }
 });
@@ -263,7 +297,7 @@ async function usersPage() {
   $('view').innerHTML = '<div class="bar"><div><h1>Kullanıcılar</h1><div class="mute">Firma hesabındaki etkin kullanıcı terminal kotası bu hesapları sayar.</div></div><button class="btn" id="add-user">Kullanıcı ekle</button></div><div id="company-users" class="tw"><div class="empty">Kullanıcılar yükleniyor…</div></div>';
   $('add-user').onclick = openUserCreate;
   try {
-    const result = await api('/company/users'); companyUsers = result.data || [];
+    const result = await apiAllPages('/company/users'); companyUsers = result.data || [];
     if (view() !== 'users') return;
     $('company-users').innerHTML = `<table class="ct"><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Telefon</th><th>Durum</th><th></th></tr></thead><tbody>${companyUsers.map(user => `<tr><td><b>${esc(user.name)}</b><div class="mute">${esc(user.username)}@${esc(SESSION.tenant)}</div></td><td>${userRoleLabels[user.role] || esc(user.role)}</td><td>${esc(user.phone || '—')}</td><td>${user.is_active ? 'Etkin' : 'Devre dışı'}</td><td>${user.role === 'company_admin' ? '<span class="mute">Yönetici hesabı</span>' : `<button class="btn ghost sm" data-user-toggle="${user.id}" data-active="${user.is_active ? '1' : '0'}">${user.is_active ? 'Devre dışı bırak' : 'Etkinleştir'}</button>`}</td></tr>`).join('')}</tbody></table>`;
     $('company-users').querySelectorAll('[data-user-toggle]').forEach(button => button.onclick = () => toggleCompanyUser(Number(button.dataset.userToggle), button.dataset.active === '1'));
@@ -302,8 +336,9 @@ function crudPage(v) {
   const act = (t, id, active = true) => `<td class="td-actions"><button class="btn ghost sm" data-e="${t}" data-id="${id}">Düzenle</button> <button class="btn ghost sm" data-d="${t}" data-id="${id}">${active ? 'Devre dışı' : 'Etkinleştir'}</button></td>`;
   const m = $('view');
   m.innerHTML = v === 'drivers'
-    ? listPage('Şoförler', ['Ad', 'Telefon', 'Araç', 'İş', ''], S.drivers.map(d => { const x = vOf(d.id);
-        return `<tr><td class="t"><span class="av">${ini(d.name)}</span>${esc(d.name)}${d.isActive ? '' : ' <span class="mute">(devre dışı)</span>'}${d.notificationsReady ? '' : ' <span class="mute">(bildirim kurulumu gerekli)</span>'}</td><td>${esc(d.phone)}</td><td>${x ? esc(x.plate) : '<span class="mute">Yok</span>'}</td><td>${S.jobs.filter(j => j.driver === d.id).length}</td>${act('driver', d.id, d.isActive)}</tr>`; }), ['driver', 'Şoför ekle'])
+    ? listPage('Şoförler', ['Ad', 'Telefon', 'Araç', 'Son konum', 'İş', ''], S.drivers.map(d => { const x = vOf(d.id);
+        const location = d.lastLat != null && d.lastLng != null ? `<a target="_blank" rel="noopener" href="https://maps.google.com/?q=${d.lastLat},${d.lastLng}">Haritada aç</a><div class="mute">${new Intl.DateTimeFormat('tr-TR', { timeZone: SESSION.timezone, dateStyle: 'short', timeStyle: 'short' }).format(new Date(d.lastSeenAt))}</div>` : '<span class="mute">Konum paylaşılmadı</span>';
+        return `<tr><td class="t"><span class="av">${ini(d.name)}</span>${esc(d.name)}${d.isActive ? '' : ' <span class="mute">(devre dışı)</span>'}${d.notificationsReady ? '' : ' <span class="mute">(bildirim kurulumu gerekli)</span>'}</td><td>${esc(d.phone)}</td><td>${x ? esc(x.plate) : '<span class="mute">Yok</span>'}</td><td>${location}</td><td>${S.jobs.filter(j => j.driver === d.id).length}</td>${act('driver', d.id, d.isActive)}</tr>`; }), ['driver', 'Şoför ekle'])
     : listPage('Araçlar', SESSION.role === 'company_admin' ? ['Plaka', 'Model', 'Kapasite', 'Km sayacı', 'Tüketim', ''] : ['Plaka', 'Model', 'Kapasite', ''], S.vehicles.map(x =>
         `<tr><td class="t">${esc(x.plate)}${x.isActive ? '' : ' <span class="mute">(devre dışı)</span>'}</td><td>${esc(x.model)}</td><td>${x.cap} kişi</td>${SESSION.role === 'company_admin' ? `<td>${x.currentOdometer == null ? '—' : `${Number(x.currentOdometer).toLocaleString('tr-TR')} km`}</td><td>${x.averageFuelConsumption == null ? '—' : `${Number(x.averageFuelConsumption).toLocaleString('tr-TR')} L/100 km`}</td>` : ''}${act('vehicle', x.id, x.isActive)}</tr>`), ['vehicle', 'Araç ekle']);
   m.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openEdit(b.dataset.add));
@@ -364,6 +399,7 @@ function openJob(id) {
   d.innerHTML = `<button class="btn ghost sm" id="x" class="float-right">Kapat</button>
   <h2>${esc(j.code)}</h2><div>${badge(j.status)}</div>
   ${editable ? '<div class="blk"><button class="btn ghost" id="edit-transfer">Transferi düzenle</button></div>' : ''}
+  ${['cancelled', 'completed', 'no_show', 'rejected'].includes(j.status) && ['operator', 'company_admin'].includes(SESSION.role) ? '<div class="blk"><button class="btn ghost" id="revert-status">Son durum değişikliğini geri al</button></div>' : ''}
   <div class="blk"><div class="times grid-2">
     <div class="tb"><small>Alış saati</small><strong>${j.pt}</strong></div><div class="tb dl"><small>En geç bırakış</small><strong>${j.dl}</strong></div></div></div>
   <div class="blk"><div class="route">
@@ -375,10 +411,29 @@ function openJob(id) {
     <div class="mute">Atama şoför uygulamasında görünür.</div></div>
   ${j.driver && ['assigned', 'accepted'].includes(j.status) ? `<div class="blk departure-check"><h3>Şoför durum kontrolü</h3><div class="${j.needsDriverCheck ? 'departure-warning' : 'mute'}">${j.departureOverdue ? 'Alış saati geçti; şoför henüz yola çıktığını işaretlemedi.' : j.needsDriverCheck ? 'Alışa 15 dakikadan az kaldı; şoför henüz yola çıktığını işaretlemedi.' : j.status === 'accepted' ? 'Şoför işi kabul etti, yola çıktığını bekliyoruz.' : 'Atama yapıldı; şoförün işi kabul etmesi bekleniyor.'}</div><button class="btn ghost sm" id="remind-driver">Şoföre hatırlatma gönder</button></div>` : ''}
   <div class="blk"><h3>Durum geçmişi</h3><ul class="tl">${j.events.map(e => `<li><span>${(STATUS[e.s] || [e.s])[0]}</span><span class="mute">${e.t}</span></li>`).join('')}</ul></div>
+  <div class="blk"><h3>Düzenleme geçmişi</h3><div id="job-edit-history" class="mute">Geçmiş yükleniyor…</div></div>
   ${locked ? '' : '<div class="blk"><button class="btn ghost" id="cn">İşi iptal et</button></div>'}`;
   d.classList.add('open');
   $('x').onclick = closeJob;
   $('edit-transfer') && ($('edit-transfer').onclick = () => openJobEdit(j));
+  $('revert-status') && ($('revert-status').onclick = async event => {
+    if (!confirm('Son durum değişikliği geri alınsın mı?')) return;
+    const button = event.currentTarget; button.disabled = true;
+    try { await api(`/jobs/${j.id}/revert-status`, { method: 'POST', body: {} }); await refresh(); toast('Durum değişikliği geri alındı'); if (S.jobs.some(x => x.id === j.id)) openJob(j.id); }
+    catch (error) { toast(error.message); button.disabled = false; }
+  });
+  api(`/jobs/${j.id}/history`).then(result => {
+    if (openId !== j.id || !$('job-edit-history')) return;
+    const events = result.data || [];
+    if (!events.length) { $('job-edit-history').textContent = 'Henüz transfer alanı düzenlenmemiş.'; return; }
+    const labels = { pickup_address: 'Alış adresi', pickup_at: 'Alış zamanı', dropoff_address: 'Bırakış adresi', deadline_at: 'Bırakış zamanı', customer_name: 'Müşteri', customer_phone: 'Telefon', pax_count: 'Yolcu sayısı', luggage_count: 'Bagaj sayısı', flight_no: 'Uçuş no', notes: 'Not' };
+    $('job-edit-history').innerHTML = events.map(event => {
+      const changes = typeof event.changes === 'string' ? JSON.parse(event.changes) : event.changes;
+      const when = new Intl.DateTimeFormat('tr-TR', { timeZone: SESSION.timezone, dateStyle: 'short', timeStyle: 'short' }).format(new Date(event.created_at));
+      const details = Object.entries(changes).map(([key, change]) => `${esc(labels[key] || key)}: ${esc(change.from ?? '—')} → ${esc(change.to ?? '—')}`).join('<br>');
+      return `<div class="finance-history-event"><b>${esc(event.actor_name || 'Kullanıcı silinmiş')}</b><time>${esc(when)}</time><div>${details}</div></div>`;
+    }).join('');
+  }).catch(error => { if (openId === j.id && $('job-edit-history')) $('job-edit-history').textContent = error.message; });
   $('remind-driver') && ($('remind-driver').onclick = async event => {
     const button = event.currentTarget; button.disabled = true;
     try { const response = await api(`/jobs/${j.id}/remind-driver`, { method: 'POST', body: {} }); toast(response.message); }
@@ -431,6 +486,7 @@ $('edit-job-form').addEventListener('submit', async event => {
 function openNew() {
   document.querySelector('[name=driver]').innerHTML = '<option value="">Sonra ata</option>' + S.drivers.filter(d => d.isActive).map(d => `<option value="${d.id}" ${!d.notificationsReady ? 'disabled' : ''}>${esc(d.name)}${d.notificationsReady ? '' : ' · Bildirim kurulumu gerekli'}</option>`).join('');
   $('nf').reset(); $('geo').hidden = true;
+  $('new-job-price-row').hidden = SESSION.role !== 'company_admin';
   document.querySelectorAll('[data-addr]').forEach(i => { delete i.dataset.lat; i.classList.remove('ok'); }); $('dlg').showModal();
 }
 $('cancel').onclick = () => $('dlg').close();

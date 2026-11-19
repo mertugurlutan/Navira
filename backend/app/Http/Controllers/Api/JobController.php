@@ -89,6 +89,26 @@ class JobController extends Controller
         return (int) $vehicle->id;
     }
 
+    /** Reject overlapping work for either assigned resource. Caller must hold a transaction. */
+    private function assertNoAssignmentConflict(?int $driverId, ?int $vehicleId, Carbon $pickupAt, Carbon $deadlineAt, ?int $exceptJobId = null): void
+    {
+        if ($driverId) Driver::whereKey($driverId)->lockForUpdate()->first();
+        if ($vehicleId) Vehicle::whereKey($vehicleId)->lockForUpdate()->first();
+
+        $overlap = Job::query()
+            ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
+            ->where('pickup_at', '<', $deadlineAt)
+            ->where('deadline_at', '>', $pickupAt)
+            ->when($exceptJobId, fn ($query) => $query->whereKeyNot($exceptJobId));
+
+        if ($driverId && (clone $overlap)->where('driver_id', $driverId)->exists()) {
+            throw ValidationException::withMessages(['driver_id' => 'Şoförün bu saat aralığında başka bir işi var.']);
+        }
+        if ($vehicleId && (clone $overlap)->where('vehicle_id', $vehicleId)->exists()) {
+            throw ValidationException::withMessages(['vehicle_id' => 'Aracın bu saat aralığında başka bir işi var.']);
+        }
+    }
+
     // GET /jobs?date=2026-10-01&status=assigned,accepted&driver_id=3&page=1
     public function index(Request $request)
     {
@@ -165,6 +185,9 @@ class JobController extends Controller
             'driver_id' => 'nullable|integer|exists:drivers,id',
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
         ];
+        if ($request->user()->role === 'company_admin') {
+            $rules['price'] = 'nullable|numeric|min:0|max:99999999.99';
+        }
         $data = $request->validate($rules);
         $this->requireDriverNotificationReady(isset($data['driver_id']) ? (int) $data['driver_id'] : null);
 
@@ -177,12 +200,25 @@ class JobController extends Controller
         );
 
         $job = DB::transaction(function () use ($data, $request) {
+            $this->assertNoAssignmentConflict(
+                isset($data['driver_id']) ? (int) $data['driver_id'] : null,
+                $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
+                $data['pickup_at'],
+                $data['deadline_at'],
+            );
             $job = Job::create($data + [
                 'created_by' => $request->user()->id,
                 'code' => 'T-' . Str::upper(Str::random(8)),
                 'status' => 'created',
             ]);
             $job->events()->create(['status' => 'created', 'actor_id' => $request->user()->id]);
+            if (array_key_exists('price', $data) && $data['price'] !== null) {
+                DB::table('job_finance_events')->insert([
+                    'job_id' => $job->id, 'actor_id' => $request->user()->id,
+                    'changes' => json_encode(['price' => ['from' => null, 'to' => $data['price']]], JSON_THROW_ON_ERROR),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
             if (!empty($data['driver_id'])) {
                 $job->moveTo('assigned', $request->user());
             }
@@ -233,7 +269,16 @@ class JobController extends Controller
                 $job->vehicle_id ? (int) $job->vehicle_id : null,
                 (int) $data['pax_count'],
             );
+            $this->assertNoAssignmentConflict(
+                $job->driver_id ? (int) $job->driver_id : null,
+                $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
+                $data['pickup_at'],
+                $data['deadline_at'],
+                $job->id,
+            );
+            $changes = $this->changedFields($job, $data);
             $job->update($data);
+            if ($changes) $this->recordEdit($job, $request->user(), $changes);
 
             return $job->fresh(['driver.user', 'events']);
         });
@@ -267,6 +312,7 @@ class JobController extends Controller
                 isset($data['vehicle_id']) ? (int) $data['vehicle_id'] : null,
                 (int) $job->pax_count,
             );
+            $this->assertNoAssignmentConflict($driverId, $vehicleId, $job->pickup_at, $job->deadline_at, $job->id);
             $job->update(['driver_id' => $driverId, 'vehicle_id' => $vehicleId]);
             $job->moveTo($driverId ? 'assigned' : 'created', $request->user());
             return $job->fresh(['driver.user', 'events']);
@@ -277,6 +323,41 @@ class JobController extends Controller
         }
 
         return response()->json(['data' => $job]);
+    }
+
+    private function changedFields(Job $job, array $data): array
+    {
+        $changes = [];
+        foreach ($data as $field => $newValue) {
+            $oldValue = $job->getAttribute($field);
+            if ($oldValue instanceof Carbon) $oldValue = $oldValue->toIso8601String();
+            if ($newValue instanceof Carbon) $newValue = $newValue->toIso8601String();
+            $oldComparable = is_numeric($oldValue) ? (float) $oldValue : $oldValue;
+            $newComparable = is_numeric($newValue) ? (float) $newValue : $newValue;
+            if ($oldComparable !== $newComparable) $changes[$field] = ['from' => $oldValue, 'to' => $newValue];
+        }
+        return $changes;
+    }
+
+    private function recordEdit(Job $job, $actor, array $changes): void
+    {
+        DB::table('job_edit_events')->insert([
+            'job_id' => $job->id,
+            'actor_id' => $actor->id,
+            'changes' => json_encode($changes, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+    }
+
+    public function history(Request $request, int $id)
+    {
+        $this->staffOnly($request);
+        Job::findOrFail($id);
+        $events = DB::table('job_edit_events')->leftJoin('users', 'users.id', '=', 'job_edit_events.actor_id')
+            ->where('job_edit_events.job_id', $id)->orderByDesc('job_edit_events.created_at')->limit(50)
+            ->get(['job_edit_events.id', 'job_edit_events.changes', 'job_edit_events.created_at', 'users.name as actor_name']);
+        $events->each(fn ($event) => $event->created_at = Carbon::parse($event->created_at, 'UTC')->toIso8601String());
+        return response()->json(['data' => $events]);
     }
 
     public function remindDriver(Request $request, int $id, ExpoPushService $push)
@@ -351,6 +432,34 @@ class JobController extends Controller
             }
 
             $job->moveTo($data['status'], $user, $data['lat'] ?? null, $data['lng'] ?? null);
+            return $job->fresh(['driver.user', 'events']);
+        });
+
+        return response()->json(['data' => $job]);
+    }
+
+    /** Restore the immediately preceding recorded status; only staff can correct a transition. */
+    public function revertStatus(Request $request, int $id)
+    {
+        $this->staffOnly($request);
+        $job = DB::transaction(function () use ($request, $id) {
+            $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $events = $job->events()->orderByDesc('id')->limit(2)->get();
+            if ($events->count() < 2 || $events[0]->status !== $job->status) {
+                abort(response()->json(['code' => 'nothing_to_revert', 'message' => 'Bu iş için geri alınabilecek bir durum değişikliği yok.'], 409));
+            }
+            $target = $events[1]->status;
+            if ($target === 'assigned' && !$job->driver_id) $target = 'created';
+            if (in_array($target, ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'], true)) {
+                $this->assertNoAssignmentConflict(
+                    $job->driver_id ? (int) $job->driver_id : null,
+                    $job->vehicle_id ? (int) $job->vehicle_id : null,
+                    $job->pickup_at,
+                    $job->deadline_at,
+                    $job->id,
+                );
+            }
+            $job->moveTo($target, $request->user(), source: 'reverted');
             return $job->fresh(['driver.user', 'events']);
         });
 

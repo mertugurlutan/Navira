@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use App\Support\AccountRules;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Carbon\Carbon;
 
 class DriverController extends Controller
 {
@@ -32,7 +33,8 @@ class DriverController extends Controller
             abort(response()->json(['code' => 'forbidden', 'message' => 'Bu işlem için yetkiniz yok.'], 403));
         }
 
-        $drivers = $query->get();
+        $page = $query->paginate(min(max((int) $request->query('per_page', 100), 1), 200));
+        $drivers = $page->getCollection();
         if ($request->user()->isStaff() && $drivers->isNotEmpty()) {
             $readyUsers = DB::table('device_tokens')
                 ->whereIn('user_id', $drivers->pluck('user_id'))
@@ -45,7 +47,18 @@ class DriverController extends Controller
                 in_array((int) $driver->user_id, $readyUsers, true)
             ));
         }
-        return response()->json(['data' => $drivers]);
+        return response()->json(['data' => $drivers, 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
+    }
+
+    public function location(Request $request)
+    {
+        if ($request->user()->role !== 'driver') {
+            abort(response()->json(['code' => 'forbidden', 'message' => 'Konum yalnız şoför hesabından gönderilebilir.'], 403));
+        }
+        $data = $request->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180']);
+        $driver = Driver::where('user_id', $request->user()->id)->firstOrFail();
+        $driver->update(['last_lat' => $data['lat'], 'last_lng' => $data['lng'], 'last_seen_at' => now('UTC')]);
+        return response()->json(['ok' => true, 'last_seen_at' => Carbon::now('UTC')->toIso8601String()]);
     }
 
     public function store(Request $request)

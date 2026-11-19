@@ -24,10 +24,9 @@ class VehicleController extends Controller
     {
         $this->staffOnly($request);
         $query = Vehicle::orderBy('plate');
-        if ($request->user()->role !== 'company_admin') {
-            return response()->json(['data' => $query->get(['id', 'plate', 'brand', 'model', 'type', 'capacity', 'is_active'])]);
-        }
-        return response()->json(['data' => $query->get()]);
+        if ($request->user()->role !== 'company_admin') $query->select(['id', 'plate', 'brand', 'model', 'type', 'capacity', 'is_active']);
+        $page = $query->paginate(min(max((int) $request->query('per_page', 100), 1), 200));
+        return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function store(Request $request)

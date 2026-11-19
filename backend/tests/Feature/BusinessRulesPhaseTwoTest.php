@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\UploadedFile;
+use Tests\TenantTestCase;
+
+class BusinessRulesPhaseTwoTest extends TenantTestCase
+{
+    public function test_overlapping_driver_assignment_is_rejected(): void
+    {
+        $operator = $this->makeUser('operator');
+        [, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($operator);
+        $this->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $driver->id, 'vehicle_id' => $vehicle->id]))->assertCreated();
+        $this->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $driver->id, 'vehicle_id' => $vehicle->id]))
+            ->assertUnprocessable()->assertJsonValidationErrors('driver_id');
+    }
+
+    public function test_cancelled_job_status_can_be_reverted_and_edit_history_is_recorded(): void
+    {
+        $operator = $this->makeUser('operator');
+        $this->actingAsTenantUser($operator);
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
+        $payload = $this->jobPayload(['customer_name' => 'Güncellenmiş Müşteri', 'luggage_count' => 0]);
+        $this->putJson("/api/v1/jobs/{$job['id']}", $payload)->assertOk();
+        $this->getJson("/api/v1/jobs/{$job['id']}/history")->assertOk()->assertJsonPath('data.0.actor_name', $operator->name);
+        $this->postJson("/api/v1/jobs/{$job['id']}/status", ['status' => 'cancelled'])->assertOk();
+        $this->postJson("/api/v1/jobs/{$job['id']}/revert-status", [])->assertOk()->assertJsonPath('data.status', 'created');
+    }
+
+    public function test_only_company_admin_can_set_job_price_at_creation_and_it_is_audited(): void
+    {
+        $operator = $this->makeUser('operator');
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($operator);
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload(['price' => 1250]))->assertCreated()->json('data');
+        $this->assertNull($this->inTenant(fn () => DB::table('jobs')->where('id', $job['id'])->value('price')));
+
+        $this->actingAsTenantUser($admin);
+        $priced = $this->postJson('/api/v1/jobs', $this->jobPayload(['price' => 1250]))->assertCreated()->json('data');
+        $this->assertEquals(1250, $this->inTenant(fn () => DB::table('jobs')->where('id', $priced['id'])->value('price')));
+        $this->inTenant(fn () => $this->assertDatabaseHas('job_finance_events', ['job_id' => $priced['id'], 'actor_id' => $admin->id]));
+        $date = now('Europe/Istanbul')->addDay()->toDateString();
+        $this->getJson("/api/v1/finance/jobs?date={$date}&per_page=1")
+            ->assertOk()->assertJsonPath('data.jobs_meta.total', 2)->assertJsonPath('data.revenue', 1250);
+    }
+
+    public function test_driver_can_send_location_and_staff_lists_are_paginated(): void
+    {
+        [$driverUser, $driver] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($driverUser, 'mobile')->postJson('/api/v1/driver/location', ['lat' => 36.89, 'lng' => 30.70])->assertOk();
+        $this->assertEquals(36.89, (float) $this->inTenant(fn () => $driver->fresh()->last_lat));
+
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/company/users?per_page=1')->assertOk()->assertJsonPath('meta.per_page', 1)->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/drivers?per_page=1')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/vehicles?per_page=1')->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_weekly_report_starts_on_monday_and_supports_csv(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $monday = now('Europe/Istanbul')->addWeeks(2)->startOfWeek()->setTime(9, 0);
+        $this->inTenant(fn () => DB::table('jobs')->insert([
+            'code' => 'T-REPORT', 'created_by' => $admin->id, 'pickup_at' => $monday->utc(), 'deadline_at' => $monday->copy()->addHour()->utc(),
+            'pickup_address' => 'A', 'pickup_lat' => 36, 'pickup_lng' => 30, 'dropoff_address' => 'B', 'dropoff_lat' => 36, 'dropoff_lng' => 30,
+            'customer_name' => 'Rapor', 'pax_count' => 1, 'luggage_count' => 0, 'status' => 'completed', 'price' => 900,
+            'created_at' => now(), 'updated_at' => now(),
+        ]));
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/reports/period?period=weekly&date='.$monday->toDateString())
+            ->assertOk()->assertJsonPath('data.start_date', $monday->toDateString())->assertJsonPath('data.total_jobs', 1)->assertJsonPath('data.revenue_completed', 900);
+        $this->get('/api/v1/reports/period?period=weekly&date='.$monday->toDateString().'&format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
+    public function test_vehicle_expense_edit_delete_removes_receipt_and_recalculates_fuel_data(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $vehicle = $this->makeVehicle();
+        $this->actingAsTenantUser($admin);
+        $created = $this->post('/api/v1/vehicle-expenses', [
+            'vehicle_id' => $vehicle->id, 'type' => 'fuel', 'category' => 'Yakıt', 'amount' => 1000,
+            'liters' => 40, 'odometer_km' => 10000, 'occurred_at' => now()->toIso8601String(),
+            'receipt' => UploadedFile::fake()->create('fis.pdf', 12, 'application/pdf'),
+        ])->assertCreated()->json('data.id');
+        $path = $this->inTenant(fn () => DB::table('vehicle_expenses')->where('id', $created)->value('receipt_path'));
+        $receiptPath = base_path('storage/tenant'.$this->tenant->id.'/app/'.$path);
+        $this->assertFileExists($receiptPath);
+
+        $this->putJson("/api/v1/vehicle-expenses/{$created}", [
+            'vehicle_id' => $vehicle->id, 'type' => 'maintenance', 'category' => 'Bakım', 'amount' => 500,
+            'occurred_at' => now()->toIso8601String(),
+        ])->assertOk();
+        $this->assertNull($this->inTenant(fn () => $vehicle->fresh()->current_odometer_km));
+        $this->getJson('/api/v1/vehicle-expenses?per_page=1')->assertOk()->assertJsonPath('meta.total', 1);
+
+        $this->deleteJson("/api/v1/vehicle-expenses/{$created}")->assertOk();
+        $this->assertFileDoesNotExist($receiptPath);
+        \Illuminate\Support\Facades\File::deleteDirectory(base_path('storage/tenant'.$this->tenant->id));
+        $this->inTenant(fn () => $this->assertDatabaseMissing('vehicle_expenses', ['id' => $created]));
+    }
+}
