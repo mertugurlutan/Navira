@@ -107,7 +107,7 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 .sug{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:6px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(10,20,30,.22);z-index:20;max-height:260px;overflow:auto;color:var(--ink);font-size:14px}
 .sug li{padding:9px 10px;border-radius:9px;cursor:pointer}
 .sug li.cur,.sug li:hover{background:color-mix(in srgb,var(--amber) 16%,var(--panel))}
-.sug b{font-size:11px;background:var(--go-bg);color:var(--go);padding:1px 7px;border-radius:99px;margin-right:6px}
+.sug b{font-size:11px;background:var(--go-bg);color:var(--go);padding:1px 7px;border-radius:99px;margin-right:6px}.sug li strong,.sug li small{display:block}.sug li small{color:var(--muted);margin-top:3px}
 .ph-h{border-radius:0 0 26px 26px}.banner{border-radius:0 0 16px 16px}.jc{padding:16px}
 
 /* ---- Cilalama: ikonlu menü, güzergah çizgisi, avatar, saat seçici ---- */
@@ -115,6 +115,8 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 .side svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .pill:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
 .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--amber) 28%,var(--panel));font:700 11px "Instrument Sans";margin-right:6px;vertical-align:middle}
+.saved-place-list{display:grid;gap:12px}.saved-place{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.saved-place small{display:block;color:var(--muted);margin-top:6px}.saved-place-actions{display:flex;gap:8px}
+.job-date-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.job-date-tools label{display:flex;align-items:center;gap:6px}.job-date-tools input{max-width:155px;padding:6px 8px}
 .rt{position:relative;padding-left:18px;display:grid;gap:8px;min-width:0}
 .rt:before{content:"";position:absolute;left:4px;top:9px;bottom:9px;border-left:2px dotted var(--line)}
 .rt span{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}

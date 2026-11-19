@@ -184,52 +184,96 @@ class JobController extends Controller
             'notes' => 'nullable|string|max:1000',
             'driver_id' => 'nullable|integer|exists:drivers,id',
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
+            'return_trip' => 'nullable|boolean',
+            'return_pickup_at' => 'nullable|required_if:return_trip,1|date|after:deadline_at',
+            'return_deadline_at' => 'nullable|required_if:return_trip,1|date|after:return_pickup_at',
+            'repeat_frequency' => 'nullable|in:none,daily,weekly',
+            'repeat_count' => 'nullable|required_if:repeat_frequency,daily,weekly|integer|min:2|max:30',
         ];
         if ($request->user()->role === 'company_admin') {
             $rules['price'] = 'nullable|numeric|min:0|max:99999999.99';
         }
         $data = $request->validate($rules);
+        $returnTrip = (bool) ($data['return_trip'] ?? false);
+        $frequency = $data['repeat_frequency'] ?? 'none';
+        $repeatCount = $frequency === 'none' ? 1 : (int) $data['repeat_count'];
+        if ($frequency === 'none' && (int) ($data['repeat_count'] ?? 1) > 1) {
+            throw ValidationException::withMessages(['repeat_frequency' => 'Tekrarlı transfer için sıklık seçin.']);
+        }
         $this->requireDriverNotificationReady(isset($data['driver_id']) ? (int) $data['driver_id'] : null);
 
         $data['pickup_at'] = Carbon::parse($data['pickup_at'])->utc();
         $data['deadline_at'] = Carbon::parse($data['deadline_at'])->utc();
+        $returnPickupAt = $returnTrip ? Carbon::parse($data['return_pickup_at'])->utc() : null;
+        $returnDeadlineAt = $returnTrip ? Carbon::parse($data['return_deadline_at'])->utc() : null;
+        unset($data['return_trip'], $data['return_pickup_at'], $data['return_deadline_at'], $data['repeat_frequency'], $data['repeat_count']);
         $data['vehicle_id'] = $this->assignmentVehicle(
             isset($data['driver_id']) ? (int) $data['driver_id'] : null,
             isset($data['vehicle_id']) ? (int) $data['vehicle_id'] : null,
             (int) ($data['pax_count'] ?? 1),
         );
 
-        $job = DB::transaction(function () use ($data, $request) {
-            $this->assertNoAssignmentConflict(
-                isset($data['driver_id']) ? (int) $data['driver_id'] : null,
-                $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
-                $data['pickup_at'],
-                $data['deadline_at'],
-            );
-            $job = Job::create($data + [
-                'created_by' => $request->user()->id,
-                'code' => 'T-' . Str::upper(Str::random(8)),
-                'status' => 'created',
-            ]);
-            $job->events()->create(['status' => 'created', 'actor_id' => $request->user()->id]);
-            if (array_key_exists('price', $data) && $data['price'] !== null) {
-                DB::table('job_finance_events')->insert([
-                    'job_id' => $job->id, 'actor_id' => $request->user()->id,
-                    'changes' => json_encode(['price' => ['from' => null, 'to' => $data['price']]], JSON_THROW_ON_ERROR),
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
+        $seriesId = ($repeatCount > 1 || $returnTrip) ? (string) Str::uuid() : null;
+        $jobs = DB::transaction(function () use ($data, $request, $repeatCount, $frequency, $returnTrip, $returnPickupAt, $returnDeadlineAt, $seriesId) {
+            $created = [];
+            for ($occurrence = 0; $occurrence < $repeatCount; $occurrence++) {
+                $days = $occurrence * ($frequency === 'weekly' ? 7 : 1);
+                $outbound = $data;
+                $outbound['pickup_at'] = $data['pickup_at']->copy()->addDays($days);
+                $outbound['deadline_at'] = $data['deadline_at']->copy()->addDays($days);
+                $outbound['series_id'] = $seriesId;
+                $outbound['series_occurrence'] = $seriesId ? $occurrence + 1 : null;
+                $outbound['series_leg'] = $returnTrip ? 'outbound' : 'single';
+                $outbound['series_frequency'] = $frequency;
+                $created[] = $this->createJobRecord($outbound, $request);
+
+                if ($returnTrip) {
+                    $return = $outbound;
+                    $return['pickup_address'] = $data['dropoff_address'];
+                    $return['pickup_lat'] = $data['dropoff_lat'];
+                    $return['pickup_lng'] = $data['dropoff_lng'];
+                    $return['dropoff_address'] = $data['pickup_address'];
+                    $return['dropoff_lat'] = $data['pickup_lat'];
+                    $return['dropoff_lng'] = $data['pickup_lng'];
+                    $return['pickup_at'] = $returnPickupAt->copy()->addDays($days);
+                    $return['deadline_at'] = $returnDeadlineAt->copy()->addDays($days);
+                    $return['series_leg'] = 'return';
+                    $created[] = $this->createJobRecord($return, $request);
+                }
             }
-            if (!empty($data['driver_id'])) {
-                $job->moveTo('assigned', $request->user());
-            }
-            return $job->fresh(['driver.user', 'events']);
+            return $created;
         });
 
-        if ($job->driver_id) {
-            app(ExpoPushService::class)->jobAssigned($job);
+        foreach ($jobs as $job) {
+            if ($job->driver_id) app(ExpoPushService::class)->jobAssigned($job);
         }
 
-        return response()->json(['data' => $job], 201);
+        return response()->json(['data' => $jobs[0], 'created_jobs' => $jobs, 'series_id' => $seriesId], 201);
+    }
+
+    private function createJobRecord(array $data, Request $request): Job
+    {
+        $this->assertNoAssignmentConflict(
+            isset($data['driver_id']) ? (int) $data['driver_id'] : null,
+            $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
+            $data['pickup_at'],
+            $data['deadline_at'],
+        );
+        $job = Job::create($data + [
+            'created_by' => $request->user()->id,
+            'code' => 'T-'.Str::upper(Str::random(8)),
+            'status' => 'created',
+        ]);
+        $job->events()->create(['status' => 'created', 'actor_id' => $request->user()->id]);
+        if (array_key_exists('price', $data) && $data['price'] !== null) {
+            DB::table('job_finance_events')->insert([
+                'job_id' => $job->id, 'actor_id' => $request->user()->id,
+                'changes' => json_encode(['price' => ['from' => null, 'to' => $data['price']]], JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        if (!empty($data['driver_id'])) $job->moveTo('assigned', $request->user());
+        return $job->fresh(['driver.user', 'events']);
     }
 
     // PUT /jobs/{id}; only operations may edit before a driver starts the transfer.

@@ -9,15 +9,6 @@ const STATUS = {
   completed: ['Tamamlandı', 's-ok'], rejected: ['Reddedildi', 's-new'], cancelled: ['İptal', 's-ok'], no_show: ['Yolcu bulunamadı', 's-ok']
 };
 
-const LOC = {
-  'Antalya Havalimanı': [36.8987, 30.8005],
-  'Rixos Sungate, Kemer': [36.6519, 30.5647],
-  'Club Marco, Tekirova': [36.5225, 30.556],
-  'Regnum Carya, Belek': [36.8686, 31.051],
-  'Titanic Hotel, Lara': [36.858, 30.899],
-  'Antalya Kaleiçi': [36.8848, 30.7056]
-};
-
 function setSession(value) {
   SESSION = value;
   if (value) sessionStorage.setItem('tr_session', JSON.stringify(value));
@@ -152,6 +143,7 @@ function normalizeJob(job) {
     pickupAt: job.pickup_at, deadlineAt: job.deadline_at,
     from: job.pickup_address, to: job.dropoff_address,
     fromC: [+job.pickup_lat, +job.pickup_lng], toC: [+job.dropoff_lat, +job.dropoff_lng],
+    seriesId: job.series_id, seriesOccurrence: job.series_occurrence, seriesLeg: job.series_leg, seriesFrequency: job.series_frequency,
     driver: job.driver_id, vehicle: job.vehicle_id, status: job.status,
     name: job.customer_name, phone: job.customer_phone || '', pax: job.pax_count,
     luggage: job.luggage_count, flight: job.flight_no || '', notes: job.notes || '', price: job.price,
@@ -218,18 +210,28 @@ async function apiAllPages(path, pageSize = 100) {
 }
 
 async function createJob(form) {
-  return api('/jobs', { method: 'POST', body: {
+  const body = {
     pickup_address: form.from.trim(), pickup_lat: +form.fromLat, pickup_lng: +form.fromLon,
     dropoff_address: form.to.trim(), dropoff_lat: +form.toLat, dropoff_lng: +form.toLon,
-    pickup_at: localDateTimeToUtc(tenantToday(), form.pt),
-    deadline_at: localDateTimeToUtc(tenantToday(), form.dl),
+    pickup_at: localDateTimeToUtc(form.pickupDate, form.pt),
+    deadline_at: localDateTimeToUtc(form.pickupDate, form.dl),
     customer_name: form.name.trim(), customer_phone: form.phone || null,
     pax_count: +form.pax || 1, luggage_count: +form.luggage || 0,
     flight_no: form.flight || null, notes: form.notes || null,
     driver_id: form.driver ? +form.driver : null,
     vehicle_id: form.driver ? (loadCacheDriverVehicle(form.driver) || null) : null,
     ...(SESSION.role === 'company_admin' && form.price !== '' ? { price: Number(form.price) } : {})
-  } });
+  };
+  if (form.returnTrip) {
+    body.return_trip = true;
+    body.return_pickup_at = localDateTimeToUtc(form.returnDate, form.returnPickupTime);
+    body.return_deadline_at = localDateTimeToUtc(form.returnDate, form.returnDeadlineTime);
+  }
+  if (form.repeatFrequency !== 'none') {
+    body.repeat_frequency = form.repeatFrequency;
+    body.repeat_count = Number(form.repeatCount);
+  }
+  return api('/jobs', { method: 'POST', body });
 }
 
 async function updateJob(jobId, form) {
@@ -291,7 +293,7 @@ function now() {
 }
 
 function navLinks(place, coords) {
-  const c = coords || LOC[place];
+  const c = coords;
   if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return '<span class="warn">Koordinat yok, harita bağlantısı üretilemedi</span>';
   const [lat, lon] = c;
   return '<div class="links">' +

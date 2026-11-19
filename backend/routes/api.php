@@ -28,6 +28,10 @@ Route::prefix('v1')->group(function () {
 
         Route::get('places/autocomplete', [PlaceController::class, 'autocomplete'])->middleware('throttle:60,1');
         Route::get('places/details/{placeId}', [PlaceController::class, 'details'])->middleware('throttle:60,1');
+        Route::get('places', [PlaceController::class, 'index']);
+        Route::post('places', [PlaceController::class, 'store']);
+        Route::put('places/{id}', [PlaceController::class, 'update']);
+        Route::delete('places/{id}', [PlaceController::class, 'destroy']);
 
         Route::get('jobs', [JobController::class, 'index']);
         Route::post('jobs', [JobController::class, 'store']);

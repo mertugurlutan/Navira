@@ -2,8 +2,11 @@
 let placesSessionToken = null;
 let placesSearchError = '';
 async function searchPlaces(q) {
-  const saved = Object.keys(LOC).filter(k => k.toLowerCase().includes(q.toLowerCase()))
-    .map(k => ({ label: k, lat: LOC[k][0], lon: LOC[k][1], saved: true }));
+  let saved = [];
+  try {
+    const result = await api(`/places?q=${encodeURIComponent(q)}`);
+    saved = (result.data || []).map(place => ({ label: place.address || place.name, name: place.name, lat: Number(place.lat), lon: Number(place.lng), saved: true }));
+  } catch (e) { placesSearchError = e.message || 'Kayıtlı adresler yüklenemedi.'; }
   let ext = [];
   try {
     if (SESSION?.token) {
@@ -21,13 +24,18 @@ async function resolvePlace(p) {
   placesSessionToken = null;
   return { ...p, label: d.data.label || p.label, lat: Number(d.data.lat), lon: Number(d.data.lng) };
 }
+
+async function savePlace(id, payload) {
+  return api(id ? `/places/${id}` : '/places', { method: id ? 'PUT' : 'POST', body: payload });
+}
+async function deletePlace(id) { return api(`/places/${id}`, { method: 'DELETE' }); }
 function addrPicker(input) {
   const box = document.createElement('ul'); box.className = 'sug'; box.hidden = true; box.setAttribute('role', 'listbox');
   input.parentNode.appendChild(box);
   let t, items = [], cur = -1, seq = 0;
   const hide = () => { box.hidden = true; cur = -1; };
   const draw = () => {
-    box.innerHTML = items.map((p, i) => `<li role="option" data-i="${i}" class="${i === cur ? 'cur' : ''}">${p.saved ? '<b>Kayıtlı</b>' : ''}${esc(p.label)}</li>`).join('')
+    box.innerHTML = items.map((p, i) => `<li role="option" data-i="${i}" class="${i === cur ? 'cur' : ''}">${p.saved ? `<b>Firma kaydı</b><strong>${esc(p.name || p.label)}</strong>${p.name ? `<small>${esc(p.label)}</small>` : ''}` : esc(p.label)}</li>`).join('')
       || `<li class="mute">${esc(placesSearchError || 'Sonuç yok, adresi biraz daha açık yaz')}</li>`;
     box.hidden = false;
   };

@@ -1,5 +1,5 @@
 requireRole('ops');
-let S = { jobs: [], drivers: [], vehicles: [] }, filter = 'all', q = '', openId = null;
+let S = { jobs: [], drivers: [], vehicles: [] }, filter = 'all', q = '', openId = null, jobsDate = tenantToday();
 let companyUsers = [];
 const $ = id => document.getElementById(id);
 $('co').textContent = SESSION.tenantName; $('usr').textContent = SESSION.user + '@' + SESSION.tenant; $('logout').onclick = logout;
@@ -18,6 +18,7 @@ const inFilter = j => filter === 'all' || (filter === 'waiting' && ['created', '
 function render() {
   document.querySelectorAll('.side a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === view()));
   const v = view(), m = $('view');
+  if (v === 'places') return savedPlacesPage();
   if (v === 'drivers' || v === 'vehicles') return crudPage(v);
   if (v === 'finance' && SESSION.role === 'company_admin') return financePage();
   if (v === 'reports' && SESSION.role === 'company_admin') return reportPage();
@@ -26,7 +27,8 @@ function render() {
   const jobs = S.jobs.filter(j => inFilter(j) && (`${j.code} ${j.name} ${j.from} ${j.to}`).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.pt.localeCompare(b.pt));
   const cnt = f => S.jobs.filter(j => f(j)).length;
-  m.innerHTML = `<div class="bar"><div><h1>Bugünün işleri</h1><div class="mute">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn" id="add">Yeni iş ekle</button></div>
+  const shownDate = new Date(`${jobsDate}T12:00:00`);
+  m.innerHTML = `<div class="bar"><div><h1>Transferler</h1><div class="job-date-tools"><button class="btn ghost sm" id="jobs-prev" aria-label="Önceki gün">‹</button><label class="mute">Tarih<input id="jobs-date" type="date" value="${esc(jobsDate)}"></label><button class="btn ghost sm" id="jobs-next" aria-label="Sonraki gün">›</button><button class="btn ghost sm" id="jobs-today">Bugün</button><span class="mute">${shownDate.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div></div><button class="btn" id="add">Yeni iş ekle</button></div>
   <div class="stats mb-16">
     <div class="stat"><b>${S.jobs.length}</b><span class="mute">toplam</span></div>
     <div class="stat"><b>${cnt(j => ['on_the_way', 'arrived', 'picked_up'].includes(j.status))}</b><span class="mute">devam ediyor</span></div>
@@ -35,15 +37,64 @@ function render() {
   <div class="tools"><input id="q" type="search" placeholder="İş kodu, müşteri veya adres ara" value="${esc(q)}" aria-label="Ara">
     ${FILTERS.map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
   <div class="tw"><table class="jt"><thead><tr><th>Alış</th><th>Güzergah</th><th>Müşteri</th><th>Şoför</th><th>Durum</th></tr></thead><tbody>
-  ${jobs.map(j => `<tr data-id="${j.id}"><td><div class="t">${j.pt}</div><div class="mute">en geç ${j.dl}</div></td>
+  ${jobs.map(j => `<tr data-id="${j.id}"><td><div class="t">${j.pt}</div><div class="mute">en geç ${j.dl}</div>${j.seriesId ? `<small class="mute">${j.seriesLeg === 'return' ? 'Dönüş' : j.seriesLeg === 'outbound' ? 'Gidiş' : 'Tekrarlı'}${j.seriesFrequency === 'daily' ? ' · Her gün' : j.seriesFrequency === 'weekly' ? ' · Her hafta' : ''}${j.seriesOccurrence ? ` · ${j.seriesOccurrence}. tekrar` : ''}</small>` : ''}</td>
     <td><div class="rt"><span title="${esc(j.from)}">${esc(j.from)}</span><span title="${esc(j.to)}">${esc(j.to)}</span></div></td><td>${esc(j.name)}<div class="mute">${j.pax} kişi</div></td>
     <td>${dName(j.driver) ? `<span class="av">${ini(dName(j.driver))}</span>${esc(dName(j.driver))}` : '<span class="mute">Atanmadı</span>'}</td><td>${badge(j.status)} ${j.needsDriverCheck ? '<small class="departure-flag">Kontrol gerekli</small>' : ''}</td></tr>`).join('')}
   </tbody></table>${jobs.length ? '' : '<div class="empty">Bu filtreye uyan iş yok. Yeni iş ekleyerek başlayın.</div>'}</div>`;
   $('add') && ($('add').onclick = openNew);
+  $('jobs-prev').onclick = () => { jobsDate = shiftDate(jobsDate, -1); refresh(); };
+  $('jobs-next').onclick = () => { jobsDate = shiftDate(jobsDate, 1); refresh(); };
+  $('jobs-today').onclick = () => { jobsDate = tenantToday(); refresh(); };
+  $('jobs-date').onchange = event => { if (event.target.value) { jobsDate = event.target.value; refresh(); } };
   $('q').oninput = e => { q = e.target.value; const p = e.target.selectionStart; render(); $('q').focus(); $('q').setSelectionRange(p, p); };
   m.querySelectorAll('.chip').forEach(c => c.onclick = () => { filter = c.dataset.f; render(); });
   m.querySelectorAll('tbody tr').forEach(r => r.onclick = () => openJob(+r.dataset.id));
 }
+let placeRequestId = 0, editingPlaceId = null;
+function savedPlacesPage() {
+  const requestId = ++placeRequestId;
+  $('view').innerHTML = `<div class="bar"><div><h1>Firmaya özel kayıtlı adresler</h1><div class="mute">Bu adresler yalnızca ${esc(SESSION.tenantName)} firmasında kullanılır.</div></div><button class="btn" id="place-add">Adres ekle</button></div><div id="saved-place-list" class="empty">Adresler yükleniyor…</div>`;
+  $('place-add').onclick = () => openPlaceForm();
+  api('/places').then(result => {
+    if (requestId !== placeRequestId || view() !== 'places') return;
+    const rows = result.data || [];
+    $('saved-place-list').className = rows.length ? 'saved-place-list' : 'empty';
+    $('saved-place-list').innerHTML = rows.map(place => `<article class="saved-place"><div><b>${esc(place.name)}</b><div class="mute">${esc(place.address)}</div><small>${Number(place.lat).toFixed(5)}, ${Number(place.lng).toFixed(5)}</small></div><div class="saved-place-actions"><button class="btn ghost sm" data-place-edit="${place.id}">Düzenle</button><button class="btn ghost sm" data-place-delete="${place.id}">Sil</button></div></article>`).join('') || 'Henüz kayıtlı adres yok. Yeni adres ekleyerek transfer formlarında kullanabilirsiniz.';
+    $('saved-place-list').querySelectorAll('[data-place-edit]').forEach(button => button.onclick = () => openPlaceForm(rows.find(place => place.id === Number(button.dataset.placeEdit))));
+    $('saved-place-list').querySelectorAll('[data-place-delete]').forEach(button => button.onclick = async () => {
+      const place = rows.find(item => item.id === Number(button.dataset.placeDelete));
+      if (!place || !confirm(`${place.name} adresi silinsin mi?`)) return;
+      try { await deletePlace(place.id); toast('Kayıtlı adres silindi'); savedPlacesPage(); }
+      catch (error) { toast(error.message); }
+    });
+  }).catch(error => {
+    if (requestId === placeRequestId && view() === 'places') $('saved-place-list').innerHTML = `<span class="warn">${esc(error.message)}</span>`;
+  });
+}
+function openPlaceForm(place = null) {
+  editingPlaceId = place?.id ?? null;
+  const form = $('place-form'), address = form.elements.address;
+  form.reset();
+  $('place-dialog-title').textContent = place ? 'Kayıtlı adresi düzenle' : 'Kayıtlı adres ekle';
+  form.elements.name.value = place?.name || '';
+  address.value = place?.address || '';
+  if (place) { address.dataset.lat = place.lat; address.dataset.lon = place.lng; address.classList.add('ok'); }
+  else { delete address.dataset.lat; delete address.dataset.lon; address.classList.remove('ok'); }
+  $('place-error').hidden = true;
+  $('place-dialog').showModal();
+}
+$('place-cancel').onclick = () => $('place-dialog').close();
+$('place-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget, address = form.elements.address, error = $('place-error');
+  if (!address.dataset.lat || !address.dataset.lon) { error.textContent = 'Adres önerilerinden bir adres seçin; koordinat gerekli.'; error.hidden = false; return; }
+  const button = form.querySelector('[type="submit"]'); button.disabled = true; error.hidden = true;
+  try {
+    await savePlace(editingPlaceId, { name: form.elements.name.value.trim(), address: address.value.trim(), lat: Number(address.dataset.lat), lng: Number(address.dataset.lon) });
+    $('place-dialog').close(); toast('Kayıtlı adres kaydedildi'); savedPlacesPage();
+  } catch (e) { error.textContent = e.message; error.hidden = false; }
+  finally { button.disabled = false; }
+});
 let reportRequestId = 0;
 async function financeAllPages(date) {
   const first = await api(`/finance/jobs?date=${encodeURIComponent(date)}&per_page=100&page=1`);
@@ -397,7 +448,7 @@ function openJob(id) {
   const d = $('drawer'), locked = ['completed', 'cancelled', 'no_show'].includes(j.status);
   const editable = ['created', 'assigned', 'rejected'].includes(j.status) && ['operator', 'company_admin'].includes(SESSION.role);
   d.innerHTML = `<button class="btn ghost sm" id="x" class="float-right">Kapat</button>
-  <h2>${esc(j.code)}</h2><div>${badge(j.status)}</div>
+  <h2>${esc(j.code)}</h2><div>${badge(j.status)}</div>${j.seriesId ? `<div class="blk mute">${j.seriesLeg === 'return' ? 'Dönüş transferi' : j.seriesLeg === 'outbound' ? 'Gidiş transferi' : 'Tekrarlı transfer'}${j.seriesFrequency === 'daily' ? ' · Her gün' : j.seriesFrequency === 'weekly' ? ' · Her hafta' : ''} · Seri ${esc(j.seriesId.slice(0, 8))}${j.seriesOccurrence ? ` · ${j.seriesOccurrence}. tekrar` : ''}</div>` : ''}
   ${editable ? '<div class="blk"><button class="btn ghost" id="edit-transfer">Transferi düzenle</button></div>' : ''}
   ${['cancelled', 'completed', 'no_show', 'rejected'].includes(j.status) && ['operator', 'company_admin'].includes(SESSION.role) ? '<div class="blk"><button class="btn ghost" id="revert-status">Son durum değişikliğini geri al</button></div>' : ''}
   <div class="blk"><div class="times grid-2">
@@ -485,27 +536,47 @@ $('edit-job-form').addEventListener('submit', async event => {
 
 function openNew() {
   document.querySelector('[name=driver]').innerHTML = '<option value="">Sonra ata</option>' + S.drivers.filter(d => d.isActive).map(d => `<option value="${d.id}" ${!d.notificationsReady ? 'disabled' : ''}>${esc(d.name)}${d.notificationsReady ? '' : ' · Bildirim kurulumu gerekli'}</option>`).join('');
-  $('nf').reset(); $('geo').hidden = true;
+  $('nf').reset(); $('nf').elements.pickupDate.value = jobsDate; $('nf').elements.returnDate.value = jobsDate; $('geo').hidden = true;
+  $('nf').elements.pickupDate.dataset.lastValue = $('nf').elements.pickupDate.value;
+  $('return-trip-fields').hidden = true; $('nf').elements.returnPickupTime.required = false; $('nf').elements.returnDeadlineTime.required = false; $('nf').elements.returnDate.required = false;
+  $('repeat-count-row').hidden = true;
   $('new-job-price-row').hidden = SESSION.role !== 'company_admin';
   document.querySelectorAll('[data-addr]').forEach(i => { delete i.dataset.lat; i.classList.remove('ok'); }); $('dlg').showModal();
 }
 $('cancel').onclick = () => $('dlg').close();
+$('nf').elements.pickupDate.onchange = event => {
+  const date = event.target, returnDate = $('nf').elements.returnDate;
+  if (!returnDate.value || returnDate.value === date.dataset.lastValue) returnDate.value = date.value;
+  date.dataset.lastValue = date.value;
+};
+$('return-trip-toggle').onchange = event => {
+  const enabled = event.target.checked; $('return-trip-fields').hidden = !enabled;
+  for (const field of ['returnDate', 'returnPickupTime', 'returnDeadlineTime']) $('nf').elements[field].required = enabled;
+};
+$('repeat-frequency').onchange = event => { $('repeat-count-row').hidden = event.target.value === 'none'; };
 $('nf').addEventListener('submit', async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)); const dr = f.driver ? +f.driver : null;
   const [a, b] = ['from', 'to'].map(n => document.querySelector(`[name=${n}]`));
   if (!a.dataset.lat || !b.dataset.lat) { e.preventDefault(); $('geo').hidden = false; $('geo').textContent = 'Alış ve bırakış adresini listeden seçin, böylece harita bağlantısı oluşur.'; return; }
   if (f.dl <= f.pt) { e.preventDefault(); $('geo').hidden = false; $('geo').textContent = 'En geç bırakış saati, alış saatinden sonra olmalı.'; return; }
+  if ($('return-trip-toggle').checked) {
+    const firstDeadline = new Date(localDateTimeToUtc(f.pickupDate, f.dl));
+    const returnPickup = new Date(localDateTimeToUtc(f.returnDate, f.returnPickupTime));
+    const returnDeadline = new Date(localDateTimeToUtc(f.returnDate, f.returnDeadlineTime));
+    if (returnPickup <= firstDeadline || returnDeadline <= returnPickup) { $('geo').hidden = false; $('geo').textContent = 'Dönüş alış zamanı gidişten sonra, dönüş bırakış zamanı da dönüş alışından sonra olmalı.'; return; }
+  }
+  f.returnTrip = $('return-trip-toggle').checked;
   const button = e.currentTarget.querySelector('[type="submit"]'); button.disabled = true;
   try {
-    await createJob({ ...f, fromLat: a.dataset.lat, fromLon: a.dataset.lon, toLat: b.dataset.lat, toLon: b.dataset.lon });
-    $('dlg').close(); await refresh(); toast('İş oluşturuldu');
+    const result = await createJob({ ...f, fromLat: a.dataset.lat, fromLon: a.dataset.lon, toLat: b.dataset.lat, toLon: b.dataset.lon });
+    $('dlg').close(); jobsDate = f.pickupDate; await refresh(); toast(`${result.created_jobs?.length || 1} transfer oluşturuldu`);
   } catch (error) { $('geo').hidden = false; $('geo').textContent = error.message; }
   finally { button.disabled = false; }
 });
 addEventListener('hashchange', () => { closeJob(); render(); });
 async function refresh() {
-  try { S = await load(); render(); if (openId && S.jobs.some(j => j.id === openId)) openJob(openId); }
+  try { S = await load(jobsDate); render(); if (openId && S.jobs.some(j => j.id === openId)) openJob(openId); }
   catch (error) { toast(error.message); }
 }
 refresh();

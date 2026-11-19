@@ -34,6 +34,7 @@ type Job = {
   customer_phone?: string | null; pax_count: number; price?: number | string | null; flight_no?: string | null; luggage_count?: number | null; notes?: string | null;
   needs_driver_check?: boolean; departure_overdue?: boolean;
   driver_id?: number | null; driver?: { user?: { name?: string } } | null;
+  series_id?: string | null; series_occurrence?: number | null; series_leg?: 'single' | 'outbound' | 'return'; series_frequency?: 'none' | 'daily' | 'weekly';
   pickup_lat?: number | null; pickup_lng?: number | null; dropoff_lat?: number | null; dropoff_lng?: number | null;
 };
 type Driver = { id: number; current_vehicle_id?: number | null; notifications_ready?: boolean; user?: { name?: string; username?: string; phone?: string | null; is_active?: boolean }; vehicle?: { plate?: string } | null };
@@ -44,17 +45,8 @@ type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type FinanceJob = { id: number; code: string; status: string; customer_name: string; price: number | string | null; paid_amount: number | string; payment_method?: string | null; payment_note?: string | null };
 type FinanceSummary = { revenue: number; received: number; outstanding: number; fuel_cost: number; other_expenses: number; vehicle_expenses_total: number; jobs: FinanceJob[] };
 type Address = { label: string; lat: number; lng: number };
-type PlaceSuggestion = { id?: string; label: string; lat?: number; lng?: number; saved?: boolean };
+type PlaceSuggestion = { id?: string; label: string; name?: string; lat?: number; lng?: number; saved?: boolean };
 class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
-
-const SAVED_PLACES: PlaceSuggestion[] = [
-  { label: 'Antalya Havalimanı', lat: 36.8987, lng: 30.8005, saved: true },
-  { label: 'Rixos Sungate, Kemer', lat: 36.6519, lng: 30.5647, saved: true },
-  { label: 'Club Marco, Tekirova', lat: 36.5225, lng: 30.556, saved: true },
-  { label: 'Regnum Carya, Belek', lat: 36.8686, lng: 31.051, saved: true },
-  { label: 'Titanic Hotel, Lara', lat: 36.858, lng: 30.899, saved: true },
-  { label: 'Antalya Kaleiçi', lat: 36.8848, lng: 30.7056, saved: true },
-];
 
 const STATUS: Record<string, string> = {
   created: 'Şoför bekliyor', assigned: 'Atandı', accepted: 'Kabul edildi', rejected: 'Reddedildi',
@@ -168,7 +160,7 @@ function Button({ label, onPress, secondary = false, disabled = false }: { label
   </Pressable>;
 }
 
-function AddressPicker({ title, authToken, onSelect, initial = null }: { title: string; authToken: string; onSelect: (address: Address | null) => void; initial?: Address | null }) {
+function AddressPicker({ title, authToken, savedPlaces, onSelect, initial = null }: { title: string; authToken: string; savedPlaces: PlaceSuggestion[]; onSelect: (address: Address | null) => void; initial?: Address | null }) {
   const [query, setQuery] = useState(initial?.label || '');
   const [selected, setSelected] = useState<PlaceSuggestion | null>(initial ? { ...initial } : null);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -183,7 +175,7 @@ function AddressPicker({ title, authToken, onSelect, initial = null }: { title: 
     if (!q || q.length < 3 || (selected && q === selected.label)) {
       setSuggestions([]); setHint(''); return;
     }
-    const saved = SAVED_PLACES.filter(place => place.label.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr')));
+    const saved = savedPlaces.filter(place => `${place.label} ${place.name || ''}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr')));
     if (saved.some(place => place.label.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr'))) {
       setSuggestions(saved); setHint(''); return;
     }
@@ -201,7 +193,7 @@ function AddressPicker({ title, authToken, onSelect, initial = null }: { title: 
       } finally { if (id === sequence.current) setLoading(false); }
     }, 350);
     return () => clearTimeout(timer);
-  }, [query, selected, authToken]);
+  }, [query, selected, authToken, savedPlaces]);
 
   const choose = async (place: PlaceSuggestion) => {
     sequence.current++;
@@ -229,7 +221,7 @@ function AddressPicker({ title, authToken, onSelect, initial = null }: { title: 
     {selected ? <Text style={styles.addressSelected}>✓ Harita koordinatı seçildi</Text> : <Text style={styles.addressHint}>Koordinatı eklemek için arama sonucuna dokunun.</Text>}
     {loading ? <ActivityIndicator style={styles.addressLoading} size="small" color={COLORS.blue} /> : null}
     {suggestions.length ? <View style={styles.suggestions}>{suggestions.map((place, index) => <Pressable key={place.id || place.label} onPress={() => choose(place)} style={[styles.suggestion, index === 0 && styles.suggestionFirst]}>
-      <Text style={styles.suggestionLabel}>{place.label}</Text><Text style={styles.suggestionMeta}>{place.saved ? 'Kayıtlı nokta' : 'Adres arama sonucu'}</Text>
+      <Text style={styles.suggestionLabel}>{place.name ? `${place.name} · ${place.label}` : place.label}</Text><Text style={styles.suggestionMeta}>{place.saved ? 'Firma kayıtlı noktası' : 'Adres arama sonucu'}</Text>
     </Pressable>)}</View> : null}
     {hint ? <Text style={styles.addressError}>{hint}</Text> : null}
   </View>;
@@ -243,6 +235,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [savedPlaces, setSavedPlaces] = useState<PlaceSuggestion[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [report, setReport] = useState<Report | null>(null);
@@ -296,11 +289,18 @@ export default function App() {
   const [pickupTime, setPickupTime] = useState('14:30');
   const [deadlineTime, setDeadlineTime] = useState('15:45');
   const [newJobDriver, setNewJobDriver] = useState<number | null>(null);
+  const [returnTrip, setReturnTrip] = useState(false);
+  const [returnDate, setReturnDate] = useState('');
+  const [returnPickupTime, setReturnPickupTime] = useState('18:00');
+  const [returnDeadlineTime, setReturnDeadlineTime] = useState('19:00');
+  const [repeatFrequency, setRepeatFrequency] = useState<'none' | 'daily' | 'weekly'>('none');
+  const [repeatCount, setRepeatCount] = useState('2');
 
   const signOut = useCallback(async (remote = true) => {
     const old = session;
     setSession(null);
     setJobs([]);
+    setSavedPlaces([]);
     await SecureStore.deleteItemAsync(SESSION_KEY);
     if (remote && old?.token) {
       const requests = [request('/auth/logout', old.token, 'POST').catch(() => undefined)];
@@ -319,10 +319,12 @@ export default function App() {
       const jobsRequest = requestAllPages(`/jobs?date=${encodeURIComponent(date)}`, current.token);
       const driversRequest = isStaff ? requestAllPages('/drivers', current.token) : Promise.resolve([]);
       const vehiclesRequest = isStaff ? requestAllPages('/vehicles', current.token) : Promise.resolve([]);
-      const [jobResult, driverResult, vehicleResult] = await Promise.all([jobsRequest, driversRequest, vehiclesRequest]);
+      const placesRequest = isStaff ? request('/places', current.token).then(result => result.data || []) : Promise.resolve([]);
+      const [jobResult, driverResult, vehicleResult, placesResult] = await Promise.all([jobsRequest, driversRequest, vehiclesRequest, placesRequest]);
       setJobs(jobResult);
       setDrivers(driverResult);
       setVehicles(vehicleResult);
+      setSavedPlaces(placesResult.map((place: any) => ({ label: place.address || place.name, name: place.name, lat: Number(place.lat), lng: Number(place.lng), saved: true })));
       setError('');
     } catch (e) {
       const message = e instanceof Error ? e.message : 'İşler alınamadı.';
@@ -505,6 +507,8 @@ export default function App() {
     setPickup(null); setDropoff(null); setCustomerName(''); setCustomerPhone('');
     setPassengerCount('2'); setLuggageCount('0'); setFlightNumber(''); setJobNotes('');
     setPickupTime('14:30'); setDeadlineTime('15:45'); setNewJobDriver(null); setCreateError('');
+    setReturnTrip(false); setReturnDate(selectedDate || dateInZone(session?.tenant.timezone || 'Europe/Istanbul'));
+    setReturnPickupTime('18:00'); setReturnDeadlineTime('19:00'); setRepeatFrequency('none'); setRepeatCount('2');
     setJobPrice('');
     setNewJobOpen(true);
   };
@@ -519,6 +523,7 @@ export default function App() {
     setPassengerCount(String(job.pax_count)); setLuggageCount(String(job.luggage_count ?? 0));
     setFlightNumber(job.flight_no || ''); setJobNotes(job.notes || '');
     setPickupTime(time(job.pickup_at, timezone)); setDeadlineTime(time(job.deadline_at, timezone));
+    setReturnTrip(false); setRepeatFrequency('none');
     setNewJobDriver(null); setCreateError(''); setNewJobOpen(true);
   };
 
@@ -530,11 +535,19 @@ export default function App() {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(pickupTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(deadlineTime)) return setCreateError('Saatleri SS:DD biçiminde girin.');
     if (!Number.isInteger(pax) || pax < 1 || pax > 60) return setCreateError('Yolcu sayısı 1 ile 60 arasında olmalı.');
     if (!Number.isInteger(luggage) || luggage < 0 || luggage > 60) return setCreateError('Bagaj sayısı 0 ile 60 arasında olmalı.');
+    if (repeatFrequency !== 'none' && (!Number.isInteger(Number(repeatCount)) || Number(repeatCount) < 2 || Number(repeatCount) > 30)) return setCreateError('Tekrar sayısı 2 ile 30 arasında olmalı.');
 
     const timezone = session?.tenant.timezone || 'Europe/Istanbul';
     const pickupAt = localDateTimeToUtc(newJobDate, pickupTime, timezone);
     const deadlineAt = localDateTimeToUtc(newJobDate, deadlineTime, timezone);
     if (Date.parse(deadlineAt) <= Date.parse(pickupAt)) return setCreateError('En geç bırakış saati, alış saatinden sonra olmalı.');
+    let returnPickupAt = '', returnDeadlineAt = '';
+    if (returnTrip) {
+      if (!returnDate || !/^([01]\d|2[0-3]):[0-5]\d$/.test(returnPickupTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(returnDeadlineTime)) return setCreateError('Dönüş tarihi ve saatlerini kontrol edin.');
+      returnPickupAt = localDateTimeToUtc(returnDate, returnPickupTime, timezone);
+      returnDeadlineAt = localDateTimeToUtc(returnDate, returnDeadlineTime, timezone);
+      if (Date.parse(returnPickupAt) <= Date.parse(deadlineAt) || Date.parse(returnDeadlineAt) <= Date.parse(returnPickupAt)) return setCreateError('Dönüş alış zamanı gidişten sonra, bırakış zamanı da alıştan sonra olmalı.');
+    }
     if (Date.parse(pickupAt) < Date.now() && (!editingJob || Date.parse(pickupAt) !== Date.parse(editingJob.pickup_at))) return setCreateError('Alış tarihi ve saati geçmiş olamaz.');
 
     setCreateBusy(true); setCreateError('');
@@ -549,14 +562,16 @@ export default function App() {
       };
       if (!editingJob && session?.user.role === 'company_admin' && jobPrice.trim() !== '') payload.price = Number(jobPrice.replace(',', '.'));
       if (!editingJob) payload.driver_id = newJobDriver;
-      await request(editingJob ? `/jobs/${editingJob.id}` : '/jobs', session?.token, editingJob ? 'PUT' : 'POST', payload);
+      if (!editingJob && returnTrip) Object.assign(payload, { return_trip: true, return_pickup_at: returnPickupAt, return_deadline_at: returnDeadlineAt });
+      if (!editingJob && repeatFrequency !== 'none') Object.assign(payload, { repeat_frequency: repeatFrequency, repeat_count: Number(repeatCount) });
+      const created = await request(editingJob ? `/jobs/${editingJob.id}` : '/jobs', session?.token, editingJob ? 'PUT' : 'POST', payload);
       setNewJobOpen(false);
       const wasEditing = !!editingJob;
       setEditingJob(null);
       const dateWasAlreadySelected = newJobDate === selectedDate;
       setSelectedDate(newJobDate);
       if (dateWasAlreadySelected) await refresh(session, newJobDate);
-      Alert.alert(wasEditing ? 'Transfer güncellendi' : 'Transfer oluşturuldu', wasEditing ? 'Değişiklikler kaydedildi.' : 'Yeni transfer iş listesine eklendi.');
+      Alert.alert(wasEditing ? 'Transfer güncellendi' : 'Transfer oluşturuldu', wasEditing ? 'Değişiklikler kaydedildi.' : `${created.created_jobs?.length || 1} transfer iş listesine eklendi.`);
     } catch (e) { setCreateError(e instanceof Error ? e.message : 'Transfer oluşturulamadı.'); }
     finally { setCreateBusy(false); }
   };
@@ -708,7 +723,7 @@ export default function App() {
         const actions = isDriver ? (NEXT[job.status] || []) : [];
         const editable = !isDriver && ['created', 'assigned', 'rejected'].includes(job.status);
         return <View key={job.id} style={styles.card}>
-          <View style={styles.cardTop}><Text style={styles.code}>{job.code}</Text><Text style={[styles.badge, ['completed', 'no_show'].includes(job.status) && styles.badgeDone]}>{STATUS[job.status] || job.status}</Text></View>
+          <View style={styles.cardTop}><View><Text style={styles.code}>{job.code}</Text>{job.series_id ? <Text style={styles.seriesMeta}>{job.series_leg === 'return' ? 'Dönüş' : job.series_leg === 'outbound' ? 'Gidiş' : 'Tekrarlı'}{job.series_frequency === 'daily' ? ' · Her gün' : job.series_frequency === 'weekly' ? ' · Her hafta' : ''}{job.series_occurrence ? ` · ${job.series_occurrence}. tekrar` : ''}</Text> : null}</View><Text style={[styles.badge, ['completed', 'no_show'].includes(job.status) && styles.badgeDone]}>{STATUS[job.status] || job.status}</Text></View>
           <Text style={styles.time}>{time(job.pickup_at, session.tenant.timezone)} alış · en geç {time(job.deadline_at, session.tenant.timezone)}</Text>
           <View style={styles.route}><Text style={styles.routeLabel}>ALIŞ</Text><Text style={styles.routeText}>{job.pickup_address}</Text><Text style={styles.routeLabel}>BIRAKIŞ</Text><Text style={styles.routeText}>{job.dropoff_address}</Text></View>
           <View style={styles.mapActions}>
@@ -777,16 +792,25 @@ export default function App() {
         <ScrollView style={styles.createForm} contentContainerStyle={styles.createFormContent} keyboardShouldPersistTaps="handled">
           <Text style={styles.formLabel}>Transfer tarihi</Text>
           <View style={styles.formDateRow}>
-            <Pressable style={styles.dateArrow} onPress={() => setNewJobDate(value => shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
+            <Pressable style={styles.dateArrow} onPress={() => setNewJobDate(value => { const next = shiftDate(value, -1); if (returnDate === value) setReturnDate(next); return next; })}><Text style={styles.dateArrowText}>‹</Text></Pressable>
             <Text style={styles.formDate}>{newJobDate ? displayDate(newJobDate, session.tenant.timezone || 'Europe/Istanbul') : ''}</Text>
-            <Pressable style={styles.dateArrow} onPress={() => setNewJobDate(value => shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
+            <Pressable style={styles.dateArrow} onPress={() => setNewJobDate(value => { const next = shiftDate(value, 1); if (returnDate === value) setReturnDate(next); return next; })}><Text style={styles.dateArrowText}>›</Text></Pressable>
           </View>
-          {newJobOpen ? <AddressPicker key="pickup" title="Alış adresi" authToken={session.token} onSelect={setPickup} initial={editingJob ? { label: editingJob.pickup_address, lat: Number(editingJob.pickup_lat), lng: Number(editingJob.pickup_lng) } : null} /> : null}
-          {newJobOpen ? <AddressPicker key="dropoff" title="Bırakış adresi" authToken={session.token} onSelect={setDropoff} initial={editingJob ? { label: editingJob.dropoff_address, lat: Number(editingJob.dropoff_lat), lng: Number(editingJob.dropoff_lng) } : null} /> : null}
+          {newJobOpen ? <AddressPicker key="pickup" title="Alış adresi" authToken={session.token} savedPlaces={savedPlaces} onSelect={setPickup} initial={editingJob ? { label: editingJob.pickup_address, lat: Number(editingJob.pickup_lat), lng: Number(editingJob.pickup_lng) } : null} /> : null}
+          {newJobOpen ? <AddressPicker key="dropoff" title="Bırakış adresi" authToken={session.token} savedPlaces={savedPlaces} onSelect={setDropoff} initial={editingJob ? { label: editingJob.dropoff_address, lat: Number(editingJob.dropoff_lat), lng: Number(editingJob.dropoff_lng) } : null} /> : null}
           <View style={styles.formTwoColumns}>
             <View style={styles.formColumn}><Text style={styles.formLabel}>Alış saati</Text><TextInput accessibilityLabel="Alış saati" value={pickupTime} onChangeText={setPickupTime} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="14:30" style={styles.input} /></View>
             <View style={styles.formColumn}><Text style={styles.formLabel}>En geç bırakış</Text><TextInput accessibilityLabel="En geç bırakış" value={deadlineTime} onChangeText={setDeadlineTime} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="15:45" style={styles.input} /></View>
           </View>
+          {!editingJob ? <>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: returnTrip }} onPress={() => setReturnTrip(value => !value)} style={styles.repeatToggle}><Text style={styles.repeatToggleText}>{returnTrip ? '☑' : '☐'}  Gidiş dönüş transfer oluştur</Text></Pressable>
+            {returnTrip ? <>
+              <Text style={styles.formLabel}>Dönüş tarihi (YYYY-AA-GG)</Text><TextInput accessibilityLabel="Dönüş tarihi" value={returnDate} onChangeText={setReturnDate} keyboardType="numbers-and-punctuation" maxLength={10} placeholder={newJobDate} style={styles.input} />
+              <View style={styles.formTwoColumns}><View style={styles.formColumn}><Text style={styles.formLabel}>Dönüş alış saati</Text><TextInput accessibilityLabel="Dönüş alış saati" value={returnPickupTime} onChangeText={setReturnPickupTime} keyboardType="numbers-and-punctuation" maxLength={5} style={styles.input} /></View><View style={styles.formColumn}><Text style={styles.formLabel}>Dönüş bırakış saati</Text><TextInput accessibilityLabel="Dönüş bırakış saati" value={returnDeadlineTime} onChangeText={setReturnDeadlineTime} keyboardType="numbers-and-punctuation" maxLength={5} style={styles.input} /></View></View>
+            </> : null}
+            <Text style={styles.formLabel}>Tekrar sıklığı</Text><View style={styles.driverPills}>{([['none', 'Tek sefer'], ['daily', 'Her gün'], ['weekly', 'Her hafta']] as ['none' | 'daily' | 'weekly', string][]).map(([value, label]) => <Pressable key={value} onPress={() => setRepeatFrequency(value)} style={[styles.driverPill, repeatFrequency === value && styles.driverPillSelected]}><Text style={[styles.driverPillText, repeatFrequency === value && styles.driverPillTextSelected]}>{label}</Text></Pressable>)}</View>
+            {repeatFrequency !== 'none' ? <><Text style={styles.formLabel}>Toplam tekrar sayısı (2–30)</Text><TextInput accessibilityLabel="Tekrar sayısı" value={repeatCount} onChangeText={setRepeatCount} keyboardType="number-pad" style={styles.input} /></> : null}
+          </> : null}
           <Text style={styles.formLabel}>Müşteri adı</Text><TextInput accessibilityLabel="Müşteri adı" value={customerName} onChangeText={setCustomerName} style={styles.input} placeholder="Ad soyad" />
           <Text style={styles.formLabel}>Telefon (isteğe bağlı)</Text><TextInput accessibilityLabel="Telefon" value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" style={styles.input} placeholder="+90" />
           <View style={styles.formTwoColumns}>
@@ -842,11 +866,11 @@ const styles = StyleSheet.create({
   staffPushBanner: { marginHorizontal: 15, marginBottom: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white, gap: 10 }, staffPushCopy: { gap: 4 },
   reportGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }, reportTile: { width: '50%', paddingVertical: 13, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: COLORS.line }, reportValue: { color: COLORS.ink, fontSize: 23, fontWeight: '800' }, reportRevenue: { color: COLORS.green, fontSize: 26, fontWeight: '800', marginTop: 10 }, badgeInactive: { backgroundColor: '#EEF1F4', color: COLORS.muted },
   dateBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 15, marginBottom: 9, backgroundColor: COLORS.white, borderRadius: 13, borderColor: COLORS.line, borderWidth: 1, paddingHorizontal: 8, minHeight: 58 }, dateArrow: { width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }, dateArrowText: { color: COLORS.blue, fontSize: 30, lineHeight: 34 }, dateCenter: { flex: 1, alignItems: 'center' }, dateText: { color: COLORS.ink, fontSize: 14, fontWeight: '700', textTransform: 'capitalize' }, dateCount: { color: COLORS.muted, fontSize: 12, marginTop: 2 }, todayButton: { paddingHorizontal: 9, paddingVertical: 8, backgroundColor: '#E9F3FC', borderRadius: 9 }, todayText: { color: COLORS.blue, fontWeight: '700', fontSize: 12 },
-  list: { padding: 15, paddingTop: 6, gap: 12 }, card: { backgroundColor: COLORS.white, padding: 15, borderRadius: 16, borderColor: COLORS.line, borderWidth: 1 }, cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, code: { color: COLORS.ink, fontWeight: '800', fontSize: 16 }, badge: { color: COLORS.blue, backgroundColor: '#E9F3FC', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, fontSize: 12, fontWeight: '700', overflow: 'hidden' }, badgeDone: { backgroundColor: '#E8F5EF', color: COLORS.green },
+  list: { padding: 15, paddingTop: 6, gap: 12 }, card: { backgroundColor: COLORS.white, padding: 15, borderRadius: 16, borderColor: COLORS.line, borderWidth: 1 }, cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, code: { color: COLORS.ink, fontWeight: '800', fontSize: 16 }, seriesMeta: { color: COLORS.muted, fontSize: 11, fontWeight: '700', marginTop: 2 }, badge: { color: COLORS.blue, backgroundColor: '#E9F3FC', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, fontSize: 12, fontWeight: '700', overflow: 'hidden' }, badgeDone: { backgroundColor: '#E8F5EF', color: COLORS.green },
   time: { color: COLORS.muted, marginTop: 13, marginBottom: 10 }, route: { borderLeftWidth: 2, borderLeftColor: '#B9D9F2', paddingLeft: 12, gap: 3 }, routeLabel: { color: COLORS.muted, fontSize: 10, letterSpacing: 1, fontWeight: '700', marginTop: 7 }, routeText: { color: COLORS.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' }, customer: { borderTopColor: COLORS.line, borderTopWidth: 1, marginTop: 13, paddingTop: 10, gap: 3 }, customerName: { color: COLORS.ink, fontWeight: '700' }, phone: { color: COLORS.blue, marginTop: 2 }, actions: { flexDirection: 'row', gap: 9, marginTop: 13 }, action: { flex: 1 }, empty: { alignItems: 'center', backgroundColor: COLORS.white, padding: 25, borderRadius: 16, marginTop: 20 }, emptyTitle: { color: COLORS.ink, fontSize: 17, fontWeight: '700', marginBottom: 6 }, footer: { textAlign: 'center', color: COLORS.muted, fontSize: 11, marginVertical: 8, paddingHorizontal: 18 },
   mapActions: { flexDirection: 'row', gap: 22, marginTop: 12 }, mapLink: { color: COLORS.blue, fontWeight: '700', paddingVertical: 5 },
   modalBackdrop: { flex: 1, backgroundColor: '#10243A88', justifyContent: 'flex-end' }, modalCard: { backgroundColor: COLORS.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30, maxHeight: '75%' }, modalHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }, modalTitle: { color: COLORS.ink, fontSize: 20, fontWeight: '800' }, driverChoices: { marginTop: 12 }, driverChoice: { minHeight: 58, borderTopWidth: 1, borderTopColor: COLORS.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }, driverChoiceName: { color: COLORS.ink, fontWeight: '700' }, choose: { color: COLORS.blue, fontWeight: '700' }, emptyNote: { color: COLORS.muted, paddingVertical: 20 },
-  createSheet: { maxHeight: '94%', minHeight: '80%', paddingBottom: 12 }, createForm: { flexShrink: 1, marginTop: 8 }, createFormContent: { paddingBottom: 14 }, createActions: { flexDirection: 'row', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.line }, formLabel: { color: COLORS.ink, fontWeight: '700', fontSize: 13, marginTop: 15 }, formDateRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.pale, borderRadius: 12, marginTop: 6 }, formDate: { flex: 1, textAlign: 'center', color: COLORS.ink, fontWeight: '700', textTransform: 'capitalize' }, formTwoColumns: { flexDirection: 'row', gap: 12 }, formColumn: { flex: 1 }, notesInput: { minHeight: 80, textAlignVertical: 'top' }, driverPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, driverPill: { borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: COLORS.white }, driverPillSelected: { backgroundColor: '#E9F3FC', borderColor: COLORS.blue }, driverPillText: { color: COLORS.ink, fontSize: 12 }, driverPillTextSelected: { color: COLORS.blue, fontWeight: '700' },
+  createSheet: { maxHeight: '94%', minHeight: '80%', paddingBottom: 12 }, createForm: { flexShrink: 1, marginTop: 8 }, createFormContent: { paddingBottom: 14 }, createActions: { flexDirection: 'row', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.line }, formLabel: { color: COLORS.ink, fontWeight: '700', fontSize: 13, marginTop: 15 }, formDateRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.pale, borderRadius: 12, marginTop: 6 }, formDate: { flex: 1, textAlign: 'center', color: COLORS.ink, fontWeight: '700', textTransform: 'capitalize' }, formTwoColumns: { flexDirection: 'row', gap: 12 }, formColumn: { flex: 1 }, notesInput: { minHeight: 80, textAlignVertical: 'top' }, repeatToggle: { marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: COLORS.pale }, repeatToggleText: { color: COLORS.ink, fontWeight: '700' }, driverPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, driverPill: { borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: COLORS.white }, driverPillSelected: { backgroundColor: '#E9F3FC', borderColor: COLORS.blue }, driverPillText: { color: COLORS.ink, fontSize: 12 }, driverPillTextSelected: { color: COLORS.blue, fontWeight: '700' },
   addressField: { marginTop: 2 }, inputSelected: { borderColor: COLORS.green }, addressSelected: { color: COLORS.green, fontSize: 12, marginTop: 5 }, addressHint: { color: COLORS.muted, fontSize: 12, marginTop: 5 }, addressLoading: { marginTop: 8, alignSelf: 'flex-start' }, suggestions: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 10, marginTop: 7, overflow: 'hidden' }, suggestion: { paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: COLORS.line }, suggestionFirst: { borderTopWidth: 0 }, suggestionLabel: { color: COLORS.ink, fontWeight: '600' }, suggestionMeta: { color: COLORS.muted, fontSize: 11, marginTop: 3 }, addressError: { color: COLORS.red, fontSize: 12, marginTop: 7, lineHeight: 17 },
   departureCheck: { borderTopWidth: 1, borderTopColor: COLORS.line, marginTop: 12, paddingTop: 10, gap: 8 }, departureWarning: { color: COLORS.red, fontWeight: '700' }, pushGate: { flex: 1, justifyContent: 'center', padding: 26, gap: 14 }, pushGateIcon: { fontSize: 42, textAlign: 'center' },
 });

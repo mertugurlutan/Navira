@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class PlaceController extends Controller
@@ -23,6 +24,53 @@ class PlaceController extends Controller
     private function unavailable(string $message, int $status = 503)
     {
         return response()->json(['code' => 'places_unavailable', 'message' => $message], $status);
+    }
+
+    /** Company-specific saved addresses live in the active tenant database. */
+    public function index(Request $request)
+    {
+        $this->authorizeStaff($request);
+        $query = DB::table('places')->orderBy('name');
+        if ($term = trim((string) $request->query('q', ''))) {
+            $query->where(function ($where) use ($term) {
+                $where->where('name', 'like', '%'.$term.'%')->orWhere('address', 'like', '%'.$term.'%');
+            });
+        }
+        return response()->json(['data' => $query->limit(100)->get(['id', 'name', 'address', 'lat', 'lng'])]);
+    }
+
+    public function store(Request $request)
+    {
+        $this->authorizeStaff($request);
+        $data = $request->validate([
+            'name' => 'required|string|max:120|unique:places,name',
+            'address' => 'required|string|max:255',
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+        $id = DB::table('places')->insertGetId($data + ['created_at' => now(), 'updated_at' => now()]);
+        return response()->json(['data' => DB::table('places')->where('id', $id)->first()], 201);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $this->authorizeStaff($request);
+        $data = $request->validate([
+            'name' => 'required|string|max:120|unique:places,name,'.$id,
+            'address' => 'required|string|max:255',
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+        $updated = DB::table('places')->where('id', $id)->update($data + ['updated_at' => now()]);
+        abort_unless($updated || DB::table('places')->where('id', $id)->exists(), 404);
+        return response()->json(['data' => DB::table('places')->where('id', $id)->first()]);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $this->authorizeStaff($request);
+        abort_unless(DB::table('places')->where('id', $id)->delete(), 404);
+        return response()->json(['ok' => true]);
     }
 
     public function autocomplete(Request $request)
