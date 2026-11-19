@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\PlatformUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class PlatformAdminTest extends TestCase
@@ -36,5 +38,21 @@ class PlatformAdminTest extends TestCase
     public function test_firm_token_is_not_accepted_on_platform_api(): void
     {
         $this->withToken('akdeniz~1|abc')->getJson('/api/platform/v1/tenants')->assertStatus(401);
+    }
+
+    public function test_platform_password_reset_revokes_old_sessions(): void
+    {
+        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $token = $this->login()->assertOk()->json('token');
+
+        $this->artisan('platform:password-reset', ['username' => 'ROOT'])
+            ->expectsQuestion('Yeni platform yöneticisi parolası (en az 12 karakter)', 'new-platform-pass-123')
+            ->expectsQuestion('Parolayı tekrar girin', 'new-platform-pass-123')
+            ->assertSuccessful();
+
+        $user = PlatformUser::where('username', 'root')->firstOrFail();
+        $this->assertTrue(Hash::check('new-platform-pass-123', $user->password));
+        $this->assertSame(0, DB::table('platform_access_tokens')->where('platform_user_id', $user->id)->count());
+        $this->withToken($token)->getJson('/api/platform/v1/tenants')->assertUnauthorized();
     }
 }

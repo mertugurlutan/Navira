@@ -157,6 +157,7 @@ Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindek
 ### Firma ve platform yöneticisi
 
 - `/platform.html` yalnızca Artius platform yöneticilerine ait giriş alanıdır; müşteri firma oturumlarından ayrıdır. İlk platform yöneticisini central veritabanında `cd backend && /opt/lampp/bin/php artisan migrate` sonrasında `/opt/lampp/bin/php artisan platform:admin kullaniciadi "Ad Soyad"` ile oluştur; parola terminalde gizli sorulur.
+- Mevcut platform yöneticisi şifresini unuttuysa `cd backend && /opt/lampp/bin/php artisan platform:password-reset kullaniciadi` çalıştır. Yeni parola terminalde gizli istenir; tüm eski platform oturumları kapatılır.
 - Platform yöneticisi bu ekrandan firma ve ilk firma yöneticisini oluşturur, firma durumunu ve kullanıcı/şoför limitlerini değiştirir. Her müşteri kendi tenant veritabanında kalır. Firma kullanıcı kotası firma yöneticisini de kapsar.
 - Google Maps üzerinden sürüş mesafesi Google Routes API ile alınır. `GOOGLE_ROUTES_API_KEY` yalnız backend `.env` dosyasına konur; Routes API ve billing etkin olmalıdır. İstekler kullanıma göre ücretlendirilebilir; Google Cloud kota sınırı koy. Anahtar yoksa mesafe manuel girilebilir.
 - Yeni finans alanı ve kullanıcı kotası tenant migration'larıyla açılır: `cd backend && /opt/lampp/bin/php artisan tenants:migrate`.
