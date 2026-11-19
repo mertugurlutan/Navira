@@ -15,6 +15,15 @@ class ExpoPushService
         \App\Jobs\SendJobAssignedPush::dispatch((int) $job->id);
     }
 
+    public function jobStatusChanged(Job $job, string $status, bool $changedByDriver): void
+    {
+        \App\Jobs\SendJobStatusPush::dispatch(
+            (int) $job->id,
+            $status,
+            $changedByDriver ? 'staff' : 'driver',
+        );
+    }
+
     public function sendJobAssigned(Job $job): void
     {
         $this->sendToDriver($job, 'Yeni transfer atandı', $job->code.' · '.($job->pickup_at?->timezone(tenant('timezone') ?: 'Europe/Istanbul')->format('H:i') ?? ''), 'job_assigned');
@@ -30,11 +39,44 @@ class ExpoPushService
         );
     }
 
+    public function sendJobStatusChanged(Job $job, string $status, string $audience): bool
+    {
+        $labels = [
+            'accepted' => 'Şoför işi kabul etti',
+            'rejected' => 'Şoför işi reddetti',
+            'on_the_way' => 'Şoför yola çıktı',
+            'arrived' => 'Şoför alış noktasına ulaştı',
+            'picked_up' => 'Yolcu araca alındı',
+            'completed' => 'Transfer tamamlandı',
+            'no_show' => 'Yolcu bulunamadı',
+            'cancelled' => 'Transfer operasyon tarafından iptal edildi',
+            'assigned' => 'Transfer ataması yeniden etkinleştirildi',
+            'created' => 'Transfer ataması kaldırıldı',
+        ];
+        $message = $labels[$status] ?? 'Transfer durumu güncellendi';
+        $body = $job->code.' · '.$message;
+        $pickupAt = $job->pickup_at?->toISOString();
+
+        if ($audience === 'driver') {
+            $userId = $job->driver?->user_id;
+            return $userId ? $this->sendToUsers([$userId], 'Transfer durumu güncellendi', $body, 'job_status_changed', $job, $pickupAt, $status) : false;
+        }
+
+        $staffIds = DB::table('users')->whereIn('role', ['operator', 'company_admin'])->where('is_active', true)->pluck('id')->all();
+        return $this->sendToUsers($staffIds, 'Şoför durumu güncelledi', $body, 'job_status_changed', $job, $pickupAt, $status);
+    }
+
     private function sendToDriver(Job $job, string $title, string $body, string $type): bool
     {
         $userId = $job->driver?->user_id;
         if (!$userId) return false;
-        $tokens = DB::table('device_tokens')->where('user_id', $userId)->pluck('token')->all();
+        return $this->sendToUsers([$userId], $title, $body, $type, $job, $job->pickup_at?->toISOString());
+    }
+
+    private function sendToUsers(array $userIds, string $title, string $body, string $type, Job $job, ?string $pickupAt, ?string $status = null): bool
+    {
+        if (!$userIds) return false;
+        $tokens = DB::table('device_tokens')->whereIn('user_id', $userIds)->pluck('token')->all();
         if (!$tokens) return false;
 
         $messages = array_map(fn (string $token) => [
@@ -47,7 +89,8 @@ class ExpoPushService
             'data' => [
                 'type' => $type,
                 'jobId' => $job->id,
-                'pickupAt' => $job->pickup_at?->toISOString(),
+                'pickupAt' => $pickupAt,
+                ...($status ? ['status' => $status] : []),
             ],
         ], $tokens);
 

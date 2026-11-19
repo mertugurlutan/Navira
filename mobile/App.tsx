@@ -407,7 +407,7 @@ export default function App() {
       const data = response.notification.request.content.data as { pickupAt?: unknown; type?: unknown };
       if (session && typeof data?.pickupAt === 'string') {
         setSelectedDate(datePartInZone(data.pickupAt, session.tenant.timezone || 'Europe/Istanbul'));
-        if (data.type === 'job_assigned' || data.type === 'driver_reminder') setActiveTab('jobs');
+        if (data.type === 'job_assigned' || data.type === 'driver_reminder' || data.type === 'job_status_changed') setActiveTab('jobs');
       }
     });
     return () => subscription.remove();
@@ -432,7 +432,7 @@ export default function App() {
       if (permission.status !== 'granted') permission = await Notifications.requestPermissionsAsync();
       if (permission.status !== 'granted') {
         setPushCanOpenSettings(!permission.canAskAgain);
-        throw new Error('İş atamalarını alabilmek için bildirim izni gerekli.');
+        throw new Error(session.user.role === 'driver' ? 'İş atamalarını alabilmek için bildirim izni gerekli.' : 'Durum bildirimleri için bildirim izni gerekli.');
       }
       const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
       await request('/device-tokens', session.token, 'POST', { token, platform: Platform.OS });
@@ -700,6 +700,7 @@ export default function App() {
     {!isDriver ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
       {([['jobs', 'Transferler'], ['drivers', 'Şoförler'], ['vehicles', 'Araçlar'], ...(session.user.role === 'company_admin' ? [['reports', 'Raporlar'], ['finance', 'Finans'] as [Tab, string]] : [])] as [Tab, string][]).map(([tab, label]) => <Pressable key={tab} onPress={() => setActiveTab(tab)} style={[styles.tab, activeTab === tab && styles.tabActive]}><Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{label}</Text></Pressable>)}
     </ScrollView> : null}
+    {!isDriver && !pushToken ? <View style={styles.staffPushBanner}><View style={styles.staffPushCopy}><Text style={styles.driverChoiceName}>Durum bildirimlerini al</Text><Text style={styles.muted}>Şoför kabul, ret, yola çıkış ve tamamlanma güncellemeleri bu cihaza gönderilir.</Text>{pushSetupMessage ? <Text style={styles.addressError}>{pushSetupMessage}</Text> : null}</View><Button secondary label={pushBusy ? 'Kuruluyor…' : 'Bildirimleri aç'} onPress={enablePushNotifications} disabled={pushBusy} /></View> : null}
     {activeTab === 'reports' && session.user.role === 'company_admin' ? <View style={styles.reportPeriodRow}>{([['daily', 'Günlük'], ['weekly', 'Haftalık'], ['monthly', 'Aylık'], ['yearly', 'Yıllık']] as [ReportPeriod, string][]).map(([period, label]) => <Pressable key={period} onPress={() => setReportPeriod(period)} style={[styles.periodChip, reportPeriod === period && styles.periodChipActive]}><Text style={[styles.tabText, reportPeriod === period && styles.tabTextActive]}>{label}</Text></Pressable>)}</View> : null}
     {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
     {activeTab === 'jobs' || isDriver ? <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
@@ -838,6 +839,7 @@ const styles = StyleSheet.create({
   headerActions: { alignItems: 'center', flexDirection: 'row', gap: 4 }, headerButton: { paddingHorizontal: 11, paddingVertical: 10, borderRadius: 10, backgroundColor: COLORS.blue }, headerButtonText: { color: COLORS.white, fontSize: 12, fontWeight: '700' }, notificationButton: { paddingHorizontal: 8, paddingVertical: 8 }, notificationButtonText: { color: COLORS.blue, fontSize: 12, fontWeight: '700' },
   tabs: { paddingHorizontal: 15, paddingBottom: 9, gap: 8 }, tab: { paddingHorizontal: 15, paddingVertical: 9, borderRadius: 20, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line }, tabActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue }, tabText: { color: COLORS.ink, fontWeight: '700', fontSize: 13 }, tabTextActive: { color: COLORS.white },
   reportPeriodRow: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingHorizontal: 12, paddingBottom: 10 }, periodChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white }, periodChipActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue },
+  staffPushBanner: { marginHorizontal: 15, marginBottom: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white, gap: 10 }, staffPushCopy: { gap: 4 },
   reportGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }, reportTile: { width: '50%', paddingVertical: 13, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: COLORS.line }, reportValue: { color: COLORS.ink, fontSize: 23, fontWeight: '800' }, reportRevenue: { color: COLORS.green, fontSize: 26, fontWeight: '800', marginTop: 10 }, badgeInactive: { backgroundColor: '#EEF1F4', color: COLORS.muted },
   dateBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 15, marginBottom: 9, backgroundColor: COLORS.white, borderRadius: 13, borderColor: COLORS.line, borderWidth: 1, paddingHorizontal: 8, minHeight: 58 }, dateArrow: { width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }, dateArrowText: { color: COLORS.blue, fontSize: 30, lineHeight: 34 }, dateCenter: { flex: 1, alignItems: 'center' }, dateText: { color: COLORS.ink, fontSize: 14, fontWeight: '700', textTransform: 'capitalize' }, dateCount: { color: COLORS.muted, fontSize: 12, marginTop: 2 }, todayButton: { paddingHorizontal: 9, paddingVertical: 8, backgroundColor: '#E9F3FC', borderRadius: 9 }, todayText: { color: COLORS.blue, fontWeight: '700', fontSize: 12 },
   list: { padding: 15, paddingTop: 6, gap: 12 }, card: { backgroundColor: COLORS.white, padding: 15, borderRadius: 16, borderColor: COLORS.line, borderWidth: 1 }, cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, code: { color: COLORS.ink, fontWeight: '800', fontSize: 16 }, badge: { color: COLORS.blue, backgroundColor: '#E9F3FC', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, fontSize: 12, fontWeight: '700', overflow: 'hidden' }, badgeDone: { backgroundColor: '#E8F5EF', color: COLORS.green },

@@ -435,6 +435,12 @@ class JobController extends Controller
             return $job->fresh(['driver.user', 'events']);
         });
 
+        app(ExpoPushService::class)->jobStatusChanged(
+            $job,
+            $data['status'],
+            $request->user()->role === 'driver',
+        );
+
         return response()->json(['data' => $job]);
     }
 
@@ -462,6 +468,8 @@ class JobController extends Controller
             $job->moveTo($target, $request->user(), source: 'reverted');
             return $job->fresh(['driver.user', 'events']);
         });
+
+        app(ExpoPushService::class)->jobStatusChanged($job, $job->status, false);
 
         return response()->json(['data' => $job]);
     }

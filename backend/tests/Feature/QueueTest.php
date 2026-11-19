@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendJobAssignedPush;
+use App\Jobs\SendJobStatusPush;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -19,6 +20,39 @@ class QueueTest extends TenantTestCase
         $jobId = $this->actingAsTenantUser($operator)->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $driver->id]))->json('data.id');
 
         Queue::assertPushed(SendJobAssignedPush::class, fn ($job) => $job->jobId === $jobId);
+    }
+
+    public function test_driver_rejection_notifies_staff_and_is_queued(): void
+    {
+        Queue::fake();
+        $operator = $this->makeUser('operator');
+        [$driverUser, $driver] = $this->makeReadyDriver();
+        $jobId = $this->actingAsTenantUser($operator)
+            ->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $driver->id]))
+            ->assertCreated()->json('data.id');
+
+        $this->actingAsTenantUser($driverUser, 'mobile')
+            ->postJson("/api/v1/jobs/{$jobId}/status", ['status' => 'rejected'])->assertOk();
+
+        Queue::assertPushed(SendJobStatusPush::class, fn ($job) =>
+            $job->jobId === $jobId && $job->status === 'rejected' && $job->audience === 'staff'
+        );
+    }
+
+    public function test_staff_cancellation_notifies_assigned_driver_and_is_queued(): void
+    {
+        Queue::fake();
+        $operator = $this->makeUser('operator');
+        [, $driver] = $this->makeReadyDriver();
+        $jobId = $this->actingAsTenantUser($operator)
+            ->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $driver->id]))
+            ->assertCreated()->json('data.id');
+
+        $this->postJson("/api/v1/jobs/{$jobId}/status", ['status' => 'cancelled'])->assertOk();
+
+        Queue::assertPushed(SendJobStatusPush::class, fn ($job) =>
+            $job->jobId === $jobId && $job->status === 'cancelled' && $job->audience === 'driver'
+        );
     }
 
     public function test_database_queue_writes_to_central_table_not_tenant_jobs(): void
