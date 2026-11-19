@@ -1,0 +1,20 @@
+# Mobil yayın öncesi
+
+## Expo / EAS hesabı
+
+1. `mobile/` klasöründe Expo hesabına giriş yap: `npx eas-cli@latest login`.
+2. EAS projesini oluştur veya mevcut projeye bağla: `npx eas-cli@latest project:init`.
+3. Komutun oluşturduğu gerçek UUID'yi `app.json` içindeki `expo.extra.eas.projectId` alanında sakla. `App.tsx`, Expo push tokenı alırken bunu kullanır. UUID uydurma veya başka EAS projesinin ID'sini kullanma.
+
+## Üretim API adresi
+
+EAS proje ortam değişkenlerine production ortamı için `EXPO_PUBLIC_API_BASE=https://<gerçek-api-alan-adı>/api/v1` ekle. Android/iOS paketine yerel IP veya HTTP API adresi koyma. Build profilleri `eas.json` içinde development, preview ve production ortamlarına bağlıdır.
+
+## Bildirim ve mağaza kimlik bilgileri
+
+- Expo Android push için Firebase projesi aç, FCM v1 service account JSON'unu EAS Android credentials alanına yükle.
+- iOS push için Apple Developer hesabı ve APNs kimlik bilgisi gerekir; EAS credentials akışını tamamla.
+- `com.artius.transfer` Android package ve iOS bundle identifier değerlerinin sahibi olduğun mağaza hesaplarında uygun olduğunu doğrula.
+- Önce `npx eas-cli@latest build --profile development --platform android` ile cihazda oturum açma ve push token kaydını dene. Ardından preview build, en son mağaza hesapları hazır olduğunda production build al.
+
+Bu adımlar Expo/Apple/Google hesap erişimi gerektirir. Hesap ve gerçek API alan adı bağlanmadan release build alınmamalıdır.

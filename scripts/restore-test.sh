@@ -15,7 +15,11 @@ AUTH=()
 SET="${1:-$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.partial' | sort | tail -1)}"
 [ -d "$SET" ] || { echo "Yedek bulunamadı: $BACKUP_DIR" >&2; exit 1; }
 echo "Kontrol edilen yedek: $SET"
-(cd "$SET" && sha256sum --quiet -c SHA256SUMS)
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$SET" && sha256sum --quiet -c SHA256SUMS)
+else
+  (cd "$SET" && shasum -a 256 -c SHA256SUMS)
+fi
 gzip -t "$SET/storage-app.tar.gz"
 
 q() { "$MYSQL" "${AUTH[@]}" -N -B -e "$1"; }

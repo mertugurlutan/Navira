@@ -299,7 +299,9 @@ class JobController extends Controller
 
     private function notifyCustomerStatus(Job $job, string $status): void
     {
-        if (tenant('id')) SendCustomerStatusNotification::dispatch((string) tenant('id'), (int) $job->id, $status);
+        if (tenant('id') && $job->customer_notice_consent_at && $job->customer_notice_channel && $job->customer_phone) {
+            SendCustomerStatusNotification::dispatch((string) tenant('id'), (int) $job->id, $status);
+        }
     }
 
     // PUT /jobs/{id}; only operations may edit before a driver starts the transfer.

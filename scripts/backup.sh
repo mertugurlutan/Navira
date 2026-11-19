@@ -30,7 +30,10 @@ WORK="$SET.partial"
 mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' ERR
 
-mapfile -t TENANTS < <("$MYSQL" "${AUTH[@]}" -N -B -e "SHOW DATABASES LIKE '${TENANT_PREFIX}%'")
+TENANTS=()
+while IFS= read -r tenant_db; do
+  [ -n "$tenant_db" ] && TENANTS+=("$tenant_db")
+done < <("$MYSQL" "${AUTH[@]}" -N -B -e "SHOW DATABASES LIKE '${TENANT_PREFIX}%'")
 DBS=("$CENTRAL_DB" "${TENANTS[@]}")
 
 for db in "${DBS[@]}"; do
@@ -43,7 +46,11 @@ done
 
 tar -C "$APP_STORAGE" -czf "$WORK/storage-app.tar.gz" .
 printf '%s\n' "${DBS[@]}" > "$WORK/databases.txt"
-(cd "$WORK" && sha256sum -- *.gz databases.txt > SHA256SUMS)
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$WORK" && sha256sum -- *.gz databases.txt > SHA256SUMS)
+else
+  (cd "$WORK" && shasum -a 256 *.gz databases.txt > SHA256SUMS)
+fi
 
 mv "$WORK" "$SET"
 trap - ERR
