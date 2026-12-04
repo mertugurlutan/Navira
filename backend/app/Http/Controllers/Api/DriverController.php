@@ -144,7 +144,9 @@ class DriverController extends Controller
             if (isset($userData['password']) || ($userData['is_active'] ?? true) === false) {
                 $lockedUser->tokens()->delete();
             }
-            if (array_key_exists('vehicle_id', $data)) {
+            if (($userData['is_active'] ?? true) === false) {
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+            } elseif (array_key_exists('vehicle_id', $data)) {
                 $lockedDriver->update(['current_vehicle_id' => $data['vehicle_id']]);
             }
         });
