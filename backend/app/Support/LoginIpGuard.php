@@ -26,7 +26,9 @@ final class LoginIpGuard
             // Serialize concurrent logins of the same user so two new IPs can't both slip in.
             User::whereKey($user->id)->lockForUpdate()->first();
             $now = now();
-            if (DB::table('user_login_ips')->where('user_id', $user->id)->where('ip', $ip)->update(['last_seen_at' => $now])) {
+            $ipQuery = DB::table('user_login_ips')->where('user_id', $user->id)->where('ip', $ip);
+            if ($ipQuery->exists()) {
+                $ipQuery->update(['last_seen_at' => $now]);
                 return true;
             }
             if (DB::table('user_login_ips')->where('user_id', $user->id)->count() >= self::MAX_IPS) {
