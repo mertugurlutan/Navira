@@ -74,6 +74,42 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->get('/api/v1/reports/period?period=weekly&date='.$monday->toDateString().'&format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
 
+
+    public function test_driver_cannot_be_deactivated_while_an_open_job_exists_through_either_endpoint(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($admin);
+        $this->postJson('/api/v1/jobs', $this->jobPayload([
+            'driver_id' => $driver->id,
+            'vehicle_id' => $vehicle->id,
+        ]))->assertCreated();
+
+        $this->putJson("/api/v1/drivers/{$driver->id}", ['is_active' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->putJson("/api/v1/company/users/{$driverUser->id}", ['is_active' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->assertTrue((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+    }
+
+    public function test_deactivating_idle_driver_revokes_tokens_clears_vehicle_and_prevents_assignment(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($driverUser, 'mobile');
+        $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $this->actingAsTenantUser($admin)->putJson("/api/v1/company/users/{$driverUser->id}", ['is_active' => false])->assertOk();
+
+        $this->assertFalse((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+        $this->assertNull($this->inTenant(fn () => $driver->fresh()->current_vehicle_id));
+        $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
+        $this->postJson("/api/v1/jobs/{$job['id']}/assign", ['driver_id' => $driver->id, 'vehicle_id' => $vehicle->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('driver_id');
+    }
+
     public function test_vehicle_expense_edit_delete_removes_receipt_and_recalculates_fuel_data(): void
     {
         $admin = $this->makeUser('company_admin');
