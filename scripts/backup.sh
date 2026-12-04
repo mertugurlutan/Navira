@@ -21,7 +21,7 @@ TENANT_PREFIX="${TENANT_PREFIX:-tenant}"
 APP_STORAGE="$(cd "$(dirname "$0")/../backend/storage" && pwd)"
 
 AUTH=()
-[ -n "${MYSQL_DEFAULTS_FILE:-}" ] && AUTH=(--defaults-extra-file="$MYSQL_DEFAULTS_FILE")
+[ -n "${MYSQL_DEFAULTS_FILE:-}" ] && AUTH+=(--defaults-extra-file="$MYSQL_DEFAULTS_FILE")
 [ -n "${MYSQL_USER:-}" ] && AUTH+=(--user="$MYSQL_USER")
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -51,7 +51,7 @@ for tenant_storage in "$APP_STORAGE"/tenant*/app; do
   STORAGE_ITEMS+=("${tenant_storage#"$APP_STORAGE"/}")
 done
 tar -C "$APP_STORAGE" -czf "$WORK/storage-app.tar.gz" "${STORAGE_ITEMS[@]}"
-printf '%s\n' "${DBS[@]}" > "$WORK/databases.txt"
+printf '%s\\n' "${DBS[@]}" > "$WORK/databases.txt"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$WORK" && sha256sum -- *.gz databases.txt > SHA256SUMS)
 else
@@ -60,12 +60,15 @@ fi
 
 mv "$WORK" "$SET"
 trap - ERR
+
+# The backup is not considered successful until the optional off-site copy has completed.
+# With set -e, a failing hook exits here and leaves the previous success marker untouched.
+if [ -n "${BACKUP_POST_HOOK:-}" ]; then
+  $BACKUP_POST_HOOK "$SET"
+fi
+
 date -u +%Y-%m-%dT%H:%M:%SZ > "$BACKUP_DIR/last_success"
 echo "Yedek hazır: $SET (${#DBS[@]} veritabanı)"
 
 find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$RETENTION_DAYS" -exec rm -rf {} +
 find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '*.partial' -mtime +1 -exec rm -rf {} +
-
-if [ -n "${BACKUP_POST_HOOK:-}" ]; then
-  $BACKUP_POST_HOOK "$SET"
-fi
