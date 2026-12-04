@@ -40,6 +40,59 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame('Ayşe Yılmaz', $rows[$openOld->id]->customer_name, 'open jobs are never anonymized');
     }
 
+    public function test_expired_job_edit_history_redacts_personal_values_but_preserves_audit_metadata(): void
+    {
+        $this->tenant->update(['data_retention_months' => 12]);
+        $actor = $this->makeUser('operator');
+        $old = $this->job('completed', 13);
+        $recent = $this->job('completed', 2);
+
+        $oldEventId = $this->inTenant(fn () => DB::table('job_edit_events')->insertGetId([
+            'job_id' => $old->id,
+            'actor_id' => $actor->id,
+            'changes' => json_encode([
+                'customer_name' => ['from' => 'Ayşe Yılmaz', 'to' => 'Ayşe Demir'],
+                'customer_phone' => ['from' => '+905551112233', 'to' => '+905559998877'],
+                'pickup_address' => ['from' => 'Atatürk Havalimanı', 'to' => 'İstanbul Havalimanı'],
+                'pickup_lat' => ['from' => 40.9, 'to' => 41.0],
+                'flight_no' => ['from' => 'TK1', 'to' => 'TK2'],
+                'notes' => ['from' => 'VIP müşteri', 'to' => 'Karşılama tabelası'],
+                'status' => ['from' => 'created', 'to' => 'completed'],
+                'price' => ['from' => 90, 'to' => 100],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now()->subYear(),
+        ]));
+
+        $recentEventId = $this->inTenant(fn () => DB::table('job_edit_events')->insertGetId([
+            'job_id' => $recent->id,
+            'actor_id' => $actor->id,
+            'changes' => json_encode([
+                'customer_name' => ['from' => 'Ayşe Yılmaz', 'to' => 'Ayşe Demir'],
+                'status' => ['from' => 'created', 'to' => 'completed'],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]));
+
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+
+        $events = $this->inTenant(fn () => DB::table('job_edit_events')
+            ->whereIn('id', [$oldEventId, $recentEventId])->get()->keyBy('id'));
+        $oldChanges = json_decode($events[$oldEventId]->changes, true, 512, JSON_THROW_ON_ERROR);
+        $recentChanges = json_decode($events[$recentEventId]->changes, true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertCount(2, $events, 'edit-history rows remain available for audit');
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['customer_name']);
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['customer_phone']);
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['pickup_address']);
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['pickup_lat']);
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['flight_no']);
+        $this->assertSame(['from' => null, 'to' => null], $oldChanges['notes']);
+        $this->assertSame(['from' => 'created', 'to' => 'completed'], $oldChanges['status']);
+        $this->assertSame(['from' => 90, 'to' => 100], $oldChanges['price']);
+        $this->assertSame($actor->id, (int) $events[$oldEventId]->actor_id);
+        $this->assertSame('Ayşe Yılmaz', $recentChanges['customer_name']['from']);
+    }
+
     public function test_firm_without_retention_is_skipped(): void
     {
         $old = $this->job('completed', 60);
