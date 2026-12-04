@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Models\\Tenant;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\Tenant;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * KVKK retention: closed transfers older than the firm's data_retention_months lose
@@ -83,7 +83,7 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                     return $anonymized;
                 });
                 $this->line("{$tenant->id}: {$count} iş ".($this->option('dry-run') ? 'anonimleştirilecek' : 'anonimleştirildi')." ({$months} ay)");
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 $failed = true;
                 report($exception);
                 $this->error("{$tenant->id}: anonimleştirme başarısız");
