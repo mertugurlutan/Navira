@@ -14,7 +14,7 @@ class AdminDatabaseTest extends TenantTestCase
     public function test_firm_db_is_created_and_migrated_with_admin_connection_then_restored(): void
     {
         config([
-            'database.connections.sqlite_admin' => config('database.connections.sqlite'),
+            'database.connections.sqlite_admin' => config('database.connections.'.(config('database.default') === 'mysql' ? 'mysql_admin' : 'sqlite')),
             'database.admin_connection' => 'sqlite_admin',
         ]);
         $seen = [];
