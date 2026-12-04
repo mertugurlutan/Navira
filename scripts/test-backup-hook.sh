@@ -7,7 +7,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$TMP/repo/scripts" "$TMP/repo/backend/storage/app" "$TMP/bin" "$TMP/backups"
 cp "$ROOT/scripts/backup.sh" "$TMP/repo/scripts/backup.sh"
-printf 'fixture\\n' > "$TMP/repo/backend/storage/app/fixture.txt"
+printf 'fixture\n' > "$TMP/repo/backend/storage/app/fixture.txt"
 
 cat > "$TMP/bin/mysql" <<'STUB'
 #!/usr/bin/env bash
@@ -16,7 +16,7 @@ exit 0
 STUB
 cat > "$TMP/bin/mysqldump" <<'STUB'
 #!/usr/bin/env bash
-printf 'CREATE DATABASE fixture;\\n'
+printf 'CREATE DATABASE fixture;\n'
 STUB
 chmod +x "$TMP/bin/mysql" "$TMP/bin/mysqldump"
 
@@ -37,7 +37,7 @@ env PATH="$TMP/bin:$PATH" MYSQL="$TMP/bin/mysql" MYSQLDUMP="$TMP/bin/mysqldump" 
 
 # A failed off-site copy must fail the run and preserve the previous success timestamp.
 sleep 1
-printf 'previous-success\\n' > "$TMP/backups/last_success"
+printf 'previous-success\n' > "$TMP/backups/last_success"
 FAIL_HOOK="$TMP/fail-hook.sh"
 cat > "$FAIL_HOOK" <<'HOOK'
 #!/usr/bin/env bash
