@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   laravel-tests:
-    name: Laravel feature and unit tests
+    name: Laravel feature tests (SQLite)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,7 +26,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -34,11 +33,9 @@ jobs:
           extensions: mbstring, pdo_sqlite, sqlite3, xml, ctype, curl, dom, fileinfo, filter, hash, intl, json, libxml, openssl, pcre, session, tokenizer, xmlwriter
           coverage: none
           tools: composer:v2
-
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Run Laravel test suite
+      - name: Run Laravel test suite with full warning details
         env:
           APP_ENV: testing
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -48,4 +45,56 @@ jobs:
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
           MAIL_MAILER: array
-        run: composer test
+        run: |
+          php artisan config:clear --ansi
+          php artisan test --display-warnings --display-deprecations --display-notices
+
+  mariadb-tests:
+    name: Laravel feature tests (MariaDB)
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: navira_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_mysql, xml, ctype, curl, dom, fileinfo, filter, hash, intl, json, libxml, openssl, pcre, session, tokenizer, xmlwriter
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run Laravel test suite on MariaDB
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: navira_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_ADMIN_CONNECTION: mysql
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+        run: |
+          php artisan config:clear --ansi
+          php artisan test --display-warnings --display-deprecations --display-notices
