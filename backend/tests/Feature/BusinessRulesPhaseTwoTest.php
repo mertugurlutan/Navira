@@ -90,17 +90,17 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
             $config['database'],
             $config['charset'] ?? 'utf8mb4',
         );
-        $secondConnection = new \\PDO(
+        $secondConnection = new \PDO(
             $dsn,
             $config['username'],
             $config['password'] ?? '',
-            [\\PDO::ATTR_ERRMODE => \\PDO::ERRMODE_EXCEPTION],
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION],
         );
 
         DB::beginTransaction();
         try {
             $this->assertNotNull(
-                \\App\\Models\\Driver::query()->whereKey($driver->id)->lockForUpdate()->first()
+                \App\Models\Driver::query()->whereKey($driver->id)->lockForUpdate()->first()
             );
 
             $secondConnection->exec('SET SESSION innodb_lock_wait_timeout = 1');
@@ -110,7 +110,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
             try {
                 $statement = $secondConnection->prepare('SELECT id FROM drivers WHERE id = ? FOR UPDATE');
                 $statement->execute([$driver->id]);
-            } catch (\\PDOException $exception) {
+            } catch (\PDOException $exception) {
                 $blockedByLock = isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1205;
             } finally {
                 if ($secondConnection->inTransaction()) {
