@@ -61,7 +61,7 @@ PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2).
 
 1. Anonimleştirme komutu, kapalı ve saklama süresi dolmuş işleri 500'lük gruplar halinde işler.
 2. İş kaydının anonimleştirilmesi ve ilgili düzenleme geçmişinin temizlenmesi aynı transaction içinde yapılır.
-3. Düzenleme geçmişindeki müşteri adı/telefonu, bildirim bilgileri, adresler, koordinatlar, uçuş numarası ve not alanlarının `from`/`to` değerleri `NULL` yapılır.
+3. Ana iş kaydındaki adres ve koordinatlar, bu kolonlar zorunlu olduğu için nötr `Anonim`/`0` değerleriyle değiştirilir; düzenleme geçmişindeki müşteri adı/telefonu, bildirim bilgileri, adresler, koordinatlar, uçuş numarası ve not alanlarının `from`/`to` değerleri `NULL` yapılır.
 4. Olay satırları, aktör, zaman damgası, değişen alan adları ve kişisel olmayan değişiklikler (ör. durum ve fiyat) korunur.
 5. Saklama süresi dolmamış işler ve onların geçmiş kayıtları değiştirilmez.
 6. Eski geçmiş satırlarının silinmediğini ve denetim bilgisinin korunduğunu doğrulayan feature testi eklendi.
