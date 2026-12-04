@@ -36,6 +36,7 @@ env PATH="$TMP/bin:$PATH" MYSQL="$TMP/bin/mysql" MYSQLDUMP="$TMP/bin/mysqldump" 
 [ -s "$TMP/backups/last_success" ]
 
 # A failed off-site copy must fail the run and preserve the previous success timestamp.
+sleep 1
 printf 'previous-success\\n' > "$TMP/backups/last_success"
 FAIL_HOOK="$TMP/fail-hook.sh"
 cat > "$FAIL_HOOK" <<'HOOK'
