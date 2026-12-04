@@ -20,6 +20,15 @@ permissions:
   contents: read
 
 jobs:
+  restore-test-cleanup:
+    name: Restore test scratch database cleanup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Test cleanup on success and failure
+        run: bash scripts/test-restore-test-cleanup.sh
+
   backup-script-test:
     name: Backup hook success marker test
     runs-on: ubuntu-latest
