@@ -84,50 +84,52 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
             $this->markTestSkipped('This row-lock integration test runs only on MySQL/MariaDB.');
         }
 
-        [, $driver] = $this->makeReadyDriver();
-        $config = DB::connection()->getConfig();
-        $dsn = sprintf(
-            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
-            $config['host'] ?? '127.0.0.1',
-            $config['port'] ?? 3306,
-            $config['database'],
-            $config['charset'] ?? 'utf8mb4',
-        );
-        $secondConnection = new PDO(
-            $dsn,
-            $config['username'],
-            $config['password'] ?? '',
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
-        );
-
-        DB::beginTransaction();
-        try {
-            $this->assertNotNull(
-                Driver::query()->whereKey($driver->id)->lockForUpdate()->first()
+        $this->inTenant(function () {
+            [, $driver] = $this->makeReadyDriver();
+            $config = DB::connection()->getConfig();
+            $dsn = sprintf(
+                'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+                $config['host'] ?? '127.0.0.1',
+                $config['port'] ?? 3306,
+                $config['database'],
+                $config['charset'] ?? 'utf8mb4',
+            );
+            $secondConnection = new PDO(
+                $dsn,
+                $config['username'],
+                $config['password'] ?? '',
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
             );
 
-            $secondConnection->exec('SET SESSION innodb_lock_wait_timeout = 1');
-            $secondConnection->beginTransaction();
-            $blockedByLock = false;
-
+            DB::beginTransaction();
             try {
-                $statement = $secondConnection->prepare('SELECT id FROM drivers WHERE id = ? FOR UPDATE');
-                $statement->execute([$driver->id]);
-            } catch (PDOException $exception) {
-                $blockedByLock = isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1205;
-            } finally {
-                if ($secondConnection->inTransaction()) {
-                    $secondConnection->rollBack();
-                }
-            }
+                $this->assertNotNull(
+                    Driver::query()->whereKey($driver->id)->lockForUpdate()->first()
+                );
 
-            $this->assertTrue($blockedByLock, 'A second connection should time out while the driver row is locked.');
-        } finally {
-            if (DB::transactionLevel() > 0) {
-                DB::rollBack();
+                $secondConnection->exec('SET SESSION innodb_lock_wait_timeout = 1');
+                $secondConnection->beginTransaction();
+                $blockedByLock = false;
+
+                try {
+                    $statement = $secondConnection->prepare('SELECT id FROM drivers WHERE id = ? FOR UPDATE');
+                    $statement->execute([$driver->id]);
+                } catch (PDOException $exception) {
+                    $blockedByLock = isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1205;
+                } finally {
+                    if ($secondConnection->inTransaction()) {
+                        $secondConnection->rollBack();
+                    }
+                }
+
+                $this->assertTrue($blockedByLock, 'A second connection should time out while the driver row is locked.');
+            } finally {
+                if (DB::transactionLevel() > 0) {
+                    DB::rollBack();
+                }
+                $secondConnection = null;
             }
-            $secondConnection = null;
-        }
+        });
     }
 
     public function test_driver_cannot_be_deactivated_while_an_open_job_exists_through_either_endpoint(): void
