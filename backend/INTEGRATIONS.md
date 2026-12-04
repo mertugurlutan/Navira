@@ -15,7 +15,7 @@ Idempotency-Key: <dış-sistemde-değişmeyen-rezervasyon-kimliği>
 Content-Type: application/json
 ```
 
-Gerekli JSON alanları: `pickup_address`, `pickup_lat`, `pickup_lng`, `dropoff_address`, `dropoff_lat`, `dropoff_lng`, `pickup_at`, `deadline_at`, `customer_name`. Saatler saat dilimi bilgisi içeren ISO 8601 biçiminde olmalıdır. `customer_phone`, `pax_count`, `luggage_count`, `flight_no`, `notes`, `price` ve `external_id` isteğe bağlıdır. Aynı `Idempotency-Key` ile yinelenen istekte yeni iş açılmaz; ilk iş kaydı döner.
+Gerekli JSON alanları: `pickup_address`, `pickup_lat`, `pickup_lng`, `dropoff_address`, `dropoff_lat`, `dropoff_lng`, `pickup_at`, `deadline_at`, `customer_name`. Saatler saat dilimi bilgisi içeren ISO 8601 biçiminde olmalıdır. `customer_phone`, `pax_count`, `luggage_count`, `flight_no`, `notes`, `price` ve `external_id` isteğe bağlıdır. Aynı `Idempotency-Key` ile aynı entegrasyon anahtarından gelen yinelenen istekte yeni iş açılmaz; ilk iş kaydı döner. Farklı entegrasyon anahtarları aynı `Idempotency-Key` değerini bağımsız kullanabilir; her anahtarın idempotency alanı birbirinden ayrıdır. Önceki sürümde oluşturulmuş ve hangi entegrasyon anahtarına ait olduğu kaydedilmemiş idempotency kayıtları migration sırasında korunur ancak yeni token kapsamındaki tekrar kontrolüne dahil edilmez.
 
 ## Twilio SMS / WhatsApp
 

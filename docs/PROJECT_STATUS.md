@@ -2,10 +2,10 @@
 
 > Son güncelleme: 2026-12-04  
 > Repository: `mertugurlutan/Navira`  
-> NAV-001 dalı: `fix/nav-001-driver-assignment-race`  
-> İlgili PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1)
+> NAV-001 PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1) (merged)  
+> NAV-002 dalı: `fix/nav-002-integration-idempotency-scope`
 
-Bu belge, GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001 değişiklikleri ayrı çalışma dalındadır; `main` dalına henüz merge edilmemiştir.
+Bu belge, GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001 `main` dalına merge edilmiştir. NAV-002 düzeltmesi ayrı çalışma dalında geliştirilmekte ve CI doğrulaması beklemektedir.
 
 ## Genel durum
 
@@ -83,7 +83,7 @@ Her iki çalıştırmada da SQLite ve MariaDB job'ları `success` sonucuyla tama
 - [ ] PR #1'in son kod incelemesi ve onayı
 - [ ] PR #1'in `main` dalına merge edilmesi
 
-**NAV-001 uygulama ve test doğrulaması tamamlandı.** GitHub PR henüz açık olduğu için değişikliklerin `main` dalına entegrasyonu tamamlanmış değildir.
+**NAV-001 uygulama, test ve entegrasyon aşamaları tamamlandı.** PR #1, başarılı CI run #28 sonrasında squash yöntemiyle `main` dalına merge edilmiştir.
 
 ### İleri test kapsamı iyileştirmesi
 
@@ -91,15 +91,32 @@ Atama ve pasifleştirme endpoint'lerine iki ayrı HTTP isteğinin gerçekten eş
 
 ## NAV-002 — Entegrasyon idempotency kapsamı
 
-**Durum: İnceleme bekliyor; henüz doğrulanmış hata veya uygulanmış düzeltme değil.**
+**Durum: Hata doğrulandı; düzeltme branch'inde uygulanıyor, CI sonucu bekleniyor.**
 
-İlk statik incelemede idempotency anahtarının entegrasyon/istemci kapsamına göre ayrıştırılmaması ihtimali görüldü. Farklı entegrasyonların aynı `external_id` veya idempotency anahtarını kullanması halinde kayıtların birbirine karışıp karışmadığı kontrol edilmeli.
+### Bulgu
 
-Sonraki adımlar:
-- [ ] `IntegrationController` ve idempotency kayıt modelini incelemek
-- [ ] Benzersizlik kısıtının tenant ve entegrasyon kapsamını doğrulamak
-- [ ] Farklı entegrasyonların aynı dış kimliği kullanması senaryosunu test etmek
-- [ ] Gerekirse migration, uygulama kodu ve test düzeltmesini hazırlamak
+`integration_requests` tablosunda idempotency anahtarı tek başına benzersizdi. `IntegrationController` tekrar sorgusunu da yalnızca bu anahtarla yapıyordu. Aynı firma için üretilmiş iki farklı entegrasyon token'ı aynı dış rezervasyon kimliğini gönderdiğinde ikinci entegrasyon ilk entegrasyonun iş kaydını alabiliyordu.
+
+### Uygulanan düzeltme (branch: `fix/nav-002-integration-idempotency-scope`)
+
+1. Tenant migration'ına nullable `integration_api_token_id` alanı eklendi.
+2. Benzersizlik `integration_api_token_id + idempotency_key` birleşimine taşındı.
+3. İlk sorgu ve unique ihlali sonrası tekrar sorgusu token ID ile sınırlandırıldı.
+4. Yeni idempotency kayıtlarına token ID yazılıyor.
+5. Aynı anahtarı kullanan iki farklı token'ın ayrı iş oluşturduğunu ve her token'ın kendi tekrarında kendi işini aldığını doğrulayan feature testi eklendi.
+6. Entegrasyon dokümantasyonu güncellendi.
+
+### Eski kayıtlarla ilgili migration kararı
+
+Önceki sürüm idempotency kaydının hangi token'a ait olduğunu saklamıyordu. Bu nedenle geçmiş satırların sahipliğini güvenilir biçimde geriye dönük belirlemek mümkün değil. Migration bu kayıtları silmez; yeni alanı `NULL` bırakır ve yeni kayıtları token ID ile ilişkilendirir. Böylece geçmiş veriler korunur, fakat eski kayıtlar yeni token bazlı tekrar kontrolüne katılmaz. Geçiş sonrasında eski bir dış rezervasyon kimliği yeniden gönderilirse yeni bir iş oluşabilir; bu, sahipliği bilinmeyen eski anahtarların yanlış entegrasyona ait iş kaydını döndürmesini önlemek için bilinçli bir uyumluluk tercihidir.
+
+### Doğrulama
+
+- [x] Farklı token'larda aynı anahtar senaryosu için test yazıldı
+- [ ] SQLite feature testleri
+- [ ] MariaDB feature testleri
+- [ ] PR CI kontrolleri
+- [ ] PR incelemesi ve merge
 
 ## Yayın öncesi / operasyonel işler
 

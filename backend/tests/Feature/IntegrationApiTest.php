@@ -32,6 +32,44 @@ class IntegrationApiTest extends TenantTestCase
         ])->assertUnauthorized();
     }
 
+
+    public function test_idempotency_keys_are_isolated_between_integration_tokens(): void
+    {
+        $admin = $this->makeUser('company_admin');
+
+        $firstToken = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'Rezervasyon sistemi A'])
+            ->assertCreated()
+            ->json('data.token');
+
+        $secondToken = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'Rezervasyon sistemi B'])
+            ->assertCreated()
+            ->json('data.token');
+
+        $payload = $this->jobPayload();
+        $first = $this->withToken($firstToken)->postJson('/api/v1/integrations/jobs', $payload, [
+            'Idempotency-Key' => 'shared-booking-reference',
+        ])->assertCreated()->assertJsonPath('duplicate', false);
+        $firstJobId = $first->json('data.id');
+
+        $second = $this->withToken($secondToken)->postJson('/api/v1/integrations/jobs', $payload, [
+            'Idempotency-Key' => 'shared-booking-reference',
+        ])->assertCreated()->assertJsonPath('duplicate', false);
+        $secondJobId = $second->json('data.id');
+
+        $this->assertNotSame($firstJobId, $secondJobId);
+
+        $this->withToken($firstToken)->postJson('/api/v1/integrations/jobs', $payload, [
+            'Idempotency-Key' => 'shared-booking-reference',
+        ])->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('data.id', $firstJobId);
+
+        $this->inTenant(function (): void {
+            $this->assertSame(2, Job::count());
+            $this->assertSame(2, DB::table('integration_requests')->whereNotNull('integration_api_token_id')->count());
+        });
+    }
+
     public function test_inbound_job_is_idempotent_and_scoped_to_its_tenant(): void
     {
         $admin = $this->makeUser('company_admin');
