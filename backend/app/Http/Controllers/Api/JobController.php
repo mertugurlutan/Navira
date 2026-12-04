@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\Job;
 use App\Models\Vehicle;
+use App\Models\User;
 use App\Jobs\SendCustomerStatusNotification;
 use App\Services\ExpoPushService;
 use Carbon\Carbon;
@@ -93,8 +94,21 @@ class JobController extends Controller
     /** Reject overlapping work for either assigned resource. Caller must hold a transaction. */
     private function assertNoAssignmentConflict(?int $driverId, ?int $vehicleId, Carbon $pickupAt, Carbon $deadlineAt, ?int $exceptJobId = null): void
     {
-        if ($driverId) Driver::whereKey($driverId)->lockForUpdate()->first();
-        if ($vehicleId) Vehicle::whereKey($vehicleId)->lockForUpdate()->first();
+        if ($driverId) {
+            // Lock order is shared with every driver-deactivation endpoint.
+            $driver = Driver::query()->whereKey($driverId)->lockForUpdate()->first();
+            $user = $driver ? User::query()->whereKey($driver->user_id)->lockForUpdate()->first() : null;
+            if (!$driver || !$user || !$user->is_active) {
+                throw ValidationException::withMessages(['driver_id' => 'Aktif bir şoför seçin.']);
+            }
+            if ($vehicleId && (int) $driver->current_vehicle_id !== $vehicleId) {
+                throw ValidationException::withMessages(['vehicle_id' => 'Araç seçilen şoföre atanmış değil.']);
+            }
+        }
+        $vehicle = $vehicleId ? Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->first() : null;
+        if ($vehicleId && (!$vehicle || !$vehicle->is_active)) {
+            throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+        }
 
         $overlap = Job::query()
             ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])

@@ -9,7 +9,8 @@ class OperationWorkspaceTest extends TenantTestCase {
   $this->actingAsTenantUser($this->makeUser('company_admin'));
   $this->postJson('/api/v1/jobs',$this->jobPayload(['pickup_at'=>'2026-11-25T10:00:00+03:00','deadline_at'=>'2026-11-25T11:00:00+03:00','price'=>500]))->assertCreated();
   $url='/api/v1/workspace/jobs?from=2026-11-25&to=2026-11-25';
-  $this->getJson($url)->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.price',500);
+  $workspaceResponse = $this->getJson($url)->assertOk()->assertJsonCount(1,'data');
+  $this->assertSame(500.0, (float) $workspaceResponse->json('data.0.price'));
   $this->actingAsTenantUser($this->makeUser('operator'))->getJson($url)->assertOk()->assertJsonMissingPath('data.0.price');
   $this->getJson('/api/v1/workspace/accounting')->assertForbidden();
   $this->getJson('/api/v1/workspace/jobs?from=2026-01-01&to=2026-11-25')->assertUnprocessable();

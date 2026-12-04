@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Driver;
 use Illuminate\Support\Facades\DB;
+use PDO;
+use PDOException;
 use Illuminate\Http\UploadedFile;
 use Tests\TenantTestCase;
 
@@ -72,6 +75,111 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->actingAsTenantUser($admin)->getJson('/api/v1/reports/period?period=weekly&date='.$monday->toDateString())
             ->assertOk()->assertJsonPath('data.start_date', $monday->toDateString())->assertJsonPath('data.total_jobs', 1)->assertJsonPath('data.revenue_completed', 900);
         $this->get('/api/v1/reports/period?period=weekly&date='.$monday->toDateString().'&format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
+
+    public function test_mariadb_driver_row_lock_blocks_a_second_connection_until_release(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('This row-lock integration test runs only on MySQL/MariaDB.');
+        }
+
+        $this->inTenant(function () {
+            [, $driver] = $this->makeReadyDriver();
+            $config = DB::connection()->getConfig();
+            $dsn = sprintf(
+                'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+                $config['host'] ?? '127.0.0.1',
+                $config['port'] ?? 3306,
+                $config['database'],
+                $config['charset'] ?? 'utf8mb4',
+            );
+            $secondConnection = new PDO(
+                $dsn,
+                $config['username'],
+                $config['password'] ?? '',
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+            );
+
+            DB::beginTransaction();
+            try {
+                $this->assertNotNull(
+                    Driver::query()->whereKey($driver->id)->lockForUpdate()->first()
+                );
+
+                $secondConnection->exec('SET SESSION innodb_lock_wait_timeout = 1');
+                $secondConnection->beginTransaction();
+                $blockedByLock = false;
+
+                try {
+                    $statement = $secondConnection->prepare('SELECT id FROM drivers WHERE id = ? FOR UPDATE');
+                    $statement->execute([$driver->id]);
+                } catch (PDOException $exception) {
+                    $blockedByLock = isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1205;
+                } finally {
+                    if ($secondConnection->inTransaction()) {
+                        $secondConnection->rollBack();
+                    }
+                }
+
+                $this->assertTrue($blockedByLock, 'A second connection should time out while the driver row is locked.');
+            } finally {
+                if (DB::transactionLevel() > 0) {
+                    DB::rollBack();
+                }
+                $secondConnection = null;
+            }
+        });
+    }
+
+    public function test_driver_cannot_be_deactivated_while_an_open_job_exists_through_either_endpoint(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($admin);
+        $this->postJson('/api/v1/jobs', $this->jobPayload([
+            'driver_id' => $driver->id,
+            'vehicle_id' => $vehicle->id,
+        ]))->assertCreated();
+
+        $this->putJson("/api/v1/drivers/{$driver->id}", ['is_active' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->putJson("/api/v1/company/users/{$driverUser->id}", ['is_active' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->assertTrue((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+    }
+
+    public function test_deactivating_idle_driver_revokes_tokens_clears_vehicle_and_prevents_assignment(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($driverUser, 'mobile');
+        $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $this->actingAsTenantUser($admin)->putJson("/api/v1/company/users/{$driverUser->id}", ['is_active' => false])->assertOk();
+
+        $this->assertFalse((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+        $this->assertNull($this->inTenant(fn () => $driver->fresh()->current_vehicle_id));
+        $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
+        $this->postJson("/api/v1/jobs/{$job['id']}/assign", ['driver_id' => $driver->id, 'vehicle_id' => $vehicle->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('driver_id');
+    }
+
+    public function test_driver_controller_deactivation_clears_vehicle_and_revokes_sessions(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($driverUser, 'mobile');
+        $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $this->actingAsTenantUser($admin)->putJson("/api/v1/drivers/{$driver->id}", ['is_active' => false])->assertOk();
+
+        $this->assertFalse((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+        $this->assertNull($this->inTenant(fn () => $driver->fresh()->current_vehicle_id));
+        $this->assertSame('off_shift', $this->inTenant(fn () => $driver->fresh()->status));
+        $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
     }
 
     public function test_vehicle_expense_edit_delete_removes_receipt_and_recalculates_fuel_data(): void
