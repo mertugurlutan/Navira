@@ -88,21 +88,28 @@ class CompanyUserController extends Controller
             'password' => ['sometimes', 'nullable', 'string', AccountRules::password()],
             'is_active' => 'sometimes|boolean',
         ]);
-        if (array_key_exists('is_active', $data) && !$data['is_active'] && $user->role === 'driver') {
-            $driverId = $user->driver?->id;
-            if ($driverId && Job::where('driver_id', $driverId)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-                throw ValidationException::withMessages(['is_active' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
-            }
-        }
         if ($user->is($request->user()) && array_key_exists('is_active', $data) && !$data['is_active']) {
             throw ValidationException::withMessages(['is_active' => 'Kendi yönetici hesabınızı devre dışı bırakamazsınız.']);
         }
 
         DB::transaction(function () use ($user, $data) {
-            if (($data['is_active'] ?? false) && !$user->is_active) {
+            // Driver deactivation follows the same driver -> user lock order as assignment.
+            $lockedDriver = $user->role === 'driver'
+                ? Driver::query()->where('user_id', $user->id)->lockForUpdate()->first()
+                : null;
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('is_active', $data) && !$data['is_active'] && $lockedDriver
+                && Job::where('driver_id', $lockedDriver->id)
+                    ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
+                    ->exists()) {
+                throw ValidationException::withMessages(['is_active' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
+            }
+
+            if (($data['is_active'] ?? false) && !$lockedUser->is_active) {
                 $this->lockQuotaRow();
                 $this->enforceUserLimit();
-                if ($user->role === 'driver') $this->enforceDriverLimit();
+                if ($lockedDriver) $this->enforceDriverLimit();
             }
             if (($data['password'] ?? null) === null) {
                 unset($data['password']);
@@ -110,14 +117,12 @@ class CompanyUserController extends Controller
             if (isset($data['username'])) {
                 $data['username'] = mb_strtolower(trim($data['username']));
             }
-            $user->update($data);
+            $lockedUser->update($data);
             if (isset($data['password']) || (array_key_exists('is_active', $data) && !$data['is_active'])) {
-                $user->tokens()->delete();
+                $lockedUser->tokens()->delete();
             }
-            if (array_key_exists('is_active', $data) && !$data['is_active']) {
-                if ($user->driver) {
-                    $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
-                }
+            if (array_key_exists('is_active', $data) && !$data['is_active'] && $lockedDriver) {
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
             }
         });
 
@@ -134,14 +139,19 @@ class CompanyUserController extends Controller
         if ($user->is($request->user())) {
             throw ValidationException::withMessages(['user' => 'Kendi hesabınızı devre dışı bırakamazsınız.']);
         }
-        if ($user->role === 'driver' && $user->driver && Job::where('driver_id', $user->driver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-            throw ValidationException::withMessages(['user' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
-        }
         DB::transaction(function () use ($user) {
-            $user->update(['is_active' => false]);
-            $user->tokens()->delete();
-            if ($user->driver) {
-                $user->driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+            // Driver deactivation follows the same driver -> user lock order as assignment.
+            $lockedDriver = $user->role === 'driver'
+                ? Driver::query()->where('user_id', $user->id)->lockForUpdate()->first()
+                : null;
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($lockedDriver && Job::where('driver_id', $lockedDriver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
+                throw ValidationException::withMessages(['user' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
+            }
+            $lockedUser->update(['is_active' => false]);
+            $lockedUser->tokens()->delete();
+            if ($lockedDriver) {
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
             }
         });
         return response()->json(['ok' => true]);
