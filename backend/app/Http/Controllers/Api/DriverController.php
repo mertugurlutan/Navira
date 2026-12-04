@@ -114,12 +114,19 @@ class DriverController extends Controller
         if (array_key_exists('vehicle_id', $data) && $data['vehicle_id'] && !\App\Models\Vehicle::whereKey($data['vehicle_id'])->where('is_active', true)->exists()) {
             throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
         }
-        if (array_key_exists('is_active', $data) && !$data['is_active'] && Job::where('driver_id', $driver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-            throw ValidationException::withMessages(['is_active' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
-        }
-
         DB::transaction(function () use ($driver, $data) {
-            if (($data['is_active'] ?? false) && !$driver->user->is_active) {
+            // Assignment and deactivation always lock driver first, then user.
+            $lockedDriver = Driver::query()->whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            $lockedUser = User::query()->whereKey($lockedDriver->user_id)->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('is_active', $data) && !$data['is_active']
+                && Job::where('driver_id', $lockedDriver->id)
+                    ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
+                    ->exists()) {
+                throw ValidationException::withMessages(['is_active' => 'Açık işi olan şoför devre dışı bırakılamaz.']);
+            }
+
+            if (($data['is_active'] ?? false) && !$lockedUser->is_active) {
                 $this->lockQuotaRow();
                 $this->enforceDriverLimit();
                 $this->enforceUserLimit();
@@ -131,14 +138,14 @@ class DriverController extends Controller
                 }
             }
             if ($userData) {
-                $driver->user->update($userData);
+                $lockedUser->update($userData);
             }
             // Password reset or deactivation ends every session of that user.
             if (isset($userData['password']) || ($userData['is_active'] ?? true) === false) {
-                $driver->user->tokens()->delete();
+                $lockedUser->tokens()->delete();
             }
             if (array_key_exists('vehicle_id', $data)) {
-                $driver->update(['current_vehicle_id' => $data['vehicle_id']]);
+                $lockedDriver->update(['current_vehicle_id' => $data['vehicle_id']]);
             }
         });
 
@@ -170,14 +177,17 @@ class DriverController extends Controller
     public function destroy(Request $request, int $id)
     {
         $this->staffOnly($request);
-        $driver = Driver::with('user')->findOrFail($id);
-        if (Job::where('driver_id', $driver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-            abort(response()->json(['code' => 'driver_has_open_jobs', 'message' => 'Açık işi olan şoför devre dışı bırakılamaz.'], 409));
-        }
+        $driver = Driver::findOrFail($id);
         DB::transaction(function () use ($driver) {
-            $driver->user->update(['is_active' => false]);
-            $driver->user->tokens()->delete();
-            $driver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+            // Match the lock order used by assignment: driver, then user.
+            $lockedDriver = Driver::query()->whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            $lockedUser = User::query()->whereKey($lockedDriver->user_id)->lockForUpdate()->firstOrFail();
+            if (Job::where('driver_id', $lockedDriver->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
+                abort(response()->json(['code' => 'driver_has_open_jobs', 'message' => 'Açık işi olan şoför devre dışı bırakılamaz.'], 409));
+            }
+            $lockedUser->update(['is_active' => false]);
+            $lockedUser->tokens()->delete();
+            $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
         });
         return response()->json(['ok' => true]);
     }
