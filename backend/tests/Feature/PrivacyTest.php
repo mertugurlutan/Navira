@@ -33,6 +33,10 @@ class PrivacyTest extends TenantTestCase
         $rows = $this->inTenant(fn () => Job::whereIn('id', [$old->id, $recent->id, $openOld->id])->get()->keyBy('id'));
         $this->assertSame('Anonim', $rows[$old->id]->customer_name);
         $this->assertNull($rows[$old->id]->customer_phone);
+        $this->assertSame('Anonim', $rows[$old->id]->pickup_address);
+        $this->assertSame('Anonim', $rows[$old->id]->dropoff_address);
+        $this->assertEquals(0.0, (float) $rows[$old->id]->pickup_lat);
+        $this->assertEquals(0.0, (float) $rows[$old->id]->dropoff_lat);
         $this->assertNull($rows[$old->id]->notes);
         $this->assertNotNull($rows[$old->id]->anonymized_at);
         $this->assertEquals(100.0, (float) $rows[$old->id]->price, 'financial data is kept');
