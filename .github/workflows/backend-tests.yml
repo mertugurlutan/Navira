@@ -25,7 +25,7 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -35,6 +35,8 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare test environment file
+        run: cp .env.example .env
       - name: Run Laravel test suite with full warning details
         env:
           APP_ENV: testing
@@ -70,7 +72,7 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -80,6 +82,8 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare test environment file
+        run: cp .env.example .env
       - name: Run Laravel test suite on MariaDB
         env:
           APP_ENV: testing
