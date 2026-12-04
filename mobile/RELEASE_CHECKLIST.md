@@ -18,3 +18,7 @@ EAS proje ortam değişkenlerine production ortamı için `EXPO_PUBLIC_API_BASE=
 - Önce `npx eas-cli@latest build --profile development --platform android` ile cihazda oturum açma ve push token kaydını dene. Ardından preview build, en son mağaza hesapları hazır olduğunda production build al.
 
 Bu adımlar Expo/Apple/Google hesap erişimi gerektirir. Hesap ve gerçek API alan adı bağlanmadan release build alınmamalıdır.
+
+## Yerel doğrulama — 25 Kasım 2026
+
+TypeScript ve 4 mobil çalışma zamanı testi geçti. Android ve iOS Expo JS export başarılı; imzalı APK/IPA veya gerçek cihaz testi değildir. EAS project ID ve push kimlik bilgileri henüz sağlanmadı. Çevrimdışı destek, aktif oturumda son günlük iş listesini okumakla sınırlıdır; yeni giriş ve veri değişiklikleri sunucu gerektirir.

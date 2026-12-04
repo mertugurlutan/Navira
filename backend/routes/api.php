@@ -20,7 +20,51 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
     // tenant.token: firma veritabanına geçer, sonra auth:sanctum oturumu doğrular
-    Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class, \App\Http\Middleware\EnforceLoginIp::class])->group(function () {
+    Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class, \App\Http\Middleware\GreeterScope::class, \App\Http\Middleware\EnforceLoginIp::class, \App\Http\Middleware\RecordCrmActivity::class])->group(function () {
+        Route::prefix('crm')->group(function () {
+            Route::get('services', [\App\Http\Controllers\Api\CrmServiceController::class, 'show']);
+            Route::put('services/{service}', [\App\Http\Controllers\Api\CrmServiceController::class, 'save']);
+            Route::get('flight', [\App\Http\Controllers\Api\CrmServiceController::class, 'flight'])->middleware('throttle:6,1');
+            Route::get('documents', [\App\Http\Controllers\Api\CrmDocumentController::class, 'index']);
+            Route::post('documents', [\App\Http\Controllers\Api\CrmDocumentController::class, 'store']);
+            Route::get('documents/{id}', [\App\Http\Controllers\Api\CrmDocumentController::class, 'download']);
+            Route::delete('documents/{id}', [\App\Http\Controllers\Api\CrmDocumentController::class, 'destroy']);
+            Route::get('alerts', [\App\Http\Controllers\Api\CrmDocumentController::class, 'alerts']);
+            Route::post('import', [\App\Http\Controllers\Api\TransferImportController::class, 'store']);
+
+            Route::get('commercial/jobs', [\App\Http\Controllers\Api\CommercialController::class, 'jobs']);
+            Route::put('commercial/jobs/{id}', [\App\Http\Controllers\Api\CommercialController::class, 'updateJob']);
+            Route::post('pricing/quote', [\App\Http\Controllers\Api\CommercialController::class, 'quote']);
+            Route::get('ledger', [\App\Http\Controllers\Api\CommercialController::class, 'ledger']);
+            Route::post('ledger', [\App\Http\Controllers\Api\CommercialController::class, 'entry']);
+            Route::post('ledger/{id}/reverse', [\App\Http\Controllers\Api\CommercialController::class, 'reverse']);
+
+            Route::get('announcements', [\App\Http\Controllers\Api\CrmAnnouncementController::class, 'index']);
+            Route::post('announcements', [\App\Http\Controllers\Api\CrmAnnouncementController::class, 'store'])->middleware('throttle:3,1');
+            Route::get('schema', [\App\Http\Controllers\Api\CrmController::class, 'schema']);
+            Route::get('activity', [\App\Http\Controllers\Api\CrmController::class, 'activity']);
+            Route::get('records/{kind}', [\App\Http\Controllers\Api\CrmController::class, 'index']);
+            Route::post('records/{kind}', [\App\Http\Controllers\Api\CrmController::class, 'store']);
+            Route::put('records/{kind}/{id}', [\App\Http\Controllers\Api\CrmController::class, 'update']);
+            Route::delete('records/{kind}/{id}', [\App\Http\Controllers\Api\CrmController::class, 'destroy']);
+            Route::get('profiles/{entity}/{id}', [\App\Http\Controllers\Api\CrmController::class, 'profile']);
+            Route::put('profiles/{entity}/{id}', [\App\Http\Controllers\Api\CrmController::class, 'updateProfile']);
+        });
+        Route::get('workspace/export/{kind}', [\App\Http\Controllers\Api\WorkspaceExportController::class, 'export']);
+        Route::get('workspace/plan', [\App\Http\Controllers\Api\PlanningController::class, 'show']);
+        Route::put('workspace/plan', [\App\Http\Controllers\Api\PlanningController::class, 'save']);
+        Route::get('workspace/jobs/{id}/partners', [\App\Http\Controllers\Api\PlanningController::class, 'partners']);
+        Route::put('workspace/jobs/{id}/partners/{role}', [\App\Http\Controllers\Api\PlanningController::class, 'savePartner']);
+        Route::delete('workspace/jobs/{id}/partners/{role}', [\App\Http\Controllers\Api\PlanningController::class, 'deletePartner']);
+        Route::get('workspace/jobs', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'index']);
+        Route::put('workspace/jobs/{id}', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'metadata']);
+        Route::post('workspace/assign-group', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'assignGroup']);
+        Route::get('workspace/accounting', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'accounting']);
+        Route::get('greeter/jobs', [\App\Http\Controllers\Api\GreeterController::class, 'index']);
+        Route::post('greeter/jobs/{id}/greet', [\App\Http\Controllers\Api\GreeterController::class, 'greet']);
+        Route::get('workspace/greeters', [\App\Http\Controllers\Api\GreeterController::class, 'users']);
+        Route::get('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'show']);
+        Route::put('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'assign']);
         Route::get('me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::put('me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
@@ -34,6 +78,8 @@ Route::prefix('v1')->group(function () {
         Route::put('places/{id}', [PlaceController::class, 'update']);
         Route::delete('places/{id}', [PlaceController::class, 'destroy']);
 
+        Route::post('driver/jobs/{id}/uetds-request', [\App\Http\Controllers\Api\DriverJobsController::class, 'requestUetds'])->middleware('throttle:10,1');
+        Route::get('driver/jobs', [\App\Http\Controllers\Api\DriverJobsController::class, 'index']);
         Route::get('jobs', [JobController::class, 'index']);
         Route::post('jobs', [JobController::class, 'store']);
         Route::put('jobs/{id}', [JobController::class, 'update']);
@@ -88,6 +134,11 @@ Route::prefix('v1')->group(function () {
 Route::prefix('platform/v1')->group(function () {
     Route::post('auth/login', [PlatformAuthController::class, 'login'])->middleware('throttle:5,1');
     Route::middleware(PlatformAuthenticate::class)->group(function () {
+        Route::get('greeter/jobs', [\App\Http\Controllers\Api\GreeterController::class, 'index']);
+        Route::post('greeter/jobs/{id}/greet', [\App\Http\Controllers\Api\GreeterController::class, 'greet']);
+        Route::get('workspace/greeters', [\App\Http\Controllers\Api\GreeterController::class, 'users']);
+        Route::get('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'show']);
+        Route::put('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'assign']);
         Route::get('me', [PlatformAuthController::class, 'me']);
         Route::post('auth/logout', [PlatformAuthController::class, 'logout']);
         Route::get('tenants', [PlatformTenantController::class, 'index']);

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Artius Transfer",
+    "name": "Navira",
     "slug": "artius-transfer",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,6 +14,16 @@
       "package": "com.artius.transfer",
       "edgeToEdgeEnabled": true
     },
-    "plugins": ["expo-secure-store", "expo-notifications", ["expo-location", { "locationWhenInUsePermission": "Şoförün aktif transferi sırasında konum bilgisini yönetime iletmek için konum izni gerekir." }]]
+    "plugins": [
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Şoförün aktif transferi sırasında konum bilgisini yönetime iletmek için konum izni gerekir."
+        }
+      ]
+    ],
+    "icon": "./assets/navira-icon.png"
   }
 }

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Navira | Giriş</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/app/login.css?v=1"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#14294b">
+<link rel="icon" type="image/png" href="/app/navira-icon.png"><link rel="apple-touch-icon" href="/app/navira-icon.png">
+</head>
+<body>
+<main class="signin-shell">
+<section class="brand-panel" aria-label="Navira operasyon yönetimi">
+<a class="brand" href="/"><img src="/app/navira-logo-light.png" alt="Navira — Operasyon yönetimi" width="640" height="200"></a>
+<div class="brand-story"><span class="eyebrow"><i></i> EKİBİNİZLE AYNI ROTADA</span><h1>Her yolculuk,<br>iyi bir operasyonla<br><em>başlar.</em></h1><p>Operasyondan karşılamaya, şoförden yönetime.<br>Ekibinizin çalışma alanı tek bir yerde.</p>
+<div class="journey" aria-hidden="true"><div><span class="route-dot"></span><small>PLANLA</small><strong>Operasyon</strong></div><span class="route-line"></span><div><span class="route-dot gold"></span><small>KARŞILA</small><strong>Misafir</strong></div><span class="route-line"></span><div><span class="route-dot"></span><small>ULAŞTIR</small><strong>Yolculuk</strong></div></div></div>
+<div class="brand-footer"><span>NAVIRA</span><span>Birlikte, her adımda.</span></div>
+</section>
+<section class="signin-panel" aria-labelledby="signin-title">
+<div class="signin-top"><span>Firma çalışma alanı</span><a href="/">Ana sayfa</a></div>
+<div class="signin-card"><div class="welcome-mark" aria-hidden="true"><img src="/app/navira-icon.png" width="44" height="44" alt=""></div><span class="form-eyebrow">TEKRAR HOŞ GELDİNİZ</span><h2 id="signin-title">Çalışma alanınıza giriş yapın.</h2><p class="intro">Firmanızın size tanımladığı hesapla devam edin.</p>
+<form id="f">
+<label for="u">Kullanıcı adı</label><input id="u" name="username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="kullanıcıadı@firmakodu" aria-describedby="username-help"><small id="username-help">Kullanıcı adınız ve firma kodunuz birlikte yazılır.</small>
+<label for="p">Şifre</label><div class="password-field"><input id="p" name="password" type="password" required autocomplete="current-password" placeholder="Şifrenizi girin"><button type="button" id="password-toggle" aria-controls="p" aria-label="Şifreyi göster" aria-pressed="false">Göster</button></div>
+<div id="e" role="alert"></div><button class="submit" type="submit">Giriş yap</button>
+</form>
+<details class="access-help"><summary>Giriş yapmakta yardıma mı ihtiyacınız var?</summary><p>Hesap veya şifre desteği için firmanızın yöneticisiyle iletişime geçin.</p></details>
+<div class="demo-box"><div><strong>Navira’yı keşfedin</strong><span>Örnek verilerle demo çalışma alanı.</span></div><button type="button" id="demo-fill">Demoyu dene</button></div>
+</div>
+<footer class="signin-footer"><a href="/app/gizlilik.html">KVKK aydınlatma metni</a><span aria-hidden="true">·</span><a href="/app/platform.html">Platform yönetimi</a></footer>
+</section>
+</main>
+<script src="/app/config.js?v=5"></script><script src="/app/common.js?v=7"></script><script src="/app/login.js?v=navira-4"></script><script src="/app/pwa.js"></script>
+</body></html>

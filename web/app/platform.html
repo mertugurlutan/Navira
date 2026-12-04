@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navira · Firma Yönetimi</title>
+<link rel="stylesheet" href="styles.css?v=15">
+<link rel="icon" type="image/png" href="/app/navira-icon.png"><link rel="apple-touch-icon" href="/app/navira-icon.png">
+</head>
+<body>
+<main class="platform-shell">
+  <section id="platform-login" class="platform-login">
+    <div class="platform-brand"><img class="navira-login-logo" src="navira-logo-light.png" alt="Navira" width="640" height="200"><span>PLATFORM</span></div>
+    <h1>Firma yönetimine giriş</h1>
+    <p class="mute">Bu alan müşteri firmaların panellerinden ayrıdır.</p>
+    <form id="platform-login-form" class="form">
+      <label>Kullanıcı adı<input name="username" required autocomplete="username"></label>
+      <label>Şifre<input name="password" type="password" required autocomplete="current-password"></label>
+      <div id="platform-login-error" class="warn" role="alert"></div>
+      <button class="btn" type="submit">Giriş yap</button>
+    </form>
+  </section>
+  <section id="platform-dashboard" hidden>
+    <header class="topbar"><div><b>Navira · Firma Yönetimi</b><div class="mute" id="platform-user"></div></div><button class="btn ghost sm" id="platform-logout">Çıkış yap</button></header>
+    <div class="platform-content">
+      <div class="bar"><div><h1>Müşteri firmalar</h1><div class="mute">Her firmanın kendi veritabanı ve kullanıcı kotası bulunur.</div></div></div>
+      <section class="platform-create">
+        <h2>Firma oluştur</h2>
+        <form id="tenant-create-form" class="form platform-form">
+          <div class="two"><label>Firma kodu<input name="code" required pattern="[a-z0-9][a-z0-9-]{0,48}[a-z0-9]" placeholder="gotransfer"></label><label>Firma adı<input name="name" required></label></div>
+          <div class="two"><label>İlk yönetici kullanıcı adı<input name="admin_username" required></label><label>İlk yönetici adı soyadı<input name="admin_name" required></label></div>
+          <label>İlk yönetici için geçici şifre<input name="admin_password" type="password" minlength="8" required autocomplete="new-password"></label>
+          <div class="two"><label>Etkin kullanıcı hesabı limiti<input name="max_users" type="number" min="1" value="20" required></label><label>Etkin şoför limiti<input name="max_drivers" type="number" min="1" value="10" required></label></div>
+          <label>Saat dilimi<input name="timezone" value="Europe/Istanbul" required></label>
+          <div id="tenant-create-error" class="warn" role="alert"></div>
+          <div class="acts"><button class="btn" type="submit">Firmayı ve ilk yöneticiyi oluştur</button></div>
+        </form>
+      </section>
+      <section class="platform-list"><h2>Kayıtlı firmalar</h2><div id="tenant-list"><div class="empty">Yükleniyor…</div></div></section>
+    </div>
+  </section>
+</main>
+<dialog id="tenant-edit-dialog"><h2>Firma ayarları</h2><form id="tenant-edit-form" class="form">
+  <input name="admin_user_id" type="hidden">
+  <label>Firma adı<input name="name" required></label>
+  <div class="two"><label>Durum<select name="status"><option value="trial">Deneme</option><option value="active">Aktif</option><option value="suspended">Askıda</option></select></label><label>Paket<input name="plan" required></label></div>
+  <div class="two"><label>Etkin kullanıcı hesabı limiti<input name="max_users" type="number" min="1" required></label><label>Etkin şoför limiti<input name="max_drivers" type="number" min="1" required></label></div>
+  <label>Saat dilimi<input name="timezone" required></label>
+  <h3>Firma yöneticisi</h3>
+  <div class="two"><label>Kullanıcı adı<input name="admin_username" required autocomplete="off"></label><label>Ad soyad<input name="admin_name" required autocomplete="name"></label></div>
+  <label>Yeni yönetici şifresi<input name="admin_password" type="password" minlength="8" autocomplete="new-password"></label>
+  <div class="mute" id="tenant-admin-note">Mevcut yönetici hesabı</div>
+  <div id="tenant-edit-error" class="warn" role="alert"></div>
+  <div class="acts"><button class="btn ghost" type="button" id="tenant-edit-cancel">Vazgeç</button><button class="btn" type="submit">Kaydet</button></div>
+</form></dialog>
+<script src="config.js?v=5"></script>
+<script src="platform.js?v=5"></script>
+</body>
+</html>

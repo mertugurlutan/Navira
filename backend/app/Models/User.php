@@ -15,6 +15,7 @@ class User extends Authenticatable
 
     // Hangi rol hangi istemciden girebilir. Kural sunucuda uygulanır.
     public const CLIENTS = [
+        'greeter' => ['mobile', 'web'],
         'driver' => ['mobile', 'web'],
         'operator' => ['mobile', 'web'],
         'company_admin' => ['mobile', 'web'],

@@ -18,7 +18,7 @@ MYSQL="${MYSQL:-mysql}"
 MYSQLDUMP="${MYSQLDUMP:-mysqldump}"
 CENTRAL_DB="${CENTRAL_DB:-artius_central}"
 TENANT_PREFIX="${TENANT_PREFIX:-tenant}"
-APP_STORAGE="$(cd "$(dirname "$0")/../backend/storage/app" && pwd)"
+APP_STORAGE="$(cd "$(dirname "$0")/../backend/storage" && pwd)"
 
 AUTH=()
 [ -n "${MYSQL_DEFAULTS_FILE:-}" ] && AUTH=(--defaults-extra-file="$MYSQL_DEFAULTS_FILE")
@@ -44,7 +44,13 @@ for db in "${DBS[@]}"; do
   echo "dump: $db"
 done
 
-tar -C "$APP_STORAGE" -czf "$WORK/storage-app.tar.gz" .
+# Include each tenant's uploaded files, not only central storage/app.
+STORAGE_ITEMS=(app)
+shopt -s nullglob
+for tenant_storage in "$APP_STORAGE"/tenant*/app; do
+  STORAGE_ITEMS+=("${tenant_storage#"$APP_STORAGE"/}")
+done
+tar -C "$APP_STORAGE" -czf "$WORK/storage-app.tar.gz" "${STORAGE_ITEMS[@]}"
 printf '%s\n' "${DBS[@]}" > "$WORK/databases.txt"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$WORK" && sha256sum -- *.gz databases.txt > SHA256SUMS)

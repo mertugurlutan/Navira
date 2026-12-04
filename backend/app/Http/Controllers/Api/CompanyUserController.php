@@ -41,7 +41,7 @@ class CompanyUserController extends Controller
             'name' => 'required|string|max:120',
             'phone' => 'nullable|string|max:40',
             'password' => ['required', 'string', AccountRules::password()],
-            'role' => 'required|in:operator,driver',
+            'role' => 'required|in:operator,driver,greeter',
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
         ]);
         if ($data['role'] === 'driver') {
@@ -77,7 +77,7 @@ class CompanyUserController extends Controller
     {
         $this->adminOnly($request);
         $user = User::with('driver')->findOrFail($id);
-        if (!in_array($user->role, ['operator', 'driver'], true)) {
+        if (!in_array($user->role, ['operator', 'driver', 'greeter'], true)) {
             abort(response()->json(['code' => 'protected_user', 'message' => 'Firma yöneticisi hesabı bu ekrandan değiştirilemez.'], 409));
         }
         AccountRules::normalizeRequest($request, 'username');
@@ -128,7 +128,7 @@ class CompanyUserController extends Controller
     {
         $this->adminOnly($request);
         $user = User::with('driver')->findOrFail($id);
-        if (!in_array($user->role, ['operator', 'driver'], true)) {
+        if (!in_array($user->role, ['operator', 'driver', 'greeter'], true)) {
             abort(response()->json(['code' => 'protected_user', 'message' => 'Bu kullanıcı hesabı bu ekrandan devre dışı bırakılamaz.'], 409));
         }
         if ($user->is($request->user())) {

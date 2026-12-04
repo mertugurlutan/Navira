@@ -2,19 +2,21 @@
 
 Backend, Laravel 12 + Sanctum + `stancl/tenancy` ile `backend/` klasöründe kurulu. Her firmanın kullanıcı, araç, şoför, iş ve token tabloları kendi MariaDB veritabanında bulunur. Merkezi `artius_central` veritabanında yalnızca tenant kayıtları ve Laravel'in merkezi altyapı tabloları tutulur.
 
-Ön yüz dosyaları geliştirme sırasında `backend/public/` altındaki symlink'lerle sunulur. Böylece arayüz ve API aynı origin'de çalışır; `config.js` API adresi `/api/v1` olarak ayarlı.
+Proje dört parçaya ayrılmıştır: **ayrı tanıtım sitesi** `marketing-site/`, web uygulaması ve girişi `web/`, iOS/Android uygulaması `mobile/`, API ve yönetim komutları `backend/` klasöründedir. Tanıtım sitesi bağımsız hosta aktarılabilir; blog ve modül alt sayfaları `noindex` taslaktır ve ana menüye bağlı değildir. Web uygulamasının giriş sayfası `web/index.html` ve `/login.html` olarak kullanılabilir; giriş sonrası modüller `/app/` altındadır.
+
+Yerel Laravel sunucusu tanıtım sitesini `backend/public/index.html`, `site.css`, `site-config.js`, `site.js` ve `assets` symlink'leriyle; uygulamayı `backend/public/app` ve `backend/public/login.html` üzerinden sunar. Ayrı tanıtım hostuna aktarırken yalnızca `marketing-site/` içeriğini yükle. Uygulama başka bir domainde olacağı için yayından önce `marketing-site/site-config.js` içindeki `ARTIUS_APP_URL` alanına gerçek uygulama giriş adresini yaz; bu adres henüz belirlenmedi. Web uygulamasının API adresi `web/app/config.js` içinde yapılandırılır. `web/`, `mobile/` ve `backend/` yayınları birbirinden ayrı tutulur.
 
 ## 1. XAMPP ve veritabanı
 
-XAMPP MariaDB'yi başlat. XAMPP yönetim penceresinden MySQL'i başlatabilir veya terminalde `sudo /opt/lampp/lampp start` çalıştırabilirsin. Apache bu projeyi sunmak için gerekli değil; Laravel geliştirme sunucusu kullanılıyor.
+XAMPP MariaDB'yi başlat. XAMPP yönetim penceresinden MySQL'i başlatabilir veya terminalde `sudo /Applications/XAMPP/xamppfiles/xampp start` çalıştırabilirsin. Apache bu projeyi sunmak için gerekli değil; Laravel geliştirme sunucusu kullanılıyor.
 
 phpMyAdmin'i açıp `artius_central` adında boş bir veritabanı oluştur. Karakter seti `utf8mb4` olsun. Yerel `.env` XAMPP varsayılanı olan `root` / boş parola ile bu DB'ye bağlanacak.
 
 ## 2. Merkezi tabloları oluştur
 
 ```bash
-cd ~/Desktop/transfer-frontend/backend
-/opt/lampp/bin/php artisan db:migrate-all
+cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+/Applications/XAMPP/xamppfiles/bin/php artisan db:migrate-all
 ```
 
 Bu komut merkezi `tenants` tablosunu oluşturur. Tenant tabloları `database/migrations/tenant/` altındadır ve yeni bir firma kaydında `TenantCreated` event pipeline'ı tarafından sırayla çalıştırılır: önce veritabanı oluşturulur, sonra migration yapılır. Pipeline senkron çalışacak şekilde ayarlı.
@@ -24,7 +26,7 @@ Bu komut merkezi `tenants` tablosunu oluşturur. Tenant tabloları `database/mig
 Yalnızca yerel geliştirme için iki demo firmayı, kullanıcıları ve şoför araçlarını oluşturur (`db:seed` de aynı işi yapar; production ortamında çalışmayı reddeder):
 
 ```bash
-/opt/lampp/bin/php artisan db:seed
+/Applications/XAMPP/xamppfiles/bin/php artisan db:seed
 ```
 
 Demo kullanıcılarının parolası `demo1234`:
@@ -40,7 +42,7 @@ Bu hesapları canlı ortamda kullanma.
 Yetkili sistem yöneticisi yeni firma için şu komutu çalıştırır. İlk yönetici parolası terminalde gizli istenir:
 
 ```bash
-/opt/lampp/bin/php artisan tenants:onboard acme "Acme Transfer" admin "Firma Yöneticisi" --max-drivers=20 --timezone=Europe/Istanbul
+/Applications/XAMPP/xamppfiles/bin/php artisan tenants:onboard acme "Acme Transfer" admin "Firma Yöneticisi" --max-drivers=20 --timezone=Europe/Istanbul
 ```
 
 Komut ayrı tenant DB'sini ve tablolarını kurar, `company_admin` hesabını ekler. Kullanıcı `admin@acme` ile giriş yapar. DB isimleri `config/tenancy.php` içindeki `database.prefix` ayarına göre oluşur (`tenantacme`). XAMPP MySQL kullanıcısının tenant DB'lerini oluşturma yetkisi olmalı.
@@ -50,8 +52,8 @@ Bir tenant kapatılırken merkezi kaydı silmek o firmanın DB'sini de `TenantDe
 ## 5. Uygulamayı aç
 
 ```bash
-cd ~/Desktop/transfer-frontend/backend
-/opt/lampp/bin/php artisan serve --host=127.0.0.1 --port=8000
+cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+/Applications/XAMPP/xamppfiles/bin/php artisan serve --host=127.0.0.1 --port=8000
 ```
 
 Tarayıcıda `http://127.0.0.1:8000/` adresini aç. Sağlık kontrolü `http://127.0.0.1:8000/up`, API girişi `http://127.0.0.1:8000/api/v1/auth/login`.
@@ -59,8 +61,8 @@ Tarayıcıda `http://127.0.0.1:8000/` adresini aç. Sağlık kontrolü `http://1
 ## Testler
 
 ```bash
-cd ~/Desktop/transfer-frontend/backend
-/opt/lampp/bin/php artisan test
+cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+/Applications/XAMPP/xamppfiles/bin/php artisan test
 ```
 
 Testler MariaDB'ye dokunmaz: merkezi DB bellekte SQLite, her test için geçici bir tenant SQLite dosyası açılıp silinir (`tests/TenantTestCase.php`). Çalışan bir sunucuya karşı uçtan uca kontrol için `python3 scripts/smoke_test.py http://127.0.0.1:8000` (önce demo verisi yüklenmeli).
@@ -73,7 +75,7 @@ Periyodik işler Laravel zamanlayıcısıyla çalışır: şoför yola çıkış
 * * * * * cd /srv/artius/backend && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Yerelde aynı işi ayrı bir terminalde `/opt/lampp/bin/php artisan schedule:work` yapar. Planlanan görevler: `/opt/lampp/bin/php artisan schedule:list`.
+Yerelde aynı işi ayrı bir terminalde `/Applications/XAMPP/xamppfiles/bin/php artisan schedule:work` yapar. Planlanan görevler: `/Applications/XAMPP/xamppfiles/bin/php artisan schedule:list`.
 
 ## Kuyruk
 
@@ -81,7 +83,7 @@ Bildirim gönderimi gibi dış servis çağrıları kuyruğa alınır; API iste�
 
 ## Dağıtım (deploy)
 
-Her kod güncellemesinden sonra sunucuda `scripts/deploy.sh` çalıştırılır (`PHP=/opt/lampp/bin/php scripts/deploy.sh` ile PHP yolu verilebilir). Betik uygulamayı bakım moduna alır, merkezi **ve tüm firma** migration'larını admin DB hesabıyla çalıştırır (`db:migrate-all`), config/route önbelleğini yeniler, kuyruk işçilerini yeniden başlatır ve `app:production-readiness` kontrolünü yapar. Firma migration'ları atlanırsa yeni sütunları kullanan istekler `Unknown column` hatasıyla düşer (12 Kasım loglarındaki `route_distance_km` hatası bu yüzdendi).
+Her kod güncellemesinden sonra sunucuda `scripts/deploy.sh` çalıştırılır (`PHP=/Applications/XAMPP/xamppfiles/bin/php scripts/deploy.sh` ile PHP yolu verilebilir). Betik uygulamayı bakım moduna alır, merkezi **ve tüm firma** migration'larını admin DB hesabıyla çalıştırır (`db:migrate-all`), config/route önbelleğini yeniler, kuyruk işçilerini yeniden başlatır ve `app:production-readiness` kontrolünü yapar. Firma migration'ları atlanırsa yeni sütunları kullanan istekler `Unknown column` hatasıyla düşer (12 Kasım loglarındaki `route_distance_km` hatası bu yüzdendi).
 
 ## Veritabanı hesapları
 
@@ -104,7 +106,7 @@ Migration'lar `php artisan db:migrate-all --force` ile (merkezi + tüm firmalar,
 0  4 * * 0  MYSQL_DEFAULTS_FILE=/etc/artius/admin.cnf  BACKUP_DIR=/var/backups/artius /srv/artius/scripts/restore-test.sh
 ```
 
-`/etc/artius/*.cnf` dosyaları `[client]` altında `user=` ve `password=` içerir, izni `600` olur. Yerel XAMPP'ta: `MYSQL=/opt/lampp/bin/mysql MYSQLDUMP=/opt/lampp/bin/mysqldump MYSQL_USER=root BACKUP_DIR=~/artius-backups scripts/backup.sh`.
+`/etc/artius/*.cnf` dosyaları `[client]` altında `user=` ve `password=` içerir, izni `600` olur. Yerel XAMPP'ta: `MYSQL=/Applications/XAMPP/xamppfiles/bin/mysql MYSQLDUMP=/Applications/XAMPP/xamppfiles/bin/mysqldump MYSQL_USER=root BACKUP_DIR=~/artius-backups scripts/backup.sh`.
 
 ## Güvenlik kuralları
 
@@ -137,7 +139,7 @@ Bu XAMPP kurulumu yalnızca yerel geliştirme içindir. Proje henüz canlı sunu
 Yerel geliştirme:
 
 ```bash
-cd ~/Desktop/transfer-frontend/mobile
+cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/mobile
 cp .env.example .env
 # .env içindeki IP'yi bu bilgisayarın yerel ağ IP'siyle değiştir.
 npm install
@@ -147,8 +149,8 @@ npx expo start
 Expo'dan önce ikinci bir terminalde backend'i yerel ağa aç:
 
 ```bash
-cd ~/Desktop/transfer-frontend/backend
-/opt/lampp/bin/php artisan serve --host=0.0.0.0 --port=8000
+cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+/Applications/XAMPP/xamppfiles/bin/php artisan serve --host=0.0.0.0 --port=8000
 ```
 
 Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindeki adres bilgisayarın yerel ağ IP'si olmalı, telefon ve bilgisayar aynı ağda bulunmalı; modemden port yönlendirmesi yapma. Telefonda Expo Go ile QR kodu açılabilir; gerçek anlık bildirimler için Expo projesi kimliği, Android FCM ve iOS APNs kimlik bilgileri ile development build gerekir. Bunun için mağazaya yayın yapmak gerekmez; bu kimlik bilgileri henüz tanımlı değilse bildirim teslimi kurulmuş sayılmaz.
@@ -156,11 +158,11 @@ Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindek
 
 ### Firma ve platform yöneticisi
 
-- `/platform.html` yalnızca Artius platform yöneticilerine ait giriş alanıdır; müşteri firma oturumlarından ayrıdır. İlk platform yöneticisini central veritabanında `cd backend && /opt/lampp/bin/php artisan migrate` sonrasında `/opt/lampp/bin/php artisan platform:admin kullaniciadi "Ad Soyad"` ile oluştur; parola terminalde gizli sorulur.
-- Mevcut platform yöneticisi şifresini unuttuysa `cd backend && /opt/lampp/bin/php artisan platform:password-reset kullaniciadi` çalıştır. Yeni parola terminalde gizli istenir; tüm eski platform oturumları kapatılır.
+- `/app/platform.html` yalnızca Artius platform yöneticilerine ait giriş alanıdır; müşteri firma oturumlarından ayrıdır. İlk platform yöneticisini central veritabanında `cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan migrate` sonrasında `/Applications/XAMPP/xamppfiles/bin/php artisan platform:admin kullaniciadi "Ad Soyad"` ile oluştur; parola terminalde gizli sorulur.
+- Mevcut platform yöneticisi şifresini unuttuysa `cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan platform:password-reset kullaniciadi` çalıştır. Yeni parola terminalde gizli istenir; tüm eski platform oturumları kapatılır.
 - Platform yöneticisi bu ekrandan firma ve ilk firma yöneticisini oluşturur, firma durumunu ve kullanıcı/şoför limitlerini değiştirir. Her müşteri kendi tenant veritabanında kalır. Firma kullanıcı kotası firma yöneticisini de kapsar.
 - Google Maps üzerinden sürüş mesafesi Google Routes API ile alınır. `GOOGLE_ROUTES_API_KEY` yalnız backend `.env` dosyasına konur; Routes API ve billing etkin olmalıdır. İstekler kullanıma göre ücretlendirilebilir; Google Cloud kota sınırı koy. Anahtar yoksa mesafe manuel girilebilir.
-- Yeni finans alanı ve kullanıcı kotası tenant migration'larıyla açılır: `cd backend && /opt/lampp/bin/php artisan tenants:migrate`.
+- Yeni finans alanı ve kullanıcı kotası tenant migration'larıyla açılır: `cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan tenants:migrate`.
 
 ### Canlı sistem mimarisi ve güvenlik
 
@@ -174,4 +176,4 @@ Fiziksel telefon `localhost` adresini bilgisayar olarak görmez. `.env` içindek
 - Yeni firma açma/silme işlemi veritabanı oluşturma/silme yetkisi gerektirir; bu yetki yalnız `artius_admin` hesabındadır (bkz. "Veritabanı hesapları"). API'nin günlük hesabı veritabanı veya tablo silemez.
 - Üretim sunucusu, alan adı, TLS ve yedekleme sağlayıcısı henüz seçilmedi. Bu nedenle üretim veritabanını açma ve gerçek firma verisini taşıma adımı beklemede; sağlayıcı belirlendiğinde `artius_central` ve firma DB'leri sunucuda oluşturulup migration ile kurulacak.
 
-Mobil EAS, Android/iOS kimlik bilgileri ve release adımları [mobil yayın kontrol listesinde](mobile/RELEASE_CHECKLIST.md) açıklanmıştır. Üretim sunucusu, DNS/TLS, uzak yedek deposu ve devreye alma adımları [üretim kontrol listesinde](deploy/PRODUCTION_CHECKLIST.md); dış iş API'si sözleşmesi [entegrasyon notlarında](backend/INTEGRATIONS.md) yer alır. Bu hesaplar ve sağlayıcılar bağlanmadan gerçek mağaza paketi veya canlı deploy yapılmaz.
+Mobil EAS, Android/iOS kimlik bilgileri ve release adımları [mobil yayın kontrol listesinde](mobile/RELEASE_CHECKLIST.md) açıklanmıştır. Ayrı web, mobil ve backend paketlerinin yapısı [yayın paketleri notunda](YAYIN_PAKETLERI.md), üretim sunucusu, DNS/TLS, uzak yedek deposu ve devreye alma adımları [üretim kontrol listesinde](deploy/PRODUCTION_CHECKLIST.md); dış iş API'si sözleşmesi [entegrasyon notlarında](backend/INTEGRATIONS.md) yer alır. Bu hesaplar ve sağlayıcılar bağlanmadan gerçek mağaza paketi veya canlı deploy yapılmaz.

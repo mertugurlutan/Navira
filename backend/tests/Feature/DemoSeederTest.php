@@ -18,7 +18,15 @@ class DemoSeederTest extends TestCase
             $this->seed();
             $this->seed();
 
-            $this->assertSame(['akdeniz', 'lara'], Tenant::orderBy('id')->pluck('id')->all());
+            $this->assertSame(['akdeniz', 'demo', 'lara'], Tenant::orderBy('id')->pluck('id')->all());
+            $demoUsers = Tenant::find('demo')->run(fn () => User::orderBy('username')->pluck('username')->all());
+            $this->assertSame(['demo', 'operasyon', 'sofor1', 'sofor2'], $demoUsers);
+            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => DemoTenantSeeder::PASSWORD, 'client' => 'web'])
+                ->assertOk()->assertJsonPath('tenant.code', 'demo');
+            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => DemoTenantSeeder::PASSWORD, 'client' => 'mobile'])
+                ->assertOk()->assertJsonPath('tenant.code', 'demo');
+            $sampleJobs = Tenant::find('demo')->run(fn () => \App\Models\Job::where('code', 'like', 'DEMO-%')->count());
+            $this->assertSame(3, $sampleJobs);
             $roles = Tenant::find('akdeniz')->run(fn () => User::orderBy('id')->pluck('role')->all());
             $this->assertSame(['company_admin', 'operator', 'driver', 'driver'], $roles);
 

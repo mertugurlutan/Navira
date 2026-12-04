@@ -125,7 +125,7 @@ class JobController extends Controller
         $user = $request->user();
         $query = Job::with(['driver.user:id,name', 'events'])->orderBy('pickup_at');
         if ($user->role === 'driver') {
-            $query->where('driver_id', $user->driver?->id ?? 0);
+            $query->where('driver_id', $user->driver?->id ?? 0)->where('request_pending', false);
         } elseif ($user->isStaff()) {
             if (!empty($filters['driver_id'])) {
                 $query->where('driver_id', $filters['driver_id']);
@@ -169,6 +169,8 @@ class JobController extends Controller
     {
         $this->staffOnly($request);
         $rules = [
+            'request_pending' => 'sometimes|boolean',
+            'operation_group' => 'nullable|string|max:80',
             'pickup_address' => 'required|string|max:255',
             'pickup_lat' => 'required|numeric|between:-90,90',
             'pickup_lng' => 'required|numeric|between:-180,180',
@@ -195,6 +197,7 @@ class JobController extends Controller
         ];
         if ($request->user()->role === 'company_admin') {
             $rules['price'] = 'nullable|numeric|min:0|max:99999999.99';
+            $rules += CommercialController::rules();
         }
         $data = $request->validate($rules);
         $this->applyCustomerNoticeConsent($data, $request, true);
@@ -233,6 +236,8 @@ class JobController extends Controller
 
                 if ($returnTrip) {
                     $return = $outbound;
+                    $return['pickup_region_id'] = $data['dropoff_region_id'] ?? null;
+                    $return['dropoff_region_id'] = $data['pickup_region_id'] ?? null;
                     $return['pickup_address'] = $data['dropoff_address'];
                     $return['pickup_lat'] = $data['dropoff_lat'];
                     $return['pickup_lng'] = $data['dropoff_lng'];
@@ -258,12 +263,14 @@ class JobController extends Controller
 
     private function createJobRecord(array $data, Request $request): Job
     {
+        if (!empty($data['request_pending']) && !empty($data['driver_id'])) throw ValidationException::withMessages(['driver_id'=>'Bekleyen talebe şoför atanamaz.']);
         $this->assertNoAssignmentConflict(
             isset($data['driver_id']) ? (int) $data['driver_id'] : null,
             $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
             $data['pickup_at'],
             $data['deadline_at'],
         );
+        $data = \App\Services\CommercialMoney::normalize($data);
         $job = Job::create($data + [
             'created_by' => $request->user()->id,
             'code' => 'T-'.Str::upper(Str::random(8)),
@@ -381,6 +388,7 @@ class JobController extends Controller
             }
 
             $driverId = isset($data['driver_id']) ? (int) $data['driver_id'] : null;
+            if ($driverId && $job->request_pending) throw ValidationException::withMessages(['driver_id'=>'Önce bekleyen talebi onaylayın.']);
             $this->requireDriverNotificationReady($driverId);
             $vehicleId = $this->assignmentVehicle(
                 $driverId,
@@ -394,8 +402,7 @@ class JobController extends Controller
         });
 
         if ($job->driver_id) {
-            app(ExpoPushService::class)->jobAssigned($job);
-            $this->notifyCustomerStatus($job, 'assigned');
+            DB::afterCommit(function () use ($job) { app(ExpoPushService::class)->jobAssigned($job); $this->notifyCustomerStatus($job, 'assigned'); });
         }
 
         return response()->json(['data' => $job]);
@@ -527,11 +534,12 @@ class JobController extends Controller
         $this->staffOnly($request);
         $job = DB::transaction(function () use ($request, $id) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
-            $events = $job->events()->orderByDesc('id')->limit(2)->get();
+            $events = $job->events()->reorder('id', 'desc')->limit(2)->get();
             if ($events->count() < 2 || $events[0]->status !== $job->status) {
                 abort(response()->json(['code' => 'nothing_to_revert', 'message' => 'Bu iş için geri alınabilecek bir durum değişikliği yok.'], 409));
             }
             $target = $events[1]->status;
+            if ($job->status === 'completed' && $target !== 'completed' && $job->driver_id && CommercialController::driverBalances($job->driver_id,$job->driver_currency)['balance'] < (float)$job->driver_fee) throw ValidationException::withMessages(['status'=>'Önce bu işin hakediş ödemesini geri alın.']);
             if ($target === 'assigned' && !$job->driver_id) $target = 'created';
             if (in_array($target, ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'], true)) {
                 $this->assertNoAssignmentConflict(

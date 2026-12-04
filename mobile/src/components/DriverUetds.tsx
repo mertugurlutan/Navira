@@ -1,0 +1,12 @@
+import React,{useEffect,useState} from 'react';
+import {ScrollView,View,Text,Alert,ActivityIndicator} from 'react-native';
+import {request} from '../services/api';
+import {Button} from './Inputs';
+import {styles} from '../styles';
+import type {Session,Job} from '../types';
+export function DriverUetds({session}:{session:Session}){
+ const [jobs,setJobs]=useState<Job[]>([]),[page,setPage]=useState(1),[last,setLast]=useState(1),[reload,setReload]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{let live=true;setLoading(true);setError('');request(`/driver/jobs?view=uetds&page=${page}`,session.token).then(r=>{if(live){setJobs(r.data);setLast(r.meta.last_page);}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[session.token,page,reload]);
+ const send=(job:Job)=>Alert.alert('U-ETDS talebi','Operasyon ekibine talep iletilecek; resmî servise gönderim yapılmaz.',[{text:'Vazgeç',style:'cancel'},{text:'Talebi ilet',onPress:async()=>{setBusy(true);try{await request(`/driver/jobs/${job.id}/uetds-request`,session.token,'POST');setReload(x=>x+1);}catch(e){Alert.alert('Talep iletilemedi',e instanceof Error?e.message:'Tekrar deneyin.');}finally{setBusy(false);}}}]);
+ return <ScrollView contentContainerStyle={styles.list}><Text style={styles.title}>U-ETDS bildirimlerim</Text><Text style={styles.muted}>Kabul ettiğin işlerin bildirim taleplerini buradan operasyon ekibine iletebilirsin.</Text><Button secondary label="Yenile" onPress={()=>setReload(x=>x+1)} disabled={loading||busy}/>{loading?<ActivityIndicator/>:error?<Text accessibilityRole="alert">{error}</Text>:<>{!jobs.length?<Text style={styles.muted}>Henüz kabul edilmiş iş yok.</Text>:jobs.map(j=><View key={j.id} style={styles.card}><Text style={styles.code}>{j.code}</Text><Text>{j.pickup_address} → {j.dropoff_address}</Text><Text>{({pending:'Operasyon takibinde',reported:'Bildirildi',failed:'Hata',not_required:'Gerekli değil'} as Record<string,string>)[j.uetds_status||'']||'Bildirilmedi'}</Text>{j.uetds_reference?<Text>Referans: {j.uetds_reference}</Text>:null}{!['pending','reported','not_required'].includes(j.uetds_status||'')?<Button label="Bildirim talebi ilet" onPress={()=>send(j)} disabled={busy}/>:null}</View>)}<Button secondary label="Önceki" disabled={page<=1||busy} onPress={()=>setPage(x=>x-1)}/><Text>{page} / {last}</Text><Button secondary label="Sonraki" disabled={page>=last||busy} onPress={()=>setPage(x=>x+1)}/></>}</ScrollView>;
+}

@@ -14,3 +14,5 @@ Schedule::command('privacy:anonymize')->dailyAt('02:45')->withoutOverlapping();
 // Heartbeat for app:production-readiness: proves the cron entry for schedule:run exists.
 Schedule::call(fn () => \Illuminate\Support\Facades\Cache::forever('scheduler:last_run', now()->toIso8601String()))
     ->name('scheduler-heartbeat')->everyMinute();
+
+Schedule::command('crm:check-documents')->dailyAt('08:00')->withoutOverlapping();

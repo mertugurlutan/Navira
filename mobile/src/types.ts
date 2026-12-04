@@ -1,0 +1,21 @@
+export type User = { id: number; name: string; username: string; role: 'greeter' | 'driver' | 'operator' | 'company_admin'; driver_id?: number | null };
+export type Session = { token: string; user: User; tenant: { code: string; name: string; timezone: string } };
+export type Job = {
+  uetds_status?: string; uetds_reference?: string | null;
+  id: number; code: string; status: string; pickup_at: string; deadline_at: string;
+  pickup_address: string; dropoff_address: string; customer_name: string;
+  customer_phone?: string | null; pax_count: number; price?: number | string | null; flight_no?: string | null; luggage_count?: number | null; notes?: string | null;
+  needs_driver_check?: boolean; departure_overdue?: boolean;
+  driver_id?: number | null; driver?: { user?: { name?: string } } | null;
+  series_id?: string | null; series_occurrence?: number | null; series_leg?: 'single' | 'outbound' | 'return'; series_frequency?: 'none' | 'daily' | 'weekly';
+  pickup_lat?: number | null; pickup_lng?: number | null; dropoff_lat?: number | null; dropoff_lng?: number | null;
+};
+export type Driver = { id: number; current_vehicle_id?: number | null; notifications_ready?: boolean; user?: { name?: string; username?: string; phone?: string | null; is_active?: boolean }; vehicle?: { plate?: string } | null };
+export type Vehicle = { id: number; plate: string; brand?: string | null; model: string; type?: string | null; capacity: number; is_active: boolean };
+export type Report = { total_jobs: number; active_jobs: number; waiting_jobs: number; completed_jobs: number; cancelled_jobs: number; no_show_jobs: number; revenue_completed: number; priced_completed_jobs: number; start_date?: string; end_date?: string };
+export type Tab = 'jobs' | 'drivers' | 'vehicles' | 'reports' | 'finance';
+export type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type FinanceJob = { id: number; code: string; status: string; customer_name: string; price: number | string | null; paid_amount: number | string; payment_method?: string | null; payment_note?: string | null };
+export type FinanceSummary = { revenue: number; received: number; outstanding: number; fuel_cost: number; other_expenses: number; vehicle_expenses_total: number; jobs: FinanceJob[] };
+export type Address = { label: string; lat: number; lng: number };
+export type PlaceSuggestion = { id?: string; label: string; name?: string; lat?: number; lng?: number; saved?: boolean };

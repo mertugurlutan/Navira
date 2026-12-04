@@ -7,7 +7,8 @@ use RuntimeException;
 
 /**
  * The central database has no application users; real firms are created with
- * `tenants:onboard` or the platform panel. `db:seed` only loads local demo data.
+ * `tenants:onboard` or the platform panel. `db:seed` adds local demos, including the
+ * isolated demo tenant. Production demo access is installed explicitly by `demo:install`.
  */
 class DatabaseSeeder extends Seeder
 {

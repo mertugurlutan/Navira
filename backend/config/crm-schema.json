@@ -1,0 +1,1122 @@
+{
+  "resources": {
+    "currencies": {
+      "title": "Para birimleri",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "symbol",
+          "label": "Sembol",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "rate",
+          "label": "Referans kur",
+          "type": "number",
+          "required": true,
+          "min": 1e-06,
+          "step": "0.000001"
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "symbol",
+        "rate"
+      ],
+      "description": "Kurlar manuel tanımlanır; finans kayıtlarını otomatik dönüştürmez."
+    },
+    "countries": {
+      "title": "Ülkeler",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "phone_code",
+          "label": "Telefon kodu",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "phone_code"
+      ]
+    },
+    "cities": {
+      "title": "Şehirler",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "country_id",
+          "label": "Ülke",
+          "type": "reference",
+          "required": true,
+          "resource": "countries"
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "country_id"
+      ]
+    },
+    "districts": {
+      "title": "İlçeler",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "city_id",
+          "label": "Şehir",
+          "type": "reference",
+          "required": true,
+          "resource": "cities"
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "city_id"
+      ]
+    },
+    "account-categories": {
+      "title": "Cari kategorileri",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "description"
+      ]
+    },
+    "products": {
+      "title": "Ürünler",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "price",
+          "label": "Birim fiyat",
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "step": "0.01"
+        },
+        {
+          "key": "currency_id",
+          "label": "Para birimi",
+          "type": "reference",
+          "required": false,
+          "resource": "currencies"
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "price",
+        "currency_id"
+      ]
+    },
+    "sources": {
+      "title": "Kaynaklar",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "description"
+      ]
+    },
+    "penalties": {
+      "title": "Cezalar",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "description"
+      ]
+    },
+    "vehicle-categories": {
+      "title": "Araç kategorileri",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "capacity",
+          "label": "Kapasite",
+          "type": "number",
+          "required": false,
+          "min": 1,
+          "max": 100
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "capacity",
+        "description"
+      ]
+    },
+    "maintenance-types": {
+      "title": "Bakım türleri",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "description"
+      ]
+    },
+    "transaction-categories": {
+      "title": "İşlem kategorileri",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "direction",
+          "label": "İşlem yönü",
+          "type": "select",
+          "required": false,
+          "options": {
+            "income": "Gelir",
+            "expense": "Gider"
+          }
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "direction",
+        "description"
+      ]
+    },
+    "regions": {
+      "title": "Bölgeler",
+      "group": "İş",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Bölge adı",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "city_id",
+          "label": "Şehir",
+          "type": "reference",
+          "required": false,
+          "resource": "cities"
+        },
+        {
+          "key": "district_id",
+          "label": "İlçe",
+          "type": "reference",
+          "required": false,
+          "resource": "districts"
+        },
+        {
+          "key": "description",
+          "label": "Açıklama",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "code",
+        "city_id",
+        "district_id"
+      ]
+    },
+    "accounts": {
+      "title": "Cariler",
+      "group": "İş",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Unvan / ad soyad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "kind",
+          "label": "Cari türü",
+          "type": "select",
+          "required": false,
+          "options": {
+            "company": "Firma",
+            "person": "Bireysel"
+          }
+        },
+        {
+          "key": "category_id",
+          "label": "Kategori",
+          "type": "reference",
+          "required": false,
+          "resource": "account-categories"
+        },
+        {
+          "key": "phone",
+          "label": "Telefon",
+          "type": "tel",
+          "required": false
+        },
+        {
+          "key": "email",
+          "label": "E-posta",
+          "type": "email",
+          "required": false
+        },
+        {
+          "key": "currency_id",
+          "label": "Para birimi",
+          "type": "reference",
+          "required": false,
+          "resource": "currencies"
+        },
+        {
+          "key": "tax_office",
+          "label": "Vergi dairesi",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "tax_number",
+          "label": "Vergi / kimlik numarası",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "address",
+          "label": "Fatura adresi",
+          "type": "textarea",
+          "required": false
+        },
+        {
+          "key": "iban",
+          "label": "IBAN",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "uetds_code",
+          "label": "U-ETDS firma kodu",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notlar",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "code",
+        "name",
+        "category_id",
+        "phone",
+        "email"
+      ]
+    },
+    "locations": {
+      "title": "Lokasyonlar",
+      "group": "İş",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Lokasyon adı",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "address",
+          "label": "Açık adres",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "key": "type",
+          "label": "Lokasyon türü",
+          "type": "select",
+          "required": false,
+          "options": {
+            "hotel": "Otel",
+            "airport": "Havalimanı",
+            "meeting": "Buluşma noktası",
+            "address": "Diğer adres"
+          }
+        },
+        {
+          "key": "country_id",
+          "label": "Ülke",
+          "type": "reference",
+          "required": false,
+          "resource": "countries"
+        },
+        {
+          "key": "city_id",
+          "label": "Şehir",
+          "type": "reference",
+          "required": false,
+          "resource": "cities"
+        },
+        {
+          "key": "district_id",
+          "label": "İlçe",
+          "type": "reference",
+          "required": false,
+          "resource": "districts"
+        },
+        {
+          "key": "region_id",
+          "label": "Bölge",
+          "type": "reference",
+          "required": false,
+          "resource": "regions"
+        },
+        {
+          "key": "lat",
+          "label": "Enlem",
+          "type": "number",
+          "required": true,
+          "min": -90,
+          "max": 90,
+          "step": "any"
+        },
+        {
+          "key": "lng",
+          "label": "Boylam",
+          "type": "number",
+          "required": true,
+          "min": -180,
+          "max": 180,
+          "step": "any"
+        },
+        {
+          "key": "google_place_id",
+          "label": "Google Place ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notlar",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "type",
+        "address",
+        "region_id"
+      ],
+      "storage": "places",
+      "description": "Buradaki adresler transfer oluştururken kayıtlı adres önerilerinde kullanılır."
+    },
+    "meeting-points": {
+      "title": "Buluşma noktaları",
+      "group": "Sistem",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Lokasyon adı",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "address",
+          "label": "Açık adres",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "key": "type",
+          "label": "Lokasyon türü",
+          "type": "select",
+          "required": false,
+          "options": {
+            "hotel": "Otel",
+            "airport": "Havalimanı",
+            "meeting": "Buluşma noktası",
+            "address": "Diğer adres"
+          }
+        },
+        {
+          "key": "country_id",
+          "label": "Ülke",
+          "type": "reference",
+          "required": false,
+          "resource": "countries"
+        },
+        {
+          "key": "city_id",
+          "label": "Şehir",
+          "type": "reference",
+          "required": false,
+          "resource": "cities"
+        },
+        {
+          "key": "district_id",
+          "label": "İlçe",
+          "type": "reference",
+          "required": false,
+          "resource": "districts"
+        },
+        {
+          "key": "region_id",
+          "label": "Bölge",
+          "type": "reference",
+          "required": false,
+          "resource": "regions"
+        },
+        {
+          "key": "lat",
+          "label": "Enlem",
+          "type": "number",
+          "required": true,
+          "min": -90,
+          "max": 90,
+          "step": "any"
+        },
+        {
+          "key": "lng",
+          "label": "Boylam",
+          "type": "number",
+          "required": true,
+          "min": -180,
+          "max": 180,
+          "step": "any"
+        },
+        {
+          "key": "google_place_id",
+          "label": "Google Place ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notlar",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "columns": [
+        "name",
+        "address",
+        "lat",
+        "lng"
+      ],
+      "storage": "places",
+      "description": "Havalimanı ve otel buluşma noktaları; transfer adresleriyle ortak kayıt kullanır."
+    },
+    "tariffs": {
+      "title": "Fiyat tarifeleri",
+      "group": "Finans",
+      "columns": [
+        "name",
+        "pickup_region_id",
+        "dropoff_region_id",
+        "vehicle_category_id",
+        "price",
+        "currency"
+      ],
+      "description": "Döviz bazında fiyatlandırma; sabit kural tutarı seçilen para birimindedir.",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "pickup_region_id",
+          "label": "Alış bölgesi",
+          "type": "reference",
+          "required": true,
+          "resource": "regions"
+        },
+        {
+          "key": "dropoff_region_id",
+          "label": "Bırakış bölgesi",
+          "type": "reference",
+          "required": true,
+          "resource": "regions"
+        },
+        {
+          "key": "vehicle_category_id",
+          "label": "Araç kategorisi",
+          "type": "reference",
+          "required": true,
+          "resource": "vehicle-categories"
+        },
+        {
+          "key": "price",
+          "label": "Fiyat (TRY)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999999.99,
+          "step": ".01"
+        },
+        {
+          "key": "priority",
+          "label": "Öncelik",
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 1000
+        },
+        {
+          "key": "valid_from",
+          "label": "Başlangıç",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "valid_until",
+          "label": "Bitiş",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "currency",
+          "label": "Para birimi",
+          "type": "select",
+          "options": {
+            "TRY": "Türk lirası",
+            "USD": "ABD doları",
+            "EUR": "Euro",
+            "GBP": "İngiliz sterlini"
+          }
+        }
+      ]
+    },
+    "price-rules": {
+      "title": "Fiyat kuralları",
+      "group": "Finans",
+      "columns": [
+        "name",
+        "tariff_id",
+        "mode",
+        "value",
+        "currency"
+      ],
+      "description": "Döviz bazında fiyatlandırma; sabit kural tutarı seçilen para birimindedir.",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Ad",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Kod",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "tariff_id",
+          "label": "Tarife (boş: tümü)",
+          "type": "reference",
+          "required": false,
+          "resource": "tariffs"
+        },
+        {
+          "key": "mode",
+          "label": "Hesaplama",
+          "type": "select",
+          "required": true,
+          "options": {
+            "percent": "Yüzde",
+            "fixed": "Sabit TRY"
+          }
+        },
+        {
+          "key": "value",
+          "label": "Artış / indirim (eksi değer)",
+          "type": "number",
+          "required": true,
+          "min": -99999999,
+          "max": 99999999,
+          "step": ".01"
+        },
+        {
+          "key": "min_pax",
+          "label": "En az yolcu",
+          "type": "number",
+          "required": false,
+          "min": 1,
+          "max": 60
+        },
+        {
+          "key": "time_from",
+          "label": "Başlangıç saati",
+          "type": "time",
+          "required": false
+        },
+        {
+          "key": "time_until",
+          "label": "Bitiş saati",
+          "type": "time",
+          "required": false
+        },
+        {
+          "key": "valid_from",
+          "label": "Başlangıç tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "valid_until",
+          "label": "Bitiş tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "currency",
+          "label": "Para birimi",
+          "type": "select",
+          "options": {
+            "TRY": "Türk lirası",
+            "USD": "ABD doları",
+            "EUR": "Euro",
+            "GBP": "İngiliz sterlini"
+          }
+        }
+      ]
+    },
+    "site-content": {
+      "title": "Web içerikleri",
+      "group": "Web",
+      "columns": [
+        "name",
+        "code",
+        "type",
+        "published"
+      ],
+      "description": "İçerik yayınlamak için Yayında seçin. Taslaklar herkese açık site API’sinde görünmez.",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Başlık",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "code",
+          "label": "Adres kısa adı",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "type",
+          "label": "İçerik türü",
+          "type": "select",
+          "required": true,
+          "options": {
+            "page": "Sayfa",
+            "blog": "Blog",
+            "slider": "Slider",
+            "testimonial": "Müşteri yorumu",
+            "partner": "Partner",
+            "airport": "Havalimanı",
+            "text": "Site metni"
+          }
+        },
+        {
+          "key": "published",
+          "label": "Yayın durumu",
+          "type": "select",
+          "required": true,
+          "options": {
+            "no": "Taslak",
+            "yes": "Yayında"
+          }
+        },
+        {
+          "key": "summary",
+          "label": "Özet",
+          "type": "textarea",
+          "required": false
+        },
+        {
+          "key": "body",
+          "label": "İçerik (düz metin)",
+          "type": "textarea",
+          "required": false
+        },
+        {
+          "key": "image_url",
+          "label": "Görsel adresi",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "link_url",
+          "label": "Bağlantı adresi",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  },
+  "profiles": {
+    "vehicles": {
+      "title": "Araç kartı detayları",
+      "fields": [
+        {
+          "key": "account_id",
+          "label": "Bağlı cari",
+          "type": "reference",
+          "required": false,
+          "resource": "accounts"
+        },
+        {
+          "key": "category_id",
+          "label": "Araç kategorisi",
+          "type": "reference",
+          "required": false,
+          "resource": "vehicle-categories"
+        },
+        {
+          "key": "year",
+          "label": "Model yılı",
+          "type": "number",
+          "required": false,
+          "min": 1950,
+          "max": 2100
+        },
+        {
+          "key": "color",
+          "label": "Renk",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "chassis_no",
+          "label": "Şasi numarası",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "registration_no",
+          "label": "Ruhsat numarası",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "inspection_until",
+          "label": "Muayene geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "insurance_until",
+          "label": "Sigorta geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "casco_until",
+          "label": "Kasko geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notlar",
+          "type": "textarea",
+          "required": false
+        }
+      ]
+    },
+    "drivers": {
+      "title": "Şoför kartı detayları",
+      "fields": [
+        {
+          "key": "account_id",
+          "label": "Bağlı cari",
+          "type": "reference",
+          "required": false,
+          "resource": "accounts"
+        },
+        {
+          "key": "identity_no",
+          "label": "Kimlik numarası",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "email",
+          "label": "E-posta",
+          "type": "email",
+          "required": false
+        },
+        {
+          "key": "birth_date",
+          "label": "Doğum tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "license_no",
+          "label": "Ehliyet numarası",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "license_class",
+          "label": "Ehliyet sınıfı",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "license_until",
+          "label": "Ehliyet geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "src_until",
+          "label": "SRC geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "psychotechnic_until",
+          "label": "Psikoteknik geçerlilik tarihi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "iban",
+          "label": "IBAN",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "bank_name",
+          "label": "Banka adı",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "insurance_start",
+          "label": "Sigorta başlangıcı",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "insurance_end",
+          "label": "Sigorta bitişi",
+          "type": "date",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notlar",
+          "type": "textarea",
+          "required": false
+        }
+      ]
+    }
+  }
+}

@@ -13,7 +13,7 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         if ($csp = config('security.csp')) {
-            $response->headers->set('Content-Security-Policy', $csp);
+            $response->headers->set('Content-Security-Policy', $request->is('content/*') ? str_replace("img-src 'self' data:", "img-src 'self' data: https:", $csp) : $csp);
         }
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');

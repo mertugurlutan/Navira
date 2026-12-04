@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Support\AccountRules;
 use App\Support\AdminDatabase;
 use App\Support\LoginIpGuard;
@@ -68,6 +69,7 @@ class PlatformTenantController extends Controller
 
     public function update(Request $request, string $id)
     {
+        AccountRules::normalizeRequest($request, 'admin_username');
         $tenant = Tenant::findOrFail($id);
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
@@ -78,7 +80,18 @@ class PlatformTenantController extends Controller
             'max_drivers' => 'sometimes|required|integer|min:1|max:10000',
             'timezone' => 'sometimes|required|timezone',
             'data_retention_months' => 'sometimes|nullable|integer|min:1|max:240',
+            'admin_user_id' => 'sometimes|nullable|integer|min:1',
+            'admin_username' => ['sometimes', 'required', ...AccountRules::username()],
+            'admin_name' => 'sometimes|required|string|max:120',
+            'admin_password' => ['sometimes', 'nullable', 'string', AccountRules::password()],
         ]);
+
+        $tenantFields = array_intersect_key($data, array_flip([
+            'name', 'status', 'plan', 'trial_ends_at', 'max_users', 'max_drivers', 'timezone', 'data_retention_months',
+        ]));
+        $adminFields = array_intersect_key($data, array_flip([
+            'admin_user_id', 'admin_username', 'admin_name', 'admin_password',
+        ]));
 
         if (isset($data['max_users']) || isset($data['max_drivers'])) {
             $active = $tenant->run(function () {
@@ -95,7 +108,69 @@ class PlatformTenantController extends Controller
             }
         }
 
-        $tenant->update($data);
+        if ($adminFields) {
+            $maxUsersLimit = $tenantFields['max_users'] ?? $tenant->max_users;
+            $tenant->run(function () use ($tenant, $adminFields, $maxUsersLimit): void {
+                DB::transaction(function () use ($tenant, $adminFields, $maxUsersLimit): void {
+                    $adminQuery = User::where('role', 'company_admin');
+                    $admin = !empty($adminFields['admin_user_id'])
+                        ? $adminQuery->whereKey($adminFields['admin_user_id'])->first()
+                        : $adminQuery->orderBy('id')->first();
+
+                    if (!empty($adminFields['admin_user_id']) && !$admin) {
+                        throw ValidationException::withMessages([
+                            'admin_user_id' => 'Düzenlenecek firma yöneticisi bulunamadı.',
+                        ]);
+                    }
+
+                    if (!$admin) {
+                        if (empty($adminFields['admin_username']) || empty($adminFields['admin_name']) || empty($adminFields['admin_password'])) {
+                            throw ValidationException::withMessages([
+                                'admin_username' => 'Bu firmada yönetici yok. Yeni yönetici için kullanıcı adı, ad ve şifre girin.',
+                            ]);
+                        }
+                        if (User::where('is_active', true)->count() >= $maxUsersLimit) {
+                            throw ValidationException::withMessages([
+                                'admin_username' => 'Etkin kullanıcı limiti dolu; önce firma kullanıcı limitini artırın.',
+                            ]);
+                        }
+                        if (User::where('username', $adminFields['admin_username'])->exists()) {
+                            throw ValidationException::withMessages([
+                                'admin_username' => 'Bu kullanıcı adı firmada zaten kullanılıyor.',
+                            ]);
+                        }
+                        User::create([
+                            'username' => $adminFields['admin_username'],
+                            'name' => trim($adminFields['admin_name']),
+                            'password' => $adminFields['admin_password'],
+                            'role' => 'company_admin',
+                            'is_active' => true,
+                        ]);
+                        return;
+                    }
+
+                    $username = $adminFields['admin_username'] ?? $admin->username;
+                    if ($username !== $admin->username && User::where('username', $username)->whereKeyNot($admin->id)->exists()) {
+                        throw ValidationException::withMessages([
+                            'admin_username' => 'Bu kullanıcı adı firmada zaten kullanılıyor.',
+                        ]);
+                    }
+
+                    $changes = [];
+                    if (array_key_exists('admin_username', $adminFields)) $changes['username'] = $username;
+                    if (array_key_exists('admin_name', $adminFields)) $changes['name'] = trim($adminFields['admin_name']);
+                    if (!empty($adminFields['admin_password'])) $changes['password'] = $adminFields['admin_password'];
+                    if ($changes) {
+                        $admin->update($changes);
+                        if (array_key_exists('username', $changes) || array_key_exists('password', $changes)) {
+                            $admin->tokens()->delete();
+                        }
+                    }
+                });
+            });
+        }
+
+        if ($tenantFields) $tenant->update($tenantFields);
         return response()->json(['data' => $tenant->fresh()->only(['id', 'name', 'status', 'plan', 'trial_ends_at', 'max_drivers', 'max_users', 'timezone', 'data_retention_months'])]);
     }
 

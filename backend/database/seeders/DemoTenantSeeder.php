@@ -3,22 +3,32 @@
 namespace Database\Seeders;
 
 use App\Models\Driver;
+use App\Models\Job;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
-// Yalnızca geliştirme için iki demo firma (parola: demo1234). Canlıda çalışmayı reddeder.
+// Geliştirme firmaları ve ayrı demo firması. Canlıda ayrıca InstallDemoTenantCommand kullanılır.
 class DemoTenantSeeder extends Seeder
 {
     public const PASSWORD = 'demo1234';
+    public const DEMO_TENANT = 'demo';
+    public const DEMO_USERS = [
+        ['demo', 'Demo Kullanıcısı', 'company_admin'],
+        ['operasyon', 'Demo Operasyon', 'operator'],
+        ['sofor1', 'Demo Şoför 1', 'driver', '07 DEM 01'],
+        ['sofor2', 'Demo Şoför 2', 'driver', '07 DEM 02'],
+    ];
 
     public function run(): void
     {
         if (!app()->environment(['local', 'testing'])) {
             throw new RuntimeException('DemoTenantSeeder yalnız local/testing ortamında çalışır.');
         }
+
+        $this->seedFirm(self::DEMO_TENANT, 'Navira Demo', self::DEMO_USERS, true);
 
         $firms = [
             'akdeniz' => ['Akdeniz VIP Transfer', [
@@ -35,22 +45,57 @@ class DemoTenantSeeder extends Seeder
         ];
 
         foreach ($firms as $code => [$name, $users]) {
-            // create(): firma veritabanını açar ve tenant migration'larını çalıştırır
-            $tenant = Tenant::find($code) ?? \App\Support\AdminDatabase::run(fn () => Tenant::create(['id' => $code, 'name' => $name, 'status' => 'active']));
+            $this->seedFirm($code, $name, $users);
+        }
+    }
 
-            $tenant->run(function () use ($users) {
+    public function seedFirm(string $code, string $name, array $users, bool $withSampleJobs = false): void
+    {
+        // create(): firma veritabanını açar ve tenant migration'larını çalıştırır
+        $tenant = Tenant::find($code) ?? \App\Support\AdminDatabase::run(fn () => Tenant::create([
+                'id' => $code, 'name' => $name, 'status' => 'active', 'plan' => 'basic',
+                'max_drivers' => 10, 'max_users' => 20, 'timezone' => 'Europe/Istanbul',
+            ]));
+
+        $tenant->run(function () use ($users, $withSampleJobs) {
+                $drivers = [];
                 foreach ($users as $row) {
                     [$username, $name, $role] = $row;
-                    $user = User::firstOrCreate(
+                    // Keep local demo credentials deterministic when the seeder is rerun.
+                    $user = User::updateOrCreate(
                         ['username' => $username],
                         ['name' => $name, 'role' => $role, 'password' => self::PASSWORD, 'is_active' => true]
                     );
                     if ($role === 'driver') {
                         $vehicle = Vehicle::firstOrCreate(['plate' => $row[3]], ['brand' => 'Mercedes', 'model' => 'Vito', 'capacity' => 7, 'is_active' => true]);
-                        Driver::firstOrCreate(['user_id' => $user->id], ['current_vehicle_id' => $vehicle->id]);
+                        $drivers[] = Driver::firstOrCreate(['user_id' => $user->id], ['current_vehicle_id' => $vehicle->id, 'status' => 'available']);
                     }
                 }
-            });
-        }
+
+                if ($withSampleJobs) {
+                    $operator = User::where('username', 'operasyon')->firstOrFail();
+                    $vehicle = Vehicle::where('plate', '07 DEM 01')->firstOrFail();
+                    $today = now('Europe/Istanbul')->startOfDay();
+                    $samples = [
+                        ['DEMO-1001', 'Antalya Havalimanı', 'Kaleiçi, Antalya', 'Müşteri Örneği A', 'TK2412', 'created', 10],
+                        ['DEMO-1002', 'Lara, Antalya', 'Antalya Havalimanı', 'Müşteri Örneği B', 'PC2001', 'assigned', 11],
+                        ['DEMO-1003', 'Belek, Serik', 'Antalya Havalimanı', 'Müşteri Örneği C', 'XQ560', 'completed', 12],
+                    ];
+                    foreach ($samples as [$code, $pickup, $dropoff, $customer, $flight, $status, $hour]) {
+                        Job::updateOrCreate(['code' => $code], [
+                            'driver_id' => $status === 'created' ? null : ($drivers[0]->id ?? null),
+                            'vehicle_id' => $status === 'created' ? null : $vehicle->id,
+                            'created_by' => $operator->id,
+                            'pickup_address' => $pickup, 'pickup_lat' => 36.8987, 'pickup_lng' => 30.8005,
+                            'dropoff_address' => $dropoff, 'dropoff_lat' => 36.8841, 'dropoff_lng' => 30.7056,
+                            'pickup_at' => $today->copy()->addHours($hour), 'deadline_at' => $today->copy()->addHours($hour + 2),
+                            'customer_name' => $customer, 'customer_phone' => null,
+                            'pax_count' => 2, 'luggage_count' => 2, 'flight_no' => $flight,
+                            'notes' => 'Demo verisidir; gerçek müşteri bilgisi içermez.', 'price' => 1200 + ($hour * 100),
+                            'paid_amount' => $status === 'completed' ? 2400 : 0, 'status' => $status,
+                        ]);
+                    }
+                }
+        });
     }
 }

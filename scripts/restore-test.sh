@@ -25,8 +25,9 @@ gzip -t "$SET/storage-app.tar.gz"
 q() { "$MYSQL" "${AUTH[@]}" -N -B -e "$1"; }
 failed=0
 while read -r db; do
-  scratch="restoretest_${db}"
-  q "DROP DATABASE IF EXISTS \`$scratch\`; CREATE DATABASE \`$scratch\` CHARACTER SET utf8mb4"
+  [[ "$db" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Geçersiz veritabanı adı" >&2; exit 1; }
+  scratch="restoretest_${db}_$$"
+  q "CREATE DATABASE \`$scratch\` CHARACTER SET utf8mb4"
   # Dumps contain CREATE DATABASE/USE for the original name; rewrite them to the scratch DB.
   gunzip -c "$SET/$db.sql.gz" \
     | sed -e "s/^CREATE DATABASE .*\`$db\`.*;\$//" -e "s/^USE \`$db\`;\$/USE \`$scratch\`;/" \

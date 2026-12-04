@@ -69,6 +69,9 @@ class FinanceController extends Controller
         ]);
         $job = DB::transaction(function () use ($request, $id, $data) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
+            if (array_key_exists('paid_amount', $data) && (float)$data['paid_amount'] !== (float)$job->paid_amount && DB::table('crm_ledger')->where('job_id',$id)->whereNull('reversed_at')->exists()) throw ValidationException::withMessages(['paid_amount'=>'Bu transferin tahsilatını kasa hareketleri ekranından yönetin.']);
+            if ($job->sale_currency !== 'TRY' && ((isset($data['price']) && (float)$data['price']!==(float)$job->price) || (isset($data['paid_amount']) && (float)$data['paid_amount']!==(float)$job->paid_amount))) throw ValidationException::withMessages(['price'=>'Dövizli işin fiyat ve tahsilatını cari ekranından düzenleyin.']);
+            if ($job->sale_currency === 'TRY' && array_key_exists('price',$data)) $data['sale_amount']=$data['price'];
             $effectivePrice = array_key_exists('price', $data) ? $data['price'] : $job->price;
             $effectivePaid = array_key_exists('paid_amount', $data) ? $data['paid_amount'] : $job->paid_amount;
             if ($effectivePrice === null && (float) $effectivePaid > 0) {

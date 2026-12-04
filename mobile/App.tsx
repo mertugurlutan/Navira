@@ -1,6 +1,16 @@
+import {GreeterScreen} from './src/components/GreeterScreen';
+import {DriverUetds} from './src/components/DriverUetds';
+import {DriverArchive} from './src/components/DriverArchive';
+import {saveOffline, readOffline, clearOffline} from './src/services/offline';
+import {ApiError, request, requestAllPages} from './src/services/api';
+import {styles} from './src/styles';
+import {Button, AddressPicker} from './src/components/Inputs';
+import {useAppNavigation} from './src/navigation/useAppNavigation';
+import type {User, Session, Job, Driver, Vehicle, Report, Tab, ReportPeriod, FinanceJob, FinanceSummary, Address, PlaceSuggestion} from './src/types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Alert,
   Linking,
   Modal,
@@ -26,27 +36,7 @@ const API_BASE = (process.env.EXPO_PUBLIC_API_BASE || '').replace(/\/$/, '');
 const SESSION_KEY = 'artius_mobile_session_v1';
 const COLORS = { ink: '#10243A', muted: '#6D7B89', blue: '#1769AA', pale: '#F3F7FA', line: '#E0E7ED', white: '#FFFFFF', green: '#18835B', red: '#B73B3B' };
 
-type User = { id: number; name: string; username: string; role: 'driver' | 'operator' | 'company_admin'; driver_id?: number | null };
-type Session = { token: string; user: User; tenant: { code: string; name: string; timezone: string } };
-type Job = {
-  id: number; code: string; status: string; pickup_at: string; deadline_at: string;
-  pickup_address: string; dropoff_address: string; customer_name: string;
-  customer_phone?: string | null; pax_count: number; price?: number | string | null; flight_no?: string | null; luggage_count?: number | null; notes?: string | null;
-  needs_driver_check?: boolean; departure_overdue?: boolean;
-  driver_id?: number | null; driver?: { user?: { name?: string } } | null;
-  series_id?: string | null; series_occurrence?: number | null; series_leg?: 'single' | 'outbound' | 'return'; series_frequency?: 'none' | 'daily' | 'weekly';
-  pickup_lat?: number | null; pickup_lng?: number | null; dropoff_lat?: number | null; dropoff_lng?: number | null;
-};
-type Driver = { id: number; current_vehicle_id?: number | null; notifications_ready?: boolean; user?: { name?: string; username?: string; phone?: string | null; is_active?: boolean }; vehicle?: { plate?: string } | null };
-type Vehicle = { id: number; plate: string; brand?: string | null; model: string; type?: string | null; capacity: number; is_active: boolean };
-type Report = { total_jobs: number; active_jobs: number; waiting_jobs: number; completed_jobs: number; cancelled_jobs: number; no_show_jobs: number; revenue_completed: number; priced_completed_jobs: number; start_date?: string; end_date?: string };
-type Tab = 'jobs' | 'drivers' | 'vehicles' | 'reports' | 'finance';
-type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
-type FinanceJob = { id: number; code: string; status: string; customer_name: string; price: number | string | null; paid_amount: number | string; payment_method?: string | null; payment_note?: string | null };
-type FinanceSummary = { revenue: number; received: number; outstanding: number; fuel_cost: number; other_expenses: number; vehicle_expenses_total: number; jobs: FinanceJob[] };
-type Address = { label: string; lat: number; lng: number };
-type PlaceSuggestion = { id?: string; label: string; name?: string; lat?: number; lng?: number; saved?: boolean };
-class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
+
 
 const STATUS: Record<string, string> = {
   created: 'Şoför bekliyor', assigned: 'Atandı', accepted: 'Kabul edildi', rejected: 'Reddedildi',
@@ -61,12 +51,6 @@ const NEXT: Record<string, { value: string; label: string }[]> = {
   picked_up: [{ value: 'completed', label: 'Transferi tamamla' }],
 };
 
-function apiUrl(): string {
-  if (!API_BASE) throw new Error('API adresi ayarlanmamış. EXPO_PUBLIC_API_BASE değerini yapılandırın.');
-  if (!__DEV__ && !API_BASE.startsWith('https://')) throw new Error('Yayın sürümü yalnızca HTTPS API adresiyle çalışır.');
-  return API_BASE;
-}
-
 function shiftPeriodDate(date: string, period: ReportPeriod, direction: number): string {
   const value = new Date(`${date}T12:00:00Z`);
   if (period === 'daily') value.setUTCDate(value.getUTCDate() + direction);
@@ -74,37 +58,6 @@ function shiftPeriodDate(date: string, period: ReportPeriod, direction: number):
   else if (period === 'monthly') value.setUTCMonth(value.getUTCMonth() + direction);
   else value.setUTCFullYear(value.getUTCFullYear() + direction);
   return value.toISOString().slice(0, 10);
-}
-
-async function request(path: string, token?: string, method = 'GET', body?: unknown) {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  let response: Response;
-  try {
-    response = await fetch(`${apiUrl()}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
-    throw new Error('Sunucuya bağlanılamadı. İnternet bağlantısını ve API adresini kontrol edin.');
-  }
-  const raw = await response.text();
-  let data: any = {};
-  try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
-  if (!response.ok) {
-    const validation = data.errors && Object.values(data.errors).flat()[0];
-    throw new ApiError(String(validation || data.message || `İstek başarısız (${response.status}).`), response.status);
-  }
-  return data;
-}
-
-async function requestAllPages(path: string, token: string, perPage = 100) {
-  let page = 1, rows: any[] = [], lastPage = 1;
-  do {
-    const result = await request(`${path}${path.includes('?') ? '&' : '?'}per_page=${perPage}&page=${page}`, token);
-    rows = rows.concat(result.data || []);
-    lastPage = result.meta?.last_page || 1;
-    page++;
-  } while (page <= lastPage);
-  return rows;
 }
 
 function time(value: string, timezone = 'Europe/Istanbul') {
@@ -154,81 +107,10 @@ function newPlacesSession() {
   return `places_${Date.now()}_${Math.random().toString(36).slice(2, 15)}`;
 }
 
-function Button({ label, onPress, secondary = false, disabled = false }: { label: string; onPress: () => void; secondary?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.buttonSecondary, pressed && styles.pressed, disabled && styles.disabled]}>
-    <Text style={[styles.buttonText, secondary && styles.buttonTextSecondary]}>{label}</Text>
-  </Pressable>;
-}
-
-function AddressPicker({ title, authToken, savedPlaces, onSelect, initial = null }: { title: string; authToken: string; savedPlaces: PlaceSuggestion[]; onSelect: (address: Address | null) => void; initial?: Address | null }) {
-  const [query, setQuery] = useState(initial?.label || '');
-  const [selected, setSelected] = useState<PlaceSuggestion | null>(initial ? { ...initial } : null);
-  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
-  const [hint, setHint] = useState('');
-  const [loading, setLoading] = useState(false);
-  const sessionRef = useRef('');
-  const sequence = useRef(0);
-
-  useEffect(() => {
-    const id = ++sequence.current;
-    const q = query.trim();
-    if (!q || q.length < 3 || (selected && q === selected.label)) {
-      setSuggestions([]); setHint(''); return;
-    }
-    const saved = savedPlaces.filter(place => `${place.label} ${place.name || ''}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr')));
-    if (saved.some(place => place.label.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr'))) {
-      setSuggestions(saved); setHint(''); return;
-    }
-    const timer = setTimeout(async () => {
-      setSuggestions(saved);
-      setHint('');
-      if (!sessionRef.current) sessionRef.current = newPlacesSession();
-      setLoading(true);
-      try {
-        const params = `q=${encodeURIComponent(q)}&session_token=${encodeURIComponent(sessionRef.current)}`;
-        const result = await request(`/places/autocomplete?${params}`, authToken);
-        if (id === sequence.current) setSuggestions([...saved, ...(result.data || [])].slice(0, 7));
-      } catch (e) {
-        if (id === sequence.current) setHint(saved.length ? 'Diğer adresleri aramak için Places API anahtarı gerekir.' : (e instanceof Error ? e.message : 'Adres aranamadı.'));
-      } finally { if (id === sequence.current) setLoading(false); }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [query, selected, authToken, savedPlaces]);
-
-  const choose = async (place: PlaceSuggestion) => {
-    sequence.current++;
-    setSuggestions([]); setHint('');
-    if (place.lat != null && place.lng != null) {
-      setSelected(place); setQuery(place.label); sessionRef.current = '';
-      onSelect({ label: place.label, lat: place.lat, lng: place.lng });
-      return;
-    }
-    if (!place.id) return;
-    setLoading(true);
-    const sessionToken = sessionRef.current || newPlacesSession();
-    try {
-      const result = await request(`/places/details/${encodeURIComponent(place.id)}?session_token=${encodeURIComponent(sessionToken)}`, authToken);
-      const address: Address = { label: result.data.label || place.label, lat: Number(result.data.lat), lng: Number(result.data.lng) };
-      setSelected({ ...place, ...address }); setQuery(address.label); sessionRef.current = '';
-      onSelect(address);
-    } catch (e) { setHint(e instanceof Error ? e.message : 'Adres koordinatı alınamadı.'); }
-    finally { setLoading(false); }
-  };
-
-  return <View style={styles.addressField}>
-    <Text style={styles.formLabel}>{title}</Text>
-    <TextInput accessibilityLabel={title} placeholder="Otel, havalimanı veya açık adres" value={query} onChangeText={value => { setQuery(value); setSelected(null); onSelect(null); }} style={[styles.input, selected && styles.inputSelected]} />
-    {selected ? <Text style={styles.addressSelected}>✓ Harita koordinatı seçildi</Text> : <Text style={styles.addressHint}>Koordinatı eklemek için arama sonucuna dokunun.</Text>}
-    {loading ? <ActivityIndicator style={styles.addressLoading} size="small" color={COLORS.blue} /> : null}
-    {suggestions.length ? <View style={styles.suggestions}>{suggestions.map((place, index) => <Pressable key={place.id || place.label} onPress={() => choose(place)} style={[styles.suggestion, index === 0 && styles.suggestionFirst]}>
-      <Text style={styles.suggestionLabel}>{place.name ? `${place.name} · ${place.label}` : place.label}</Text><Text style={styles.suggestionMeta}>{place.saved ? 'Firma kayıtlı noktası' : 'Adres arama sonucu'}</Text>
-    </Pressable>)}</View> : null}
-    {hint ? <Text style={styles.addressError}>{hint}</Text> : null}
-  </View>;
-}
-
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const activeSessionRef = useRef<string | null>(null);
+  activeSessionRef.current = session?.token || null;
   const [loadingSession, setLoadingSession] = useState(true);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -246,7 +128,7 @@ export default function App() {
   const [financePaymentMethod, setFinancePaymentMethod] = useState('');
   const [financePaymentNote, setFinancePaymentNote] = useState('');
   const [financeBusy, setFinanceBusy] = useState(false);
-  const [activeTab, setActiveTab] = useState<Tab>('jobs');
+  const [activeTab, setActiveTab] = useAppNavigation(session?.user.role, session?.token);
   const [managementOpen, setManagementOpen] = useState(false);
   const [managementKind, setManagementKind] = useState<'driver' | 'vehicle'>('driver');
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
@@ -264,6 +146,9 @@ export default function App() {
   const [managementBusy, setManagementBusy] = useState(false);
   const [assigningJob, setAssigningJob] = useState<Job | null>(null);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [driverSection,setDriverSection]=useState<'jobs'|'uetds'>('jobs');
+  const [driverView,setDriverView]=useState<'today'|'upcoming'|'history'>('today');
+  useEffect(()=>setDriverView('today'),[session?.token]);
   const [selectedDate, setSelectedDate] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [pushToken, setPushToken] = useState('');
@@ -298,8 +183,11 @@ export default function App() {
 
   const signOut = useCallback(async (remote = true) => {
     const old = session;
+    activeSessionRef.current = null;
     setSession(null);
     setJobs([]);
+    await clearOffline();
+    setDrivers([]); setVehicles([]); setFinance(null); setReport(null);
     setSavedPlaces([]);
     await SecureStore.deleteItemAsync(SESSION_KEY);
     if (remote && old?.token) {
@@ -312,7 +200,7 @@ export default function App() {
   }, [session, pushToken]);
 
   const refresh = useCallback(async (current = session, dateOverride?: string) => {
-    if (!current) return;
+    if (!current || current.user.role==='greeter') return;
     try {
       const date = dateOverride || selectedDate || dateInZone(current.tenant.timezone || 'Europe/Istanbul');
       const isStaff = current.user.role !== 'driver';
@@ -321,15 +209,25 @@ export default function App() {
       const vehiclesRequest = isStaff ? requestAllPages('/vehicles', current.token) : Promise.resolve([]);
       const placesRequest = isStaff ? request('/places', current.token).then(result => result.data || []) : Promise.resolve([]);
       const [jobResult, driverResult, vehicleResult, placesResult] = await Promise.all([jobsRequest, driversRequest, vehiclesRequest, placesRequest]);
+      if (activeSessionRef.current !== current.token) return;
       setJobs(jobResult);
+      await saveOffline(current.tenant.code+':'+current.user.id, date, jobResult);
+      if (activeSessionRef.current !== current.token) return;
       setDrivers(driverResult);
       setVehicles(vehicleResult);
       setSavedPlaces(placesResult.map((place: any) => ({ label: place.address || place.name, name: place.name, lat: Number(place.lat), lng: Number(place.lng), saved: true })));
       setError('');
     } catch (e) {
+      if (activeSessionRef.current !== current.token) return;
       const message = e instanceof Error ? e.message : 'İşler alınamadı.';
       if (e instanceof ApiError && e.status === 401) await signOut(false);
-      else setError(message);
+      else if (e instanceof ApiError && e.status === 0) {
+        const date = dateOverride || selectedDate || dateInZone(current.tenant.timezone || 'Europe/Istanbul');
+        const cached = await readOffline(current.tenant.code+':'+current.user.id,date);
+        if (activeSessionRef.current !== current.token) return;
+        if (cached) { setJobs(cached.jobs); setError('Çevrimdışı: son kayıtlı liste gösteriliyor. İşlemler sunucu bağlantısı gerektirir.'); }
+        else { setJobs([]); setError(message); }
+      } else setError(message);
     }
   }, [session, selectedDate, signOut]);
 
@@ -343,8 +241,8 @@ export default function App() {
         const current = await request('/me', saved.token);
         const valid = { ...saved, user: current.user, tenant: current.tenant };
         if (mounted) { setSession(valid); setSelectedDate(dateInZone(valid.tenant.timezone || 'Europe/Istanbul')); }
-      } catch {
-        await SecureStore.deleteItemAsync(SESSION_KEY);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) { await SecureStore.deleteItemAsync(SESSION_KEY); await clearOffline(); }
       } finally {
         if (mounted) setLoadingSession(false);
       }
@@ -673,17 +571,18 @@ export default function App() {
   if (!session) return <SafeAreaView style={styles.safe}>
     <StatusBar barStyle="dark-content" />
     <View style={styles.loginWrap}>
-      <Text style={styles.brand}>ARTIUS <Text style={styles.brandAccent}>TRANSFER</Text></Text>
+      <Image source={require('./assets/navira-logo.png')} accessibilityLabel="Navira — Operasyon yönetimi" resizeMode="contain" style={{width:280,height:88,maxWidth:'100%',alignSelf:'center',marginBottom:20}} />
       <Text style={styles.title}>Hesabına giriş yap</Text>
       <Text style={styles.muted}>Firma koduyla birlikte kullanıcı adı girin.</Text>
       <TextInput accessibilityLabel="Kullanıcı adı ve firma kodu" autoCapitalize="none" autoCorrect={false} placeholder="kullanıcıadı@firmakodu" value={username} onChangeText={setUsername} style={styles.input} />
       <TextInput accessibilityLabel="Şifre" placeholder="Şifre" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={login} style={styles.input} />
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       <Button label={busy ? 'Giriş yapılıyor…' : 'Giriş yap'} onPress={login} disabled={busy || !username || !password} />
-      <Text style={styles.loginHint}>Örnek: gazioguz@gotransfer</Text>
+      <Text style={styles.loginHint}>Firma: kullanıcıadı@firmakodu (ör. gazi@gotransfer)  ·  Demo: demo@demo / demo1234</Text>
     </View>
   </SafeAreaView>;
 
+  if(session.user.role==='greeter')return <GreeterScreen session={session} onLogout={()=>signOut()}/>;
   const isDriver = session.user.role === 'driver';
   if (isDriver && !pushReady) return <SafeAreaView style={styles.safe}>
     <StatusBar barStyle="dark-content" />
@@ -706,26 +605,28 @@ export default function App() {
         <Pressable accessibilityRole="button" onPress={() => signOut()}><Text style={styles.logout}>Çıkış</Text></Pressable>
       </View>
     </View>
-    <View style={styles.dateBar}>
+    {(!isDriver||(driverSection==='jobs'&&driverView==='today'))?<View style={styles.dateBar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Önceki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, -1) : shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
       <View style={styles.dateCenter}><Text style={styles.dateText}>{selectedDate ? displayDate(selectedDate, session.tenant.timezone || 'Europe/Istanbul') : 'Tarih seçiliyor…'}</Text><Text style={styles.dateCount}>{activeTab === 'finance' ? (finance?.jobs.length ?? 0) : jobs.length} {activeTab === 'finance' ? 'mali kayıt' : 'transfer'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Sonraki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, 1) : shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
       {selectedDate && selectedDate !== dateInZone(session.tenant.timezone || 'Europe/Istanbul') ? <Pressable accessibilityRole="button" style={styles.todayButton} onPress={() => setSelectedDate(dateInZone(session.tenant.timezone || 'Europe/Istanbul'))}><Text style={styles.todayText}>Bugün</Text></Pressable> : null}
-    </View>
+    </View>:null}
+    {isDriver&&driverSection==='jobs'?<View style={styles.tabs}>{([['today','Günlük işler'],['upcoming','Yaklaşan'],['history','Geçmiş']] as const).map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:driverView===key}} onPress={()=>{setDriverView(key);if(key==='today')setSelectedDate(dateInZone(session.tenant.timezone||'Europe/Istanbul'));}} style={[styles.tab,driverView===key&&styles.tabActive]}><Text style={[styles.tabText,driverView===key&&styles.tabTextActive]}>{label}</Text></Pressable>)}</View>:null}
     {!isDriver ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
       {([['jobs', 'Transferler'], ['drivers', 'Şoförler'], ['vehicles', 'Araçlar'], ...(session.user.role === 'company_admin' ? [['reports', 'Raporlar'], ['finance', 'Finans'] as [Tab, string]] : [])] as [Tab, string][]).map(([tab, label]) => <Pressable key={tab} onPress={() => setActiveTab(tab)} style={[styles.tab, activeTab === tab && styles.tabActive]}><Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{label}</Text></Pressable>)}
     </ScrollView> : null}
     {!isDriver && !pushToken ? <View style={styles.staffPushBanner}><View style={styles.staffPushCopy}><Text style={styles.driverChoiceName}>Durum bildirimlerini al</Text><Text style={styles.muted}>Şoför kabul, ret, yola çıkış ve tamamlanma güncellemeleri bu cihaza gönderilir.</Text>{pushSetupMessage ? <Text style={styles.addressError}>{pushSetupMessage}</Text> : null}</View><Button secondary label={pushBusy ? 'Kuruluyor…' : 'Bildirimleri aç'} onPress={enablePushNotifications} disabled={pushBusy} /></View> : null}
     {activeTab === 'reports' && session.user.role === 'company_admin' ? <View style={styles.reportPeriodRow}>{([['daily', 'Günlük'], ['weekly', 'Haftalık'], ['monthly', 'Aylık'], ['yearly', 'Yıllık']] as [ReportPeriod, string][]).map(([period, label]) => <Pressable key={period} onPress={() => setReportPeriod(period)} style={[styles.periodChip, reportPeriod === period && styles.periodChipActive]}><Text style={[styles.tabText, reportPeriod === period && styles.tabTextActive]}>{label}</Text></Pressable>)}</View> : null}
     {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
-    {activeTab === 'jobs' || isDriver ? <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
-      {visibleJobs.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>Şu an gösterilecek iş yok</Text><Text style={styles.muted}>Yeni işler geldiğinde bu listeyi aşağı çekerek yenileyin.</Text></View> : visibleJobs.map(job => {
+    {isDriver&&driverSection==='uetds'?<DriverUetds session={session}/>:isDriver&&driverView!=='today'?<DriverArchive key={session.token+driverView} session={session} mode={driverView} onExpired={()=>signOut(false)} onOpenDay={date=>{setSelectedDate(date);setDriverView('today');}}/>:activeTab === 'jobs' || isDriver ? <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
+      {visibleJobs.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>Şu an gösterilecek iş yok</Text><Text style={styles.muted}>Yeni işler geldiğinde bu listeyi aşağı çekerek yenileyin.</Text>{isDriver?<Button secondary label="Geçmiş işlerime bak" onPress={()=>setDriverView('history')}/>:null}</View> : visibleJobs.map(job => {
         const actions = isDriver ? (NEXT[job.status] || []) : [];
         const editable = !isDriver && ['created', 'assigned', 'rejected'].includes(job.status);
         return <View key={job.id} style={styles.card}>
           <View style={styles.cardTop}><View><Text style={styles.code}>{job.code}</Text>{job.series_id ? <Text style={styles.seriesMeta}>{job.series_leg === 'return' ? 'Dönüş' : job.series_leg === 'outbound' ? 'Gidiş' : 'Tekrarlı'}{job.series_frequency === 'daily' ? ' · Her gün' : job.series_frequency === 'weekly' ? ' · Her hafta' : ''}{job.series_occurrence ? ` · ${job.series_occurrence}. tekrar` : ''}</Text> : null}</View><Text style={[styles.badge, ['completed', 'no_show'].includes(job.status) && styles.badgeDone]}>{STATUS[job.status] || job.status}</Text></View>
           <Text style={styles.time}>{time(job.pickup_at, session.tenant.timezone)} alış · en geç {time(job.deadline_at, session.tenant.timezone)}</Text>
           <View style={styles.route}><Text style={styles.routeLabel}>ALIŞ</Text><Text style={styles.routeText}>{job.pickup_address}</Text><Text style={styles.routeLabel}>BIRAKIŞ</Text><Text style={styles.routeText}>{job.dropoff_address}</Text></View>
+          {isDriver?<Button secondary label="Rota önizlemesi · Google Maps" onPress={()=>{const point=(address:string,lat?:number|null,lng?:number|null)=>lat!=null&&lng!=null?`${lat},${lng}`:address;const url=`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(point(job.pickup_address,job.pickup_lat,job.pickup_lng))}&destination=${encodeURIComponent(point(job.dropoff_address,job.dropoff_lat,job.dropoff_lng))}&travelmode=driving`;Linking.openURL(url).catch(()=>Alert.alert('Harita açılamadı','Lütfen tekrar deneyin.'));}}/>:null}
           <View style={styles.mapActions}>
             <Pressable accessibilityRole="button" onPress={() => openMap(job.pickup_address, job.pickup_lat, job.pickup_lng)}><Text style={styles.mapLink}>Alışa git ↗</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => openMap(job.dropoff_address, job.dropoff_lat, job.dropoff_lng)}><Text style={styles.mapLink}>Bırakışa git ↗</Text></Pressable>
@@ -735,6 +636,7 @@ export default function App() {
             <Text style={[styles.muted, job.needs_driver_check && styles.departureWarning]}>{job.departure_overdue ? 'Alış saati geçti; şoför yola çıktığını işaretlemedi.' : job.needs_driver_check ? 'Alışa 15 dakikadan az kaldı; şoför yola çıktığını işaretlemedi.' : job.status === 'accepted' ? 'İş kabul edildi; yola çıkış bekleniyor.' : 'Şoförün işi kabul etmesi bekleniyor.'}</Text>
             <Button secondary label="Şoföre hatırlat" onPress={() => remindDriver(job)} disabled={busy} />
           </View> : null}
+
           {actions.length ? <View style={styles.actions}>{actions.map(action => <View key={action.value} style={styles.action}><Button secondary={action.value === 'rejected' || action.value === 'no_show'} label={action.label} onPress={() => changeStatus(job, action.value)} disabled={busy} /></View>)}</View> : null}
           {editable ? <View style={styles.actions}><View style={styles.action}><Button secondary label="Transfer bilgilerini düzenle" onPress={() => openEditJob(job)} disabled={busy} /></View></View> : null}
           {!isDriver && !['completed', 'cancelled', 'rejected', 'no_show'].includes(job.status) ? <View style={styles.actions}>
@@ -849,28 +751,7 @@ export default function App() {
         </ScrollView><View style={styles.createActions}><View style={styles.action}><Button secondary label="Vazgeç" onPress={() => setManagementOpen(false)} disabled={managementBusy} /></View><View style={styles.action}><Button label={managementBusy ? 'Kaydediliyor…' : 'Kaydet'} onPress={saveManagementItem} disabled={managementBusy} /></View></View>
       </View></View>
     </Modal>
-  </SafeAreaView>;
+  {isDriver?<View style={[styles.tabs,{backgroundColor:'#fff',paddingBottom:8}]}>{(['jobs','uetds'] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:driverSection===key}} onPress={()=>setDriverSection(key)} style={[styles.tab,driverSection===key&&styles.tabActive]}><Text style={[styles.tabText,driverSection===key&&styles.tabTextActive]}>{key==='jobs'?'İşler':'U-ETDS'}</Text></Pressable>)}</View>:null}
+    </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.pale }, center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.pale },
-  loginWrap: { flex: 1, justifyContent: 'center', padding: 26 }, brand: { color: COLORS.ink, fontSize: 15, letterSpacing: 2, fontWeight: '900', marginBottom: 42 }, brandAccent: { color: COLORS.blue },
-  title: { color: COLORS.ink, fontSize: 28, fontWeight: '800', marginBottom: 8 }, muted: { color: COLORS.muted, fontSize: 14, lineHeight: 21 },
-  input: { borderColor: COLORS.line, borderWidth: 1, borderRadius: 12, paddingHorizontal: 15, paddingVertical: 14, backgroundColor: COLORS.white, fontSize: 16, color: COLORS.ink, marginTop: 14 },
-  button: { backgroundColor: COLORS.blue, borderRadius: 11, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' }, buttonSecondary: { backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1 }, buttonText: { color: COLORS.white, fontWeight: '700', fontSize: 15 }, buttonTextSecondary: { color: COLORS.ink }, pressed: { opacity: 0.82 }, disabled: { opacity: 0.5 },
-  loginHint: { color: COLORS.muted, fontSize: 12, marginTop: 18, textAlign: 'center' }, error: { color: COLORS.red, marginVertical: 10, lineHeight: 20 }, errorBanner: { color: COLORS.red, backgroundColor: '#FCECEC', padding: 12, marginHorizontal: 16, borderRadius: 10 },
-  header: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, tenant: { color: COLORS.muted, fontSize: 13, marginBottom: 3 }, headerTitle: { fontSize: 23, color: COLORS.ink, fontWeight: '800' }, logout: { color: COLORS.blue, fontWeight: '700', padding: 8 },
-  headerActions: { alignItems: 'center', flexDirection: 'row', gap: 4 }, headerButton: { paddingHorizontal: 11, paddingVertical: 10, borderRadius: 10, backgroundColor: COLORS.blue }, headerButtonText: { color: COLORS.white, fontSize: 12, fontWeight: '700' }, notificationButton: { paddingHorizontal: 8, paddingVertical: 8 }, notificationButtonText: { color: COLORS.blue, fontSize: 12, fontWeight: '700' },
-  tabs: { paddingHorizontal: 15, paddingBottom: 9, gap: 8 }, tab: { paddingHorizontal: 15, paddingVertical: 9, borderRadius: 20, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line }, tabActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue }, tabText: { color: COLORS.ink, fontWeight: '700', fontSize: 13 }, tabTextActive: { color: COLORS.white },
-  reportPeriodRow: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingHorizontal: 12, paddingBottom: 10 }, periodChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white }, periodChipActive: { backgroundColor: COLORS.blue, borderColor: COLORS.blue },
-  staffPushBanner: { marginHorizontal: 15, marginBottom: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.white, gap: 10 }, staffPushCopy: { gap: 4 },
-  reportGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }, reportTile: { width: '50%', paddingVertical: 13, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: COLORS.line }, reportValue: { color: COLORS.ink, fontSize: 23, fontWeight: '800' }, reportRevenue: { color: COLORS.green, fontSize: 26, fontWeight: '800', marginTop: 10 }, badgeInactive: { backgroundColor: '#EEF1F4', color: COLORS.muted },
-  dateBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 15, marginBottom: 9, backgroundColor: COLORS.white, borderRadius: 13, borderColor: COLORS.line, borderWidth: 1, paddingHorizontal: 8, minHeight: 58 }, dateArrow: { width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }, dateArrowText: { color: COLORS.blue, fontSize: 30, lineHeight: 34 }, dateCenter: { flex: 1, alignItems: 'center' }, dateText: { color: COLORS.ink, fontSize: 14, fontWeight: '700', textTransform: 'capitalize' }, dateCount: { color: COLORS.muted, fontSize: 12, marginTop: 2 }, todayButton: { paddingHorizontal: 9, paddingVertical: 8, backgroundColor: '#E9F3FC', borderRadius: 9 }, todayText: { color: COLORS.blue, fontWeight: '700', fontSize: 12 },
-  list: { padding: 15, paddingTop: 6, gap: 12 }, card: { backgroundColor: COLORS.white, padding: 15, borderRadius: 16, borderColor: COLORS.line, borderWidth: 1 }, cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, code: { color: COLORS.ink, fontWeight: '800', fontSize: 16 }, seriesMeta: { color: COLORS.muted, fontSize: 11, fontWeight: '700', marginTop: 2 }, badge: { color: COLORS.blue, backgroundColor: '#E9F3FC', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, fontSize: 12, fontWeight: '700', overflow: 'hidden' }, badgeDone: { backgroundColor: '#E8F5EF', color: COLORS.green },
-  time: { color: COLORS.muted, marginTop: 13, marginBottom: 10 }, route: { borderLeftWidth: 2, borderLeftColor: '#B9D9F2', paddingLeft: 12, gap: 3 }, routeLabel: { color: COLORS.muted, fontSize: 10, letterSpacing: 1, fontWeight: '700', marginTop: 7 }, routeText: { color: COLORS.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' }, customer: { borderTopColor: COLORS.line, borderTopWidth: 1, marginTop: 13, paddingTop: 10, gap: 3 }, customerName: { color: COLORS.ink, fontWeight: '700' }, phone: { color: COLORS.blue, marginTop: 2 }, actions: { flexDirection: 'row', gap: 9, marginTop: 13 }, action: { flex: 1 }, empty: { alignItems: 'center', backgroundColor: COLORS.white, padding: 25, borderRadius: 16, marginTop: 20 }, emptyTitle: { color: COLORS.ink, fontSize: 17, fontWeight: '700', marginBottom: 6 }, footer: { textAlign: 'center', color: COLORS.muted, fontSize: 11, marginVertical: 8, paddingHorizontal: 18 },
-  mapActions: { flexDirection: 'row', gap: 22, marginTop: 12 }, mapLink: { color: COLORS.blue, fontWeight: '700', paddingVertical: 5 },
-  modalBackdrop: { flex: 1, backgroundColor: '#10243A88', justifyContent: 'flex-end' }, modalCard: { backgroundColor: COLORS.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30, maxHeight: '75%' }, modalHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }, modalTitle: { color: COLORS.ink, fontSize: 20, fontWeight: '800' }, driverChoices: { marginTop: 12 }, driverChoice: { minHeight: 58, borderTopWidth: 1, borderTopColor: COLORS.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }, driverChoiceName: { color: COLORS.ink, fontWeight: '700' }, choose: { color: COLORS.blue, fontWeight: '700' }, emptyNote: { color: COLORS.muted, paddingVertical: 20 },
-  createSheet: { maxHeight: '94%', minHeight: '80%', paddingBottom: 12 }, createForm: { flexShrink: 1, marginTop: 8 }, createFormContent: { paddingBottom: 14 }, createActions: { flexDirection: 'row', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.line }, formLabel: { color: COLORS.ink, fontWeight: '700', fontSize: 13, marginTop: 15 }, formDateRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.pale, borderRadius: 12, marginTop: 6 }, formDate: { flex: 1, textAlign: 'center', color: COLORS.ink, fontWeight: '700', textTransform: 'capitalize' }, formTwoColumns: { flexDirection: 'row', gap: 12 }, formColumn: { flex: 1 }, notesInput: { minHeight: 80, textAlignVertical: 'top' }, repeatToggle: { marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: COLORS.pale }, repeatToggleText: { color: COLORS.ink, fontWeight: '700' }, driverPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, driverPill: { borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: COLORS.white }, driverPillSelected: { backgroundColor: '#E9F3FC', borderColor: COLORS.blue }, driverPillText: { color: COLORS.ink, fontSize: 12 }, driverPillTextSelected: { color: COLORS.blue, fontWeight: '700' },
-  addressField: { marginTop: 2 }, inputSelected: { borderColor: COLORS.green }, addressSelected: { color: COLORS.green, fontSize: 12, marginTop: 5 }, addressHint: { color: COLORS.muted, fontSize: 12, marginTop: 5 }, addressLoading: { marginTop: 8, alignSelf: 'flex-start' }, suggestions: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 10, marginTop: 7, overflow: 'hidden' }, suggestion: { paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: COLORS.line }, suggestionFirst: { borderTopWidth: 0 }, suggestionLabel: { color: COLORS.ink, fontWeight: '600' }, suggestionMeta: { color: COLORS.muted, fontSize: 11, marginTop: 3 }, addressError: { color: COLORS.red, fontSize: 12, marginTop: 7, lineHeight: 17 },
-  departureCheck: { borderTopWidth: 1, borderTopColor: COLORS.line, marginTop: 12, paddingTop: 10, gap: 8 }, departureWarning: { color: COLORS.red, fontWeight: '700' }, pushGate: { flex: 1, justifyContent: 'center', padding: 26, gap: 14 }, pushGateIcon: { fontSize: 42, textAlign: 'center' },
-});

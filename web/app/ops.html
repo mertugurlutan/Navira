@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navira | Operasyon paneli</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="crm.css?v=9">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#111d37">
+<link rel="icon" type="image/png" href="/app/navira-icon.png"><link rel="apple-touch-icon" href="/app/navira-icon.png">
+</head>
+<body class="crm-page">
+<div class="app">
+  <header class="topbar"><a class="crm-brand" href="#home"><img class="navira-logo" src="navira-logo-light.png" alt="Navira" width="640" height="200"></a><div class="topbar-meta"><span class="tenant-chip"><i></i><span id="co"></span></span><span class="topbar-rule"></span><span class="user-chip"><span class="user-chip-avatar" id="user-avatar">A</span><span class="user-chip-copy"><b id="side-user-name"></b><small id="side-user-role"></small></span></span><button class="btn ghost sm mobile-demo-toggle" id="mobile-demo-toggle" type="button">Mobil demo</button><button class="btn ghost sm" id="logout">Çıkış</button></div></header>
+  <aside class="crm-sidebar"><div class="crm-nav-caption">ÇALIŞMA ALANI</div><nav class="crm-nav" aria-label="Ana modüller"><a href="#home" data-v="home"><span class="nav-icon">⌂</span>Genel bakış</a><a href="#jobs" data-v="jobs"><span class="nav-icon">⇄</span>Transferler</a><a href="#drivers" data-v="drivers"><span class="nav-icon">♙</span>Şoförler</a><a href="#vehicles" data-v="vehicles"><span class="nav-icon">▱</span>Araçlar</a><a href="#uetds" data-v="uetds"><span class="nav-icon">◉</span>U-ETDS</a><a href="#finance" data-v="finance" hidden><span class="nav-icon">↗</span>Finans</a><div class="crm-nav-caption admin-nav" hidden>FİRMA YÖNETİMİ</div><a href="#places" data-v="places" hidden><span class="nav-icon">⌖</span>Kayıtlı adresler</a><a href="#reports" data-v="reports" hidden><span class="nav-icon">▥</span>Raporlar</a><a href="#users" data-v="users" hidden><span class="nav-icon">♙</span>Kullanıcılar</a><a href="#integrations" data-v="integrations" hidden><span class="nav-icon">⌘</span>Entegrasyonlar</a></nav><div class="sidebar-spacer"></div><button class="sidebar-demo" id="sidebar-mobile-demo" type="button"><span>↗</span><b>Mobil uygulama demosu</b><small>Telefon arayüzünü aç</small></button></aside>
+  <main class="main" id="view"></main>
+  <div class="mobile-preview-notice" id="mobile-preview-notice" hidden><span class="preview-notice-dot"></span><span class="preview-notice-text">Mobil önizleme</span><button class="preview-return" id="mobile-preview-return" type="button" aria-label="CRM görünümüne dön" title="CRM görünümüne dön">↩</button><button class="preview-dismiss" id="mobile-preview-dismiss" type="button" aria-label="Bildirimi kapat" title="Bildirimi kapat">×</button></div>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="İş detayı"></aside>
+
+<dialog id="dlg">
+  <h2>Yeni iş</h2>
+  <form class="form" id="nf" method="dialog">
+    <label>Alış tarihi<input name="pickupDate" type="date" required></label>
+    <label class="ac">Alış noktası<input name="from" data-addr required autocomplete="off" placeholder="Otel, havalimanı veya açık adres yazın"></label>
+    <label class="ac">Bırakış noktası<input name="to" data-addr required autocomplete="off" placeholder="Otel, havalimanı veya açık adres yazın"></label>
+    <div class="two">
+      <label class="ac">Alış saati<input name="pt" data-time data-plus="dl" required autocomplete="off" inputmode="numeric" placeholder="14:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="SS:DD biçiminde, örn. 14:30"></label>
+      <label class="ac">En geç bırakış<input name="dl" data-time required autocomplete="off" inputmode="numeric" placeholder="15:45" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="SS:DD biçiminde, örn. 15:45"></label>
+    </div>
+    <label><span><input name="returnTrip" type="checkbox" id="return-trip-toggle"> Gidiş dönüş transfer oluştur</span></label>
+    <div id="return-trip-fields" hidden>
+      <label> dönüş alış tarihi<input name="returnDate" type="date"></label>
+      <div class="two"><label> dönüş alış saati<input name="returnPickupTime" type="time" value="18:00"></label><label> dönüş en geç bırakış<input name="returnDeadlineTime" type="time" value="19:00"></label></div>
+    </div>
+    <label>Tekrar sıklığı<select name="repeatFrequency" id="repeat-frequency"><option value="none">Tek sefer</option><option value="daily">Her gün</option><option value="weekly">Her hafta</option></select></label>
+    <label id="repeat-count-row" hidden>Toplam tekrar sayısı (2–30)<input name="repeatCount" type="number" min="2" max="30" value="2"></label>
+    <div class="two">
+      <label>Müşteri adı<input name="name" required></label>
+      <label>Telefon<input name="phone" type="tel" placeholder="+90"></label>
+    </div>
+    <div class="two">
+      <label>Müşteri durum bildirimi<select name="noticeChannel"><option value="">Kapalı</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+      <label><span><input name="noticeConsent" type="checkbox"> Müşteri bu bildirim kanalına izin verdi</span></label>
+    </div>
+    <div class="two">
+      <label>Yolcu sayısı<input name="pax" type="number" min="1" value="2"></label>
+      <label>Uçuş no<input name="flight" placeholder="TK 2412"></label>
+    </div>
+    <label>Şoför<select name="driver"></select></label>
+    <label>İş türü<select name="requestPending"><option value="0">Onaylı operasyon</option><option value="1">Onay bekleyen talep</option></select></label><div id="commercial-new" hidden></div>
+    <label id="new-job-price-row" hidden>Transfer geliri (₺)<input name="price" type="number" min="0" step="0.01"></label>
+    <div class="warn" id="geo" hidden></div>
+    <div class="acts">
+      <button class="btn ghost" type="button" id="cancel">Vazgeç</button>
+      <button class="btn" type="submit">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="place-dialog"><h2 id="place-dialog-title">Kayıtlı adres ekle</h2><form class="form" id="place-form">
+  <label>Adres adı<input name="name" maxlength="120" required placeholder="Örn. Antalya Havalimanı"></label>
+  <label class="ac">Adres<input name="address" data-addr required autocomplete="off" placeholder="Adres arayın ve öneriden seçin"></label>
+  <div class="warn" id="place-error" hidden></div>
+  <div class="acts"><button class="btn ghost" type="button" id="place-cancel">Vazgeç</button><button class="btn" type="submit">Kaydet</button></div>
+</form></dialog>
+<dialog id="vehicle-expense-dialog"><h2 id="vehicle-expense-title">Araç gideri ekle</h2><form class="form" id="vehicle-expense-form">
+  <label>Araç<select name="vehicle_id" required></select></label>
+  <div class="two"><label>Kayıt türü<select name="type"><option value="fuel">Yakıt</option><option value="maintenance">Bakım</option><option value="insurance">Sigorta</option><option value="toll">Otoyol / otopark</option><option value="wash">Yıkama</option><option value="repair">Onarım</option><option value="other">Diğer</option></select></label><label>Kategori<input name="category" required maxlength="60" value="Yakıt"></label></div>
+  <label>Açıklama<input name="description" maxlength="255" placeholder="Örn. motor yağı değişimi"></label>
+  <label>Ödenen tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+  <div id="fuel-expense-fields" class="two"><label>Alınan yakıt (L)<input name="liters" type="number" min="0.01" step="0.01" required></label><label>Km sayacı<input name="odometer_km" type="number" min="0" step="0.1" required></label></div>
+  <p id="fuel-expense-hint" class="mute">Tüketim hesabı için her yakıt alımını depoyu doldurduktan sonra kaydedin.</p>
+  <div class="two"><label>Tarih<input name="date" type="date" required></label><label>Saat<input name="time" type="time" required></label></div>
+  <label>Fiş / fatura (JPG, PNG, WEBP veya PDF; en fazla 8 MB)<input name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+  <div class="warn" id="vehicle-expense-error" hidden></div>
+  <div class="acts"><button class="btn ghost" type="button" id="vehicle-expense-cancel">Vazgeç</button><button class="btn" type="submit">Kaydı ekle</button></div>
+</form></dialog>
+
+<dialog id="edd"><h2 id="edt"></h2><form class="form" id="edf" method="dialog"></form></dialog>
+<dialog id="edit-job-dialog"><h2>Transferi düzenle</h2><form class="form" id="edit-job-form">
+  <label class="ac">Alış noktası<input name="from" data-addr required autocomplete="off"></label>
+  <label class="ac">Bırakış noktası<input name="to" data-addr required autocomplete="off"></label>
+  <div class="two"><label>Alış tarihi<input name="pickupDate" type="date" required></label><label>Alış saati<input name="pt" type="time" required></label></div>
+  <div class="two"><label>Bırakış tarihi<input name="deadlineDate" type="date" required></label><label>En geç bırakış<input name="dl" type="time" required></label></div>
+  <div class="two"><label>Müşteri adı<input name="name" required maxlength="120"></label><label>Telefon<input name="phone" type="tel" maxlength="40"></label></div>
+  <div class="two"><label>Müşteri durum bildirimi<select name="noticeChannel"><option value="">Kapalı</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label><label><span><input name="noticeConsent" type="checkbox"> Müşteri bu bildirim kanalına izin verdi</span></label></div>
+  <div class="two"><label>Yolcu sayısı<input name="pax" type="number" min="1" max="60" required></label><label>Bagaj sayısı<input name="luggage" type="number" min="0" max="60" required></label></div>
+  <label>Uçuş no<input name="flight" maxlength="20"></label><label>Operasyon notu<textarea name="notes" maxlength="1000" rows="3"></textarea></label>
+  <section><h3>U-ETDS bildirimi takibi</h3><p class="mute">Bu alan yerel takip kaydıdır; U-ETDS servisine otomatik bildirim göndermez.</p>
+    <label>Durum<select name="uetdsStatus"><option value="not_reported">Bildirilmedi</option><option value="pending">Bekliyor</option><option value="reported">Bildirildi</option><option value="failed">Hata</option><option value="not_required">Gerekli değil</option></select></label>
+    <label>U-ETDS referans numarası<input name="uetdsReference" maxlength="100"></label>
+    <label>Takip notu<textarea name="uetdsNote" maxlength="2000" rows="2"></textarea></label>
+  </section>
+  <div class="warn" id="edit-job-error" hidden></div>
+  <div class="acts"><button class="btn ghost" type="button" id="edit-job-cancel">Vazgeç</button><button class="btn" type="submit">Değişiklikleri kaydet</button></div>
+</form></dialog>
+<dialog id="fndlg"><h2 id="fnt">İş mali detayları</h2><form class="form" id="fnf">
+  <label>Transfer geliri (₺)<input name="price" type="number" min="0" step="0.01"></label>
+  <label>Rota mesafesi (km)<input name="distance" type="number" min="0" step="0.01"></label>
+  <button class="btn ghost" type="button" id="fnroute">Google Maps'ten tahmini mesafeyi al</button>
+  <div class="two"><label>Yakıt (litre)<input name="fuel" type="number" min="0" step="0.01"></label><label>Yakıt litre fiyatı (₺)<input name="fuelPrice" type="number" min="0" step="0.01"></label></div>
+  <label>Diğer giderler (₺)<input name="other" type="number" min="0" step="0.01"></label>
+  <label>Gider notu<input name="note" maxlength="500"></label>
+  <section class="payment-fields"><h3>Tahsilat</h3><label>Tahsil edilen toplam (₺)<input name="paidAmount" type="number" min="0" step="0.01"></label><label>Ödeme yöntemi<select name="paymentMethod"><option value="">Belirtilmedi</option><option value="cash">Nakit</option><option value="card">Kart</option><option value="bank">Banka havalesi</option><option value="online">Çevrimiçi</option><option value="other">Diğer</option></select></label><label>Tahsilat notu<input name="paymentNote" maxlength="500"></label></section>
+  <div id="fnsummary" class="mute" aria-live="polite"></div>
+  <section class="finance-history"><h3>Değişiklik geçmişi</h3><div id="finance-history-list" class="mute" aria-live="polite">Geçmiş yükleniyor…</div></section>
+  <div class="acts"><button class="btn ghost" type="button" id="fncancel">Vazgeç</button><button class="btn" type="submit">Kaydet</button></div>
+</form></dialog>
+<dialog id="udlg"><h2>Kullanıcı ekle</h2><form class="form" id="uf">
+  <label>Kullanıcı türü<select name="role"><option value="operator">Operasyon</option><option value="driver">Şoför</option><option value="greeter">Karşılama görevlisi</option></select></label>
+  <label>Kullanıcı adı<input name="username" required autocomplete="off"></label>
+  <label>Ad soyad<input name="name" required></label>
+  <label>Telefon<input name="phone" type="tel"></label>
+  <label>Şifre (düzenlemede isteğe bağlı)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+  <label id="user-vehicle-row" hidden>Araç<select name="vehicle_id"></select></label>
+  <div class="acts"><button class="btn ghost" type="button" id="ucancel">Vazgeç</button><button class="btn" type="submit">Kullanıcıyı oluştur</button></div>
+</form></dialog>
+
+<script src="config.js?v=5"></script>
+<script src="common.js?v=10"></script>
+<script src="places.js?v=5"></script>
+<script src="ui.js?v=4"></script>
+<script src="crm-modules.js?v=1"></script>
+<script src="crm-operations.js?v=2"></script>
+<script src="planning-engine.js?v=1"></script>
+<script src="workspace.js?v=2"></script>
+<script src="app.js?v=user-edit-17"></script>
+<script src="/app/pwa.js"></script>
+<script src="greeter-assignment.js?v=2"></script></body>
+</html>
