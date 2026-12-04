@@ -66,6 +66,13 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                                 ->update([
                                     'customer_name' => 'Anonim',
                                     'customer_phone' => null,
+                                    // These columns are non-nullable; replace journey details with neutral placeholders.
+                                    'pickup_address' => 'Anonim',
+                                    'pickup_lat' => 0,
+                                    'pickup_lng' => 0,
+                                    'dropoff_address' => 'Anonim',
+                                    'dropoff_lat' => 0,
+                                    'dropoff_lng' => 0,
                                     'customer_notice_channel' => null,
                                     'customer_notice_consent_at' => null,
                                     'flight_no' => null,
