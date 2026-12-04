@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Console\Commands;
+namespace App\\Console\\Commands;
 
-use App\Models\Tenant;
-use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use App\\Models\\Tenant;
+use Illuminate\\Console\\Command;
+use Illuminate\\Support\\Facades\\DB;
 
 /**
  * KVKK retention: closed transfers older than the firm's data_retention_months lose
- * customer-identifying fields. Operational/financial figures stay for reporting.
+ * customer-identifying fields in both the job and its edit history.
  * Firms without a retention setting are skipped (and reported).
  */
 class AnonymizeExpiredPersonalDataCommand extends Command
@@ -17,6 +17,26 @@ class AnonymizeExpiredPersonalDataCommand extends Command
     protected $description = 'Anonymize customer personal data on closed transfers past each firm retention period';
 
     public const CLOSED = ['completed', 'cancelled', 'no_show'];
+
+    /**
+     * Values in edit-history snapshots that can identify a customer or reveal their
+     * precise journey. Keep the field names and event metadata for auditability.
+     */
+    private const PERSONAL_FIELDS = [
+        'customer_name',
+        'customer_phone',
+        'customer_notice_channel',
+        'customer_notice_consent_at',
+        'pickup_address',
+        'pickup_lat',
+        'pickup_lng',
+        'dropoff_address',
+        'dropoff_lat',
+        'dropoff_lng',
+        'flight_no',
+        'notes',
+        'uetds_note',
+    ];
 
     public function handle(): int
     {
@@ -31,23 +51,39 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                 $count = $tenant->run(function () use ($months) {
                     $query = DB::table('jobs')->whereNull('anonymized_at')->whereIn('status', self::CLOSED)
                         ->where('pickup_at', '<', now('UTC')->subMonths($months));
+
                     if ($this->option('dry-run')) {
                         return $query->count();
                     }
-                    return $query->update([
-                        'customer_name' => 'Anonim',
-                        'customer_phone' => null,
-                        'customer_notice_channel' => null,
-                        'customer_notice_consent_at' => null,
-                        'flight_no' => null,
-                        'notes' => null,
-                        'uetds_note' => null,
-                        'anonymized_at' => now('UTC'),
-                        'updated_at' => now('UTC'),
-                    ]);
+
+                    $anonymized = 0;
+                    $query->select('id')->orderBy('id')->chunkById(500, function ($jobs) use (&$anonymized) {
+                        $jobIds = $jobs->pluck('id')->all();
+                        DB::transaction(function () use ($jobIds, &$anonymized) {
+                            $now = now('UTC');
+                            $updated = DB::table('jobs')->whereIn('id', $jobIds)
+                                ->whereNull('anonymized_at')
+                                ->update([
+                                    'customer_name' => 'Anonim',
+                                    'customer_phone' => null,
+                                    'customer_notice_channel' => null,
+                                    'customer_notice_consent_at' => null,
+                                    'flight_no' => null,
+                                    'notes' => null,
+                                    'uetds_note' => null,
+                                    'anonymized_at' => $now,
+                                    'updated_at' => $now,
+                                ]);
+
+                            $this->anonymizeEditHistory($jobIds);
+                            $anonymized += $updated;
+                        });
+                    });
+
+                    return $anonymized;
                 });
                 $this->line("{$tenant->id}: {$count} iş ".($this->option('dry-run') ? 'anonimleştirilecek' : 'anonimleştirildi')." ({$months} ay)");
-            } catch (\Throwable $exception) {
+            } catch (\\Throwable $exception) {
                 $failed = true;
                 report($exception);
                 $this->error("{$tenant->id}: anonimleştirme başarısız");
@@ -55,5 +91,34 @@ class AnonymizeExpiredPersonalDataCommand extends Command
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Redact only personal values in the JSON diff; retain field names, non-personal
+     * changes, actor, timestamp and event rows so the audit trail remains useful.
+     */
+    private function anonymizeEditHistory(array $jobIds): void
+    {
+        DB::table('job_edit_events')->whereIn('job_id', $jobIds)
+            ->select(['id', 'changes'])->orderBy('id')->get()
+            ->each(function ($event): void {
+                $changes = json_decode($event->changes, true, 512, JSON_THROW_ON_ERROR);
+                $modified = false;
+
+                foreach (self::PERSONAL_FIELDS as $field) {
+                    if (!array_key_exists($field, $changes)) {
+                        continue;
+                    }
+
+                    $changes[$field] = ['from' => null, 'to' => null];
+                    $modified = true;
+                }
+
+                if ($modified) {
+                    DB::table('job_edit_events')->where('id', $event->id)->update([
+                        'changes' => json_encode($changes, JSON_THROW_ON_ERROR),
+                    ]);
+                }
+            });
     }
 }
