@@ -4,9 +4,9 @@
 > Repository: `mertugurlutan/Navira`  
 > NAV-001 PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1) (merged)  
 > NAV-002 PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2) (merged)  
-> NAV-003 çalışma dalı: `fix/nav-003-anonymize-job-edit-history`
+> NAV-003 PR: [#3 — NAV-003](https://github.com/mertugurlutan/Navira/pull/3) (merged)
 
-Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001 ve NAV-002 `main` dalına merge edilmiştir. NAV-003 düzeltmesi ayrı çalışma dalında uygulanmakta ve CI doğrulaması beklemektedir.
+Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001, NAV-002 ve NAV-003 düzeltmeleri `main` dalına merge edilmiştir.
 
 ## Genel durum
 
@@ -14,7 +14,7 @@ Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve 
 |---|---|
 | NAV-001 — Şoför atama/pasifleştirme yarışı | Tamamlandı, PR #1 merged |
 | NAV-002 — Entegrasyon idempotency kapsamı | Tamamlandı, PR #2 merged |
-| NAV-003 — İş geçmişinde kişisel veri anonimleştirme | Uygulandı, CI bekliyor |
+| NAV-003 — İş geçmişinde kişisel veri anonimleştirme | Tamamlandı, PR #3 merged |
 | SQLite ve MariaDB CI altyapısı | Aktif |
 
 ## NAV-001 — Şoför atama ve pasifleştirme yarış koşulu
@@ -51,7 +51,7 @@ PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2).
 
 ## NAV-003 — İş geçmişinde kişisel veri anonimleştirme
 
-**Durum: Düzeltme branch'inde uygulandı; CI doğrulaması bekleniyor.**
+**Durum: Tamamlandı; PR #3 squash merge edildi.**
 
 ### Bulgu
 
@@ -66,15 +66,16 @@ PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2).
 5. Saklama süresi dolmamış işler ve onların geçmiş kayıtları değiştirilmez.
 6. Eski geçmiş satırlarının silinmediğini ve denetim bilgisinin korunduğunu doğrulayan feature testi eklendi.
 
-Çalışma dalı: `fix/nav-003-anonymize-job-edit-history`.
+### Doğrulama ve tamamlanma
 
-Doğrulama:
 - [x] Anonimleştirme komutu güncellendi
 - [x] Geçmiş kayıtları için redaksiyon testi eklendi
-- [ ] SQLite feature testleri
-- [ ] MariaDB feature testleri
-- [ ] PR CI kontrolleri
-- [ ] PR incelemesi ve merge
+- [x] SQLite feature testleri
+- [x] MariaDB 11.4 feature testleri
+- [x] PR CI kontrolleri — [CI #42 başarılı](https://github.com/mertugurlutan/Navira/actions/runs/47341046273)
+- [x] PR incelemesi ve merge — [PR #3](https://github.com/mertugurlutan/Navira/pull/3)
+
+Merge commit: `f4615f56177b577dcd3848360fb01fd990342d1f`.
 
 ## Yayın öncesi / operasyonel işler
 
