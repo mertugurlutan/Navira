@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "scripts/**"
       - "docs/**"
       - ".github/workflows/backend-tests.yml"
   push:
@@ -12,12 +13,22 @@ on:
       - "fix/**"
     paths:
       - "backend/**"
+      - "scripts/**"
       - ".github/workflows/backend-tests.yml"
 
 permissions:
   contents: read
 
 jobs:
+  backup-script-test:
+    name: Backup hook success marker test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Test backup hook ordering and failure handling
+        run: bash scripts/test-backup-hook.sh
+
   laravel-tests:
     name: Laravel feature tests (SQLite)
     runs-on: ubuntu-latest
