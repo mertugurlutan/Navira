@@ -51,7 +51,7 @@ for tenant_storage in "$APP_STORAGE"/tenant*/app; do
   STORAGE_ITEMS+=("${tenant_storage#"$APP_STORAGE"/}")
 done
 tar -C "$APP_STORAGE" -czf "$WORK/storage-app.tar.gz" "${STORAGE_ITEMS[@]}"
-printf '%s\\n' "${DBS[@]}" > "$WORK/databases.txt"
+printf '%s\n' "${DBS[@]}" > "$WORK/databases.txt"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$WORK" && sha256sum -- *.gz databases.txt > SHA256SUMS)
 else
