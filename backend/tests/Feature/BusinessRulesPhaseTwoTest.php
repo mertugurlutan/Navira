@@ -110,6 +110,21 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
             ->assertUnprocessable()->assertJsonValidationErrors('driver_id');
     }
 
+    public function test_driver_controller_deactivation_clears_vehicle_and_revokes_sessions(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($driverUser, 'mobile');
+        $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+
+        $this->actingAsTenantUser($admin)->putJson("/api/v1/drivers/{$driver->id}", ['is_active' => false])->assertOk();
+
+        $this->assertFalse((bool) $this->inTenant(fn () => $driverUser->fresh()->is_active));
+        $this->assertNull($this->inTenant(fn () => $driver->fresh()->current_vehicle_id));
+        $this->assertSame('off_shift', $this->inTenant(fn () => $driver->fresh()->status));
+        $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+    }
+
     public function test_vehicle_expense_edit_delete_removes_receipt_and_recalculates_fuel_data(): void
     {
         $admin = $this->makeUser('company_admin');
