@@ -2,98 +2,113 @@
 
 > Son güncelleme: 2026-12-04  
 > Repository: `mertugurlutan/Navira`  
-> İlgili çalışma: [NAV-001 Pull Request #1](https://github.com/mertugurlutan/Navira/pull/1)
+> NAV-001 dalı: `fix/nav-001-driver-assignment-race`  
+> İlgili PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1)
 
-Bu belge, GitHub üzerinde yapılan NAV-001 çalışmalarını, doğrulama sonuçlarını ve takipte kalan işleri kaydeder. Kod değişiklikleri `fix/nav-001-driver-assignment-race` dalındadır; `main` dalına henüz alınmamıştır.
+Bu belge, GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001 değişiklikleri ayrı çalışma dalındadır; `main` dalına henüz merge edilmemiştir.
 
 ## Genel durum
 
-- **NAV-001 uygulaması:** Tamamlandı.
-- **CI doğrulaması:** SQLite ve MariaDB test işleri başarılı.
-- **Pull Request:** Açık; incelemeye hazır hale getirilecek.
-- **Merge:** Henüz yapılmadı.
+| Başlık | Durum |
+|---|---|
+| NAV-001 kod düzeltmeleri | Tamamlandı |
+| SQLite CI | Başarılı |
+| MariaDB 11.4 CI | Başarılı |
+| Gerçek MariaDB satır kilidi testi | Başarılı |
+| PR #1 | Açık, inceleme/merge bekliyor |
+| NAV-002 | İnceleme bekliyor |
 
 ## NAV-001 — Şoför atama ve pasifleştirme yarış koşulu
 
 ### Problem
 
-Şoföre iş atanması ile şoförün veya bağlı şirket kullanıcısının pasifleştirilmesi eşzamanlı gerçekleştiğinde işlemlerin birbiriyle çakışma riski vardı. Açık işi bulunan şoförün pasifleştirilmesi ve pasif şoföre yeni iş atanması engellenmelidir.
+Şoföre iş atanması ile şoförün veya bağlı şirket kullanıcısının pasifleştirilmesi eşzamanlı gerçekleştiğinde işlemler çakışabilirdi. Açık işi bulunan şoförün pasifleştirilmesi ve pasif şoföre yeni iş atanması engellenmelidir.
 
-### Yapılan değişiklikler
+### Yapılan uygulama değişiklikleri
 
 1. Atama ve pasifleştirme akışlarında tutarlı satır kilidi sırası uygulandı: önce driver, sonra user.
-2. Şoförün aktifliği ve açık işleri transaction içinde, kilitler alındıktan sonra yeniden kontrol ediliyor.
-3. Her iki pasifleştirme yolunda da açık iş kontrolü transaction içine taşındı.
+2. Şoförün ve bağlı kullanıcının aktifliği, kilitler alındıktan sonra transaction içinde yeniden kontrol ediliyor.
+3. Her iki pasifleştirme endpoint'inde açık iş kontrolü transaction içine taşındı.
 4. Pasifleştirme sırasında şoförün vardiya durumu `off_shift` yapılıyor ve `current_vehicle_id` temizleniyor.
 5. Pasifleştirilen kullanıcının Sanctum tokenları iptal ediliyor.
-6. İş atamasında şoförün aktif kullanıcıya bağlı olduğu ve seçilen aracın o şoföre ait ve aktif olduğu doğrulanıyor.
+6. İş atamasında şoförün aktif kullanıcıya bağlı olduğu, seçilen aracın o şoföre ait ve aktif olduğu doğrulanıyor.
 7. Açık iş koruması, pasif şoföre atama reddi, token iptali ve araç temizliği için feature testleri eklendi.
-8. MariaDB'de ikinci bağlantının kilitli driver satırına erişiminin bekletildiğini doğrulayan veritabanı kilit testi eklendi.
+8. MariaDB'de iki ayrı bağlantıyla gerçek satır kilidi davranışını doğrulayan entegrasyon testi eklendi.
 
-### Etkilenen ana dosyalar
+### Etkilenen dosyalar
 
+Uygulama ve testler:
 - `backend/app/Http/Controllers/Api/CompanyUserController.php`
 - `backend/app/Http/Controllers/Api/DriverController.php`
 - `backend/app/Http/Controllers/Api/JobController.php`
 - `backend/tests/Feature/BusinessRulesPhaseTwoTest.php`
 
-CI ve test uyumluluğu kapsamında ayrıca:
-
+CI ve veritabanı uyumluluğu:
 - `.github/workflows/backend-tests.yml`
+- `backend/phpunit.xml`
 - `backend/app/Support/LoginIpGuard.php`
 - `backend/tests/Feature/AdminDatabaseTest.php`
 - `backend/tests/Feature/OperationWorkspaceTest.php`
-- `backend/phpunit.xml`
 
-üzerinde değişiklik yapıldı.
+### Test doğrulaması
 
-### Test ve CI sonuçları
-
-Son doğrulanmış commit: `3fc51e8ab476a54fad1ec74b0081566f4edad2c8`
+Kod doğrulamasında raporlanan test özeti:
 
 | CI işi | Sonuç | Test özeti |
 |---|---|---|
 | Laravel feature tests (SQLite) | Başarılı | 102 geçti, 1 atlandı; 585 assertion |
 | Laravel feature tests (MariaDB 11.4) | Başarılı | 103 geçti; 587 assertion |
 
-SQLite ortamında atlanan tek test MariaDB/MySQL satır kilidi davranışına özel entegrasyon testidir; bu test MariaDB işinde çalışıp geçti.
+SQLite ortamında atlanan tek test MariaDB/MySQL satır kilidi davranışına özel entegrasyon testidir. Aynı test MariaDB işinde çalıştırılıp geçti.
 
-Aynı commit için hem push hem pull request workflow çalışmaları başarılı tamamlandı:
+En son dal commit'i: `b364919aa2a69667f9055874b4f805d44d54f9b0`
 
-- [Push workflow — run #23](https://github.com/mertugurlutan/Navira/actions/runs/47336134036)
-- [Pull request workflow — run #24](https://github.com/mertugurlutan/Navira/actions/runs/47336143138)
+Bu commit üzerinde hem push hem pull request workflow'larının iki işi de başarıyla tamamlandı:
+- [Push workflow run #26](https://github.com/mertugurlutan/Navira/actions/runs/47337077931)
+- [Pull request workflow run #27](https://github.com/mertugurlutan/Navira/actions/runs/47337086755)
 
-Test komutları PHPUnit warning, deprecation ve notice ayrıntılarını gösterecek şekilde çalıştırıldı. Son SQLite çıktısında ayrıca bir PHPUnit warning/deprecation kaydı raporlanmadı.
+Her iki çalıştırmada da SQLite ve MariaDB job'ları `success` sonucuyla tamamlandı. Önceki kod doğrulama çalıştırmalarının test adetleri yukarıdaki tabloda verilmiştir.
 
-## Kalan işler
-
-### NAV-001 kapanış adımları
+### NAV-001 kapanış kontrol listesi
 
 - [x] Uygulama değişiklikleri
+- [x] Şoför ve kullanıcı satır kilitleri için tutarlı kilit sırası
+- [x] Pasifleştirme öncesi açık iş kontrolü
+- [x] Token iptali ve araç ilişkisinin temizlenmesi
+- [x] Pasif şoföre atama engeli
 - [x] SQLite feature testleri
 - [x] MariaDB feature testleri
-- [x] MariaDB satır kilidi testi
+- [x] MariaDB gerçek satır kilidi testi
 - [x] Push ve pull request CI kontrolleri
-- [ ] Pull Request incelemesi ve onayı
-- [ ] Pull Request'in `main` dalına merge edilmesi
+- [ ] PR #1'in son kod incelemesi ve onayı
+- [ ] PR #1'in `main` dalına merge edilmesi
 
-Not: Ayrı iki HTTP isteğinin aynı anda atama ve pasifleştirme endpoint'lerine gönderildiği uçtan uca yarış testi mevcut test kapsamına ayrıca eklenmedi. Mevcut MariaDB testi gerçek veritabanı satır kilidini iki bağlantıyla doğrular; endpoint seviyesinde eşzamanlılık testi gelecekteki test kapsamı iyileştirmesi olarak tutulmalıdır.
+**NAV-001 uygulama ve test doğrulaması tamamlandı.** GitHub PR henüz açık olduğu için değişikliklerin `main` dalına entegrasyonu tamamlanmış değildir.
 
-### Sonraki teknik inceleme başlığı
+### İleri test kapsamı iyileştirmesi
 
-**NAV-002 — Entegrasyon idempotency kapsamı (inceleme adayı)**
+Atama ve pasifleştirme endpoint'lerine iki ayrı HTTP isteğinin gerçekten eşzamanlı gönderildiği uçtan uca yarış testi ayrıca eklenmedi. Mevcut MariaDB entegrasyon testi, iki DB bağlantısıyla gerçek satır kilidi/bloklama davranışını doğrular. Endpoint seviyesinde eşzamanlı HTTP testi, NAV-001'i engelleyen mevcut bir başarısızlık değil; sonraki test kapsamı iyileştirmesidir.
 
-İlk kod incelemesinde idempotency anahtarının entegrasyon/istemci kapsamına göre ayrıştırılmaması ihtimali görüldü. Farklı entegrasyonların aynı `external_id` veya idempotency anahtarını kullanması durumunda kayıtların birbirine karışıp karışmadığı doğrulanmalı. Bu başlık henüz uygulanmış bir düzeltme veya doğrulanmış hata değildir; ayrı inceleme ve test gerektirir.
+## NAV-002 — Entegrasyon idempotency kapsamı
+
+**Durum: İnceleme bekliyor; henüz doğrulanmış hata veya uygulanmış düzeltme değil.**
+
+İlk statik incelemede idempotency anahtarının entegrasyon/istemci kapsamına göre ayrıştırılmaması ihtimali görüldü. Farklı entegrasyonların aynı `external_id` veya idempotency anahtarını kullanması halinde kayıtların birbirine karışıp karışmadığı kontrol edilmeli.
+
+Sonraki adımlar:
+- [ ] `IntegrationController` ve idempotency kayıt modelini incelemek
+- [ ] Benzersizlik kısıtının tenant ve entegrasyon kapsamını doğrulamak
+- [ ] Farklı entegrasyonların aynı dış kimliği kullanması senaryosunu test etmek
+- [ ] Gerekirse migration, uygulama kodu ve test düzeltmesini hazırlamak
 
 ## Yayın öncesi / operasyonel işler
 
-Proje canlıya alınmadığı için aşağıdaki işler NAV-001 kapsamı dışındadır ve yayın öncesi ayrıca tamamlanmalıdır:
-
-- Ürün alan adı seçimi (`navira.app` veya `navira.com`).
-- Hosting, DNS ve SSL yapılandırması.
-- Canlı ortam API ve entegrasyon testleri.
-- Canlı veritabanı yedekleme, geri yükleme ve izleme kontrolleri.
+Proje henüz canlıya alınmadığı için aşağıdakiler NAV-001 kapsamı dışındadır:
+- [ ] Alan adı seçimi (`navira.app` veya `navira.com`)
+- [ ] Hosting, DNS ve SSL yapılandırması
+- [ ] Canlı ortam API ve entegrasyon testleri
+- [ ] Canlı veritabanı yedekleme, geri yükleme ve izleme kontrolleri
 
 ---
 
-Bu belge teknik takip kaydıdır. Bir işin tamamlanmış sayılması için ilgili kodun yanı sıra test ve PR durumunun da doğrulanması gerekir.
+Bu belge teknik takip kaydıdır. Kodun tamamlanması, CI doğrulaması ve ana dala merge edilmesi birbirinden ayrı aşamalar olarak izlenir.
