@@ -24,7 +24,13 @@ class IntegrationController extends Controller
         $this->requireCompanyAdmin($request);
         $records = DB::connection(config('tenancy.database.central_connection'))->table('integration_api_tokens')
             ->where('tenant_id', tenant('id'))->orderByDesc('id')
-            ->get(['id', 'label', 'is_active', 'last_used_at', 'created_at', 'expires_at']);
+            ->get(['id', 'label', 'is_active', 'last_used_at', 'created_at', 'expires_at'])
+            ->map(function ($record) {
+                $record->is_active = (bool) $record->is_active
+                    && $record->expires_at !== null
+                    && \\Illuminate\\Support\\Carbon::parse($record->expires_at)->isFuture();
+                return $record;
+            });
         return response()->json(['data' => $records]);
     }
 
