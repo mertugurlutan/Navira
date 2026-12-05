@@ -15,7 +15,7 @@ phpMyAdmin'i açıp `artius_central` adında boş bir veritabanı oluştur. Kara
 ## 2. Merkezi tabloları oluştur
 
 ```bash
-cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+cd backend
 /Applications/XAMPP/xamppfiles/bin/php artisan db:migrate-all
 ```
 
@@ -29,7 +29,7 @@ Yalnızca yerel geliştirme için iki demo firmayı, kullanıcıları ve şoför
 /Applications/XAMPP/xamppfiles/bin/php artisan db:seed
 ```
 
-Demo kullanıcılarının parolası `demo1234`:
+Demo kullanıcılarının parolası `DEMO_SEED_PASSWORD` ile sunucu/yerel `.env` dosyasında isteğe bağlı olarak belirlenir. Değer boş bırakılırsa her seed/kurulum işleminde kriptografik rastgele bir parola üretilir ve yalnızca komut çıktısında gösterilir. Üretimde `demo:install` için güçlü bir `DEMO_SEED_PASSWORD` zorunludur.
 
 - `yonetici@akdeniz`, `yonetici@lara` (firma yöneticisi)
 - `operasyon@akdeniz`, `operasyon@lara` (operasyon)
@@ -52,7 +52,7 @@ Bir tenant kapatılırken merkezi kaydı silmek o firmanın DB'sini de `TenantDe
 ## 5. Uygulamayı aç
 
 ```bash
-cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+cd backend
 /Applications/XAMPP/xamppfiles/bin/php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -61,7 +61,7 @@ Tarayıcıda `http://127.0.0.1:8000/` adresini aç. Sağlık kontrolü `http://1
 ## Testler
 
 ```bash
-cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+cd backend
 /Applications/XAMPP/xamppfiles/bin/php artisan test
 ```
 
@@ -149,7 +149,7 @@ npx expo start
 Expo'dan önce ikinci bir terminalde backend'i yerel ağa aç:
 
 ```bash
-cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/backend
+cd backend
 /Applications/XAMPP/xamppfiles/bin/php artisan serve --host=0.0.0.0 --port=8000
 ```
 
