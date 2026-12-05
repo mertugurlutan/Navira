@@ -7,6 +7,7 @@ use App\Models\Job;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -28,7 +29,7 @@ class IntegrationController extends Controller
             ->map(function ($record) {
                 $record->is_active = (bool) $record->is_active
                     && $record->expires_at !== null
-                    && \\Illuminate\\Support\\Carbon::parse($record->expires_at)->isFuture();
+                    && Carbon::parse($record->expires_at)->isFuture();
                 return $record;
             });
         return response()->json(['data' => $records]);
