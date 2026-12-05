@@ -1,16 +1,16 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use App\Models\Tenant;
-use App\Models\PlatformUser;
-use App\Support\Totp;
-use Illuminate\Support\Facades\Crypt;
-use App\Support\AdminDatabase;
-use Illuminate\Support\Facades\Event;
-use Stancl\Tenancy\Events\DatabaseCreated;
-use Stancl\Tenancy\Events\DatabaseMigrated;
-use Tests\TenantTestCase;
+use App\\Models\\PlatformUser;
+use App\\Models\\Tenant;
+use App\\Support\\AdminDatabase;
+use App\\Support\\Totp;
+use Illuminate\\Support\\Facades\\Crypt;
+use Illuminate\\Support\\Facades\\Event;
+use Stancl\\Tenancy\\Events\\DatabaseCreated;
+use Stancl\\Tenancy\\Events\\DatabaseMigrated;
+use Tests\\TenantTestCase;
 
 class AdminDatabaseTest extends TenantTestCase
 {
@@ -18,7 +18,8 @@ class AdminDatabaseTest extends TenantTestCase
 
     private function platformToken(): string
     {
-        $token = $this->platformToken();
+        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
+        $user->forceFill([
             'totp_secret' => Crypt::encryptString(self::PLATFORM_TOTP_SECRET),
             'totp_enabled_at' => now(),
             'totp_last_used_step' => null,
@@ -47,7 +48,7 @@ class AdminDatabaseTest extends TenantTestCase
 
         $this->assertSame(['sqlite_admin', 'sqlite_admin'], $seen);
         $this->assertNull(config('tenancy.database.template_tenant_connection'));
-        $this->assertTrue($tenant->run(fn () => \Schema::hasTable('jobs')));
+        $this->assertTrue($tenant->run(fn () => \\Schema::hasTable('jobs')));
     }
 
     public function test_without_admin_connection_callback_runs_unchanged(): void
@@ -58,8 +59,7 @@ class AdminDatabaseTest extends TenantTestCase
 
     public function test_platform_onboarding_creates_working_firm(): void
     {
-        \App\Models\PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
-        $token = $this->postJson('/api/platform/v1/auth/login', ['username' => 'root', 'password' => 'platform-pass-123'])->json('token');
+        $token = $this->platformToken();
 
         $this->withToken($token)->postJson('/api/platform/v1/tenants', [
             'code' => 'yenifirma', 'name' => 'Yeni Firma', 'admin_username' => 'Patron', 'admin_name' => 'Patron',
