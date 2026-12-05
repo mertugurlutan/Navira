@@ -4,7 +4,7 @@ Yeni şema için merkezi ve tüm firma veritabanlarında migration çalıştır:
 
 ## Dış sistemlerden transfer alma
 
-Firma yöneticisi operasyon panelinde **Entegrasyonlar** menüsünden her dış sistem için ayrı anahtar üretir. Anahtar oluşturulduktan sonra yalnızca bir kez gösterilir; uygulama veritabanında düz metin değil SHA-256 özeti saklanır. Anahtar iptali anında geçerliliğini kaldırır.
+Firma yöneticisi operasyon panelinde **Entegrasyonlar** menüsünden her dış sistem için ayrı anahtar üretir. Anahtar oluşturulduktan sonra yalnızca bir kez gösterilir; uygulama veritabanında düz metin değil SHA-256 özeti saklanır. Anahtar varsayılan olarak oluşturulduktan 365 gün sonra sona erer; API üzerinden `expires_in_days` alanıyla 30–365 gün arasında süre belirlenebilir. Süre dolduğunda anahtar otomatik olarak reddedilir. Operasyon paneli bitiş tarihini gösterir. Yenileme için yeni anahtar oluşturup dış sistemi güncelledikten sonra eski anahtarı iptal edin. Anahtar iptali anında geçerliliğini kaldırır. Mevcut anahtarların bitiş tarihi migration sırasında oluşturulma tarihinden itibaren 365 gün olarak atanır.
 
 İstek:
 
