@@ -139,7 +139,7 @@ Bu XAMPP kurulumu yalnızca yerel geliştirme içindir. Proje henüz canlı sunu
 Yerel geliştirme:
 
 ```bash
-cd ~/Desktop/Mert/transfer-frontend/transfer-frontend/mobile
+cd mobile
 cp .env.example .env
 # .env içindeki IP'yi bu bilgisayarın yerel ağ IP'siyle değiştir.
 npm install
