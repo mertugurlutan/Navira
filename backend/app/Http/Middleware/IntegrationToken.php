@@ -18,7 +18,11 @@ class IntegrationToken
 
         $connection = config('tenancy.database.central_connection');
         $record = DB::connection($connection)->table('integration_api_tokens')
-            ->where('token_hash', hash('sha256', $plain))->where('is_active', true)->first();
+            ->where('token_hash', hash('sha256', $plain))
+            ->where('is_active', true)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '>', now())
+            ->first();
         if (!$record) {
             return response()->json(['code' => 'unauthenticated', 'message' => 'Entegrasyon anahtarı geçersiz veya iptal edilmiş.'], 401);
         }

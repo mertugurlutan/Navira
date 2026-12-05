@@ -7,6 +7,7 @@ use App\Models\Job;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,21 +25,31 @@ class IntegrationController extends Controller
         $this->requireCompanyAdmin($request);
         $records = DB::connection(config('tenancy.database.central_connection'))->table('integration_api_tokens')
             ->where('tenant_id', tenant('id'))->orderByDesc('id')
-            ->get(['id', 'label', 'is_active', 'last_used_at', 'created_at']);
+            ->get(['id', 'label', 'is_active', 'last_used_at', 'created_at', 'expires_at'])
+            ->map(function ($record) {
+                $record->is_active = (bool) $record->is_active
+                    && $record->expires_at !== null
+                    && Carbon::parse($record->expires_at)->isFuture();
+                return $record;
+            });
         return response()->json(['data' => $records]);
     }
 
     public function createToken(Request $request)
     {
         $this->requireCompanyAdmin($request);
-        $data = $request->validate(['label' => 'required|string|max:100']);
+        $data = $request->validate([
+            'label' => 'required|string|max:100',
+            'expires_in_days' => 'sometimes|integer|min:30|max:365',
+        ]);
+        $expiresAt = now()->addDays((int) ($data['expires_in_days'] ?? 365));
         $plain = 'ati_'.Str::random(56);
         $id = DB::connection(config('tenancy.database.central_connection'))->table('integration_api_tokens')->insertGetId([
             'tenant_id' => tenant('id'), 'label' => $data['label'],
             'token_hash' => hash('sha256', $plain), 'created_by_user_id' => $request->user()->id,
-            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+            'is_active' => true, 'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        return response()->json(['data' => ['id' => $id, 'label' => $data['label'], 'token' => $plain]], 201);
+        return response()->json(['data' => ['id' => $id, 'label' => $data['label'], 'token' => $plain, 'expires_at' => $expiresAt->toIso8601String()]], 201);
     }
 
     public function revokeToken(Request $request, int $id)

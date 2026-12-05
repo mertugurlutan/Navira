@@ -19,7 +19,10 @@ class IntegrationApiTest extends TenantTestCase
         $token = $response->json('data.token');
         $this->assertStringStartsWith('ati_', $token);
         $central = config('tenancy.database.central_connection');
-        $storedHash = DB::connection($central)->table('integration_api_tokens')->value('token_hash');
+        $record = DB::connection($central)->table('integration_api_tokens')->where('id', $response->json('data.id'))->first();
+        $storedHash = $record->token_hash;
+        $this->assertNotNull($record->expires_at);
+        $this->assertSame(now()->addDays(365)->toDateString(), \Illuminate\Support\Carbon::parse($record->expires_at)->toDateString());
         $this->assertSame(hash('sha256', $token), $storedHash);
         $this->assertNotSame($token, $storedHash);
 
@@ -92,4 +95,28 @@ class IntegrationApiTest extends TenantTestCase
             $this->assertSame('integration', Job::findOrFail($jobId)->events()->firstOrFail()->source);
         });
     }
+
+    public function test_expired_integration_token_is_rejected(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $result = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', [
+                'label' => 'Süresi dolan anahtar',
+                'expires_in_days' => 30,
+            ])->assertCreated();
+
+        $token = $result->json('data.token');
+        $central = config('tenancy.database.central_connection');
+        DB::connection($central)->table('integration_api_tokens')
+            ->where('id', $result->json('data.id'))
+            ->update(['expires_at' => now()->subMinute()]);
+
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/company/integrations/tokens')
+            ->assertOk()->assertJsonPath('data.0.is_active', false);
+
+        $this->withToken($token)->postJson('/api/v1/integrations/jobs', $this->jobPayload(), [
+            'Idempotency-Key' => 'expired-booking-1',
+        ])->assertUnauthorized();
+    }
+
 }
