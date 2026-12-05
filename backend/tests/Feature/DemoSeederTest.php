@@ -14,6 +14,11 @@ class DemoSeederTest extends TestCase
 
     public function test_db_seed_creates_demo_firms_and_is_idempotent(): void
     {
+        $password = 'test-only-demo-password-48';
+        putenv('DEMO_SEED_PASSWORD='.$password);
+        $_ENV['DEMO_SEED_PASSWORD'] = $password;
+        $_SERVER['DEMO_SEED_PASSWORD'] = $password;
+
         try {
             $this->seed();
             $this->seed();
@@ -21,7 +26,7 @@ class DemoSeederTest extends TestCase
             $this->assertSame(['akdeniz', 'demo', 'lara'], Tenant::orderBy('id')->pluck('id')->all());
             $demoUsers = Tenant::find('demo')->run(fn () => User::orderBy('username')->pluck('username')->all());
             $this->assertSame(['demo', 'operasyon', 'sofor1', 'sofor2'], $demoUsers);
-            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => DemoTenantSeeder::PASSWORD, 'client' => 'web'])
+            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => $password, 'client' => 'web'])
                 ->assertOk()->assertJsonPath('tenant.code', 'demo');
             $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => DemoTenantSeeder::PASSWORD, 'client' => 'mobile'])
                 ->assertOk()->assertJsonPath('tenant.code', 'demo');
@@ -34,6 +39,8 @@ class DemoSeederTest extends TestCase
                 ->assertOk()->assertJsonPath('user.role', 'company_admin');
         } finally {
             Tenant::all()->each->delete();
+            putenv('DEMO_SEED_PASSWORD');
+            unset($_ENV['DEMO_SEED_PASSWORD'], $_SERVER['DEMO_SEED_PASSWORD']);
         }
     }
 
