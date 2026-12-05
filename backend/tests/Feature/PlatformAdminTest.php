@@ -55,4 +55,27 @@ class PlatformAdminTest extends TestCase
         $this->assertSame(0, DB::table('platform_access_tokens')->where('platform_user_id', $user->id)->count());
         $this->withToken($token)->getJson('/api/platform/v1/tenants')->assertUnauthorized();
     }
+
+    public function test_platform_admin_cannot_call_tenant_greeter_routes(): void
+    {
+        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $token = $this->login()->assertOk()->json('token');
+
+        $this->withToken($token)->getJson('/api/platform/v1/greeter/jobs')->assertNotFound();
+        $this->withToken($token)->postJson('/api/platform/v1/greeter/jobs/1/greet')->assertNotFound();
+        $this->withToken($token)->getJson('/api/platform/v1/workspace/greeters')->assertNotFound();
+        $this->withToken($token)->getJson('/api/platform/v1/workspace/jobs/1/greeter')->assertNotFound();
+        $this->withToken($token)->putJson('/api/platform/v1/workspace/jobs/1/greeter', ['greeter_user_id' => 1])->assertNotFound();
+
+        // Central platform authentication remains available for its intended API.
+        $this->withToken($token)->getJson('/api/platform/v1/tenants')->assertOk();
+    }
+
+    public function test_platform_token_is_not_accepted_by_tenant_api(): void
+    {
+        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $token = $this->login()->assertOk()->json('token');
+
+        $this->withToken($token)->getJson('/api/v1/greeter/jobs')->assertUnauthorized();
+    }
 }
