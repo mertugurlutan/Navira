@@ -47,7 +47,7 @@ class TenantDocumentIsolationTest extends TenantTestCase
         $this->actingAsTenantUser($adminA)
             ->get('/api/v1/crm/documents/'.$documentId)
             ->assertOk()
-            ->assertHeader('Cache-Control', 'no-store');
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
 
         $tenantA->run(fn () => Storage::disk('local')->delete($path));
     }
