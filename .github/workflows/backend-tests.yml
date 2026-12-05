@@ -18,6 +18,42 @@ permissions:
   contents: read
 
 jobs:
+  resolve-lockfiles:
+    name: Resolve patched dependency lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, sqlite3, xml, ctype, curl, dom, fileinfo, filter, hash, intl, json, libxml, openssl, pcre, session, tokenizer, xmlwriter
+          coverage: none
+          tools: composer:v2
+      - name: Resolve patched PHP dependency versions
+        working-directory: backend
+        run: composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve patched mobile lockfile
+        working-directory: mobile
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only
+          npm ci
+          npm audit --omit=dev --audit-level=high
+      - name: Upload resolved lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-dependency-lockfiles
+          path: |
+            backend/composer.lock
+            mobile/package-lock.json
+          if-no-files-found: error
+
   gitleaks:
     name: Gitleaks full-history scan
     runs-on: ubuntu-latest
