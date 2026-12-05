@@ -26,6 +26,19 @@ class PlacesAndRecurringJobsTest extends TenantTestCase
         $this->assertSame(0, $this->inTenant(fn () => DB::table('places')->count()));
     }
 
+    public function test_places_autocomplete_is_rate_limited_per_authenticated_user(): void
+    {
+        $operator = $this->makeUser('operator');
+        $this->actingAsTenantUser($operator);
+        $query = ['q' => 'Antalya Airport', 'session_token' => 'session-token-12345'];
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->getJson('/api/v1/places/autocomplete?'.http_build_query($query))->assertStatus(503);
+        }
+
+        $this->getJson('/api/v1/places/autocomplete?'.http_build_query($query))->assertStatus(429);
+    }
+
     public function test_weekly_round_trip_creates_individual_linked_jobs_with_swapped_route(): void
     {
         $operator = $this->makeUser('operator');
