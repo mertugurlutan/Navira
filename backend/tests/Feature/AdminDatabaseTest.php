@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Tenant;
+use App\Models\PlatformUser;
+use App\Support\Totp;
+use Illuminate\Support\Facades\Crypt;
 use App\Support\AdminDatabase;
 use Illuminate\Support\Facades\Event;
 use Stancl\Tenancy\Events\DatabaseCreated;
