@@ -41,7 +41,7 @@ class PlatformAuthController extends Controller
 
         $plain = DB::transaction(function () use ($user, $data): ?string {
             $locked = PlatformUser::whereKey($user->id)->lockForUpdate()->first();
-            if (!$locked || !$locked->isPlatformAdmin() || !Hash::check($data['password'], $locked->password)) {
+            if (!$locked || !$locked->isPlatformAdmin() || !$locked->totp_enabled_at || !$locked->totp_secret || !Hash::check($data['password'], $locked->password)) {
                 return null;
             }
 
