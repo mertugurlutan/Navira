@@ -111,6 +111,9 @@ class IntegrationApiTest extends TenantTestCase
             ->where('id', $result->json('data.id'))
             ->update(['expires_at' => now()->subMinute()]);
 
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/company/integrations/tokens')
+            ->assertOk()->assertJsonPath('data.0.is_active', false);
+
         $this->withToken($token)->postJson('/api/v1/integrations/jobs', $this->jobPayload(), [
             'Idempotency-Key' => 'expired-booking-1',
         ])->assertUnauthorized();
