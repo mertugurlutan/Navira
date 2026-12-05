@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "scripts/**"
       - "docs/**"
+      - "README.md"
       - ".github/workflows/backend-tests.yml"
   push:
     branches:

@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/backup"
-printf 'CREATE DATABASE \`tenant_demo\`;\nUSE \`tenant_demo\`;\n' | gzip -c > "$TMP/backup/tenant_demo.sql.gz"
+printf 'CREATE DATABASE %s;\nUSE %s;\n' '`tenant_demo`' '`tenant_demo`' | gzip -c > "$TMP/backup/tenant_demo.sql.gz"
 tar -czf "$TMP/backup/storage-app.tar.gz" --files-from /dev/null
 printf 'tenant_demo\n' > "$TMP/backup/databases.txt"
 (cd "$TMP/backup" && sha256sum -- *.gz databases.txt > SHA256SUMS)
@@ -27,7 +27,6 @@ if [[ "$args" == *"information_schema.tables"* ]]; then
   echo 1
   exit 0
 fi
-# The positional database argument is used for the SQL import (stdin).
 if [[ "$args" == *"restoretest_tenant_demo_"* ]]; then
   echo "IMPORT $args" >> "$MYSQL_LOG"
   [ "${FAIL_IMPORT:-0}" != 1 ]
