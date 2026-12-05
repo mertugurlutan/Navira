@@ -1,16 +1,16 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\PlatformUser;
-use App\\Models\\Tenant;
-use App\\Support\\AdminDatabase;
-use App\\Support\\Totp;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\Event;
-use Stancl\\Tenancy\\Events\\DatabaseCreated;
-use Stancl\\Tenancy\\Events\\DatabaseMigrated;
-use Tests\\TenantTestCase;
+use App\Models\PlatformUser;
+use App\Models\Tenant;
+use App\Support\AdminDatabase;
+use App\Support\Totp;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Event;
+use Stancl\Tenancy\Events\DatabaseCreated;
+use Stancl\Tenancy\Events\DatabaseMigrated;
+use Tests\TenantTestCase;
 
 class AdminDatabaseTest extends TenantTestCase
 {
@@ -48,7 +48,7 @@ class AdminDatabaseTest extends TenantTestCase
 
         $this->assertSame(['sqlite_admin', 'sqlite_admin'], $seen);
         $this->assertNull(config('tenancy.database.template_tenant_connection'));
-        $this->assertTrue($tenant->run(fn () => \\Schema::hasTable('jobs')));
+        $this->assertTrue($tenant->run(fn () => \Schema::hasTable('jobs')));
     }
 
     public function test_without_admin_connection_callback_runs_unchanged(): void
