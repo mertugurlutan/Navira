@@ -21,7 +21,7 @@ class CompanySettingsController extends Controller
             'name' => $tenant->name,
             'timezone' => $tenant->timezone,
             'data_retention_months' => $tenant->data_retention_months,
-            'warnings' => $tenant->data_retention_months ? [] : ['Kişisel veri saklama süresi tanımlı değil (KVKK). Tamamlanan işlerdeki müşteri bilgileri süresiz tutuluyor.'],
+            'warnings' => $tenant->data_retention_months ? [] : ['Kişisel veri saklama süresi tanımlı değil (KVKK). Varsayılan 12 ay uygulanmalıdır.'],
         ];
     }
 
@@ -34,7 +34,9 @@ class CompanySettingsController extends Controller
     public function update(Request $request)
     {
         $this->adminOnly($request);
-        $data = $request->validate(['data_retention_months' => 'present|nullable|integer|min:1|max:240']);
+        // 12 months is the default operational passenger-data policy. A firm may
+        // choose a longer period only where it documents a specific legal/business need.
+        $data = $request->validate(['data_retention_months' => 'required|integer|min:1|max:240']);
         // tenant() is the central record; update it outside tenant DB context.
         $tenant = Tenant::findOrFail(tenant('id'));
         $tenant->update($data);

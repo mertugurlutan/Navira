@@ -13,7 +13,7 @@ class ProductionReadinessTest extends TenantTestCase
         $this->artisan('app:production-readiness')
             ->expectsOutputToContain('FAIL APP_ENV is production')
             ->expectsOutputToContain('FAIL Queue is asynchronous')
-            ->expectsOutputToContain('WARN KVKK retention period set for every firm')
+            ->expectsOutputToContain('PASS KVKK retention period set for every firm')
             ->assertFailed();
     }
 

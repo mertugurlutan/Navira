@@ -97,12 +97,14 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame('Ayşe Yılmaz', $recentChanges['customer_name']['from']);
     }
 
-    public function test_firm_without_retention_is_skipped(): void
+    public function test_tenant_defaults_to_twelve_months_and_anonymizes_expired_passenger_data(): void
     {
-        $old = $this->job('completed', 60);
+        $this->assertSame(12, (int) $this->tenant->fresh()->data_retention_months);
+        $old = $this->job('completed', 13);
 
-        $this->artisan('privacy:anonymize')->expectsOutputToContain('saklama süresi tanımlı değil')->assertSuccessful();
-        $this->assertSame('Ayşe Yılmaz', $this->inTenant(fn () => Job::find($old->id)->customer_name));
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+
+        $this->assertSame('Anonim', $this->inTenant(fn () => Job::find($old->id)->customer_name));
     }
 
     public function test_company_admin_sets_retention_and_sees_warning_when_unset(): void
@@ -110,9 +112,10 @@ class PrivacyTest extends TenantTestCase
         $admin = $this->makeUser('company_admin');
         $this->actingAsTenantUser($admin, 'mobile');
 
-        $this->getJson('/api/v1/company/settings')->assertOk()->assertJsonPath('data.data_retention_months', null)->assertJsonCount(1, 'data.warnings');
+        $this->getJson('/api/v1/company/settings')->assertOk()->assertJsonPath('data.data_retention_months', 12)->assertJsonCount(0, 'data.warnings');
         $this->putJson('/api/v1/company/settings', ['data_retention_months' => 24])->assertOk()->assertJsonPath('data.data_retention_months', 24)->assertJsonCount(0, 'data.warnings');
         $this->assertSame(24, $this->tenant->fresh()->data_retention_months);
+        $this->putJson('/api/v1/company/settings', ['data_retention_months' => null])->assertStatus(422);
         $this->putJson('/api/v1/company/settings', ['data_retention_months' => 0])->assertStatus(422);
     }
 
