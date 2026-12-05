@@ -28,8 +28,8 @@ jobs:
         env:
           GITLEAKS_VERSION: "8.24.3"
         run: |
-          curl --fail --silent --show-error --location \\
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \\
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             --output /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           sudo install /tmp/gitleaks /usr/local/bin/gitleaks
@@ -40,7 +40,6 @@ jobs:
     name: Restore test scratch database cleanup
     needs: gitleaks
     if: always()
-    name: Restore test scratch database cleanup
     runs-on: ubuntu-latest
     steps:
       - name: Fail if Gitleaks did not pass
