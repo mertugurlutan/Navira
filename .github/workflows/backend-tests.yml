@@ -2,15 +2,6 @@ name: Backend tests
 
 on:
   pull_request:
-    paths:
-      - "backend/**"
-      - "scripts/**"
-      - "docs/**"
-      - "README.md"
-      - "KURULUM.md"
-      - "SECURITY.md"
-      - ".github/workflows/backend-tests.yml"
-      - ".github/workflows/secret-scanning.yml"
   push:
     branches:
       - "main"
@@ -25,10 +16,36 @@ permissions:
   contents: read
 
 jobs:
+  gitleaks:
+    name: Gitleaks full-history scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full Git history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install pinned Gitleaks release
+        env:
+          GITLEAKS_VERSION: "8.24.3"
+        run: |
+          curl --fail --silent --show-error --location \\
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \\
+            --output /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+      - name: Scan all reachable Git history
+        run: gitleaks git --redact --verbose --exit-code 1 .
+
   restore-test-cleanup:
+    name: Restore test scratch database cleanup
+    needs: gitleaks
+    if: always()
     name: Restore test scratch database cleanup
     runs-on: ubuntu-latest
     steps:
+      - name: Fail if Gitleaks did not pass
+        if: ${{ needs.gitleaks.result != 'success' }}
+        run: exit 1
       - name: Checkout
         uses: actions/checkout@v5
       - name: Test cleanup on success and failure
