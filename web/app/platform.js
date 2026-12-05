@@ -79,6 +79,10 @@ $p('platform-login-form').addEventListener('submit', async event => {
   $p('platform-login-error').textContent = '';
   try {
     const values = Object.fromEntries(new FormData(form));
+    const secondFactor = String(values.two_factor_code || '').trim();
+    delete values.two_factor_code;
+    if (/^[0-9]{6}$/.test(secondFactor)) values.otp = secondFactor;
+    else values.recovery_code = secondFactor;
     const result = await platformRequest('/auth/login', { method: 'POST', body: values });
     platformToken = result.token; sessionStorage.setItem(tokenKey, platformToken); form.reset();
     await showDashboard();

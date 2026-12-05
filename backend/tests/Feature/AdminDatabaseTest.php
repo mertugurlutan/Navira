@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\PlatformUser;
 use App\Models\Tenant;
 use App\Support\AdminDatabase;
+use App\Support\Totp;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Event;
 use Stancl\Tenancy\Events\DatabaseCreated;
 use Stancl\Tenancy\Events\DatabaseMigrated;
@@ -11,6 +14,25 @@ use Tests\TenantTestCase;
 
 class AdminDatabaseTest extends TenantTestCase
 {
+    private const PLATFORM_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+    private function platformToken(): string
+    {
+        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
+        $user->forceFill([
+            'totp_secret' => Crypt::encryptString(self::PLATFORM_TOTP_SECRET),
+            'totp_enabled_at' => now(),
+            'totp_last_used_step' => null,
+            'totp_recovery_codes' => [],
+        ])->save();
+
+        return $this->postJson('/api/platform/v1/auth/login', [
+            'username' => 'root',
+            'password' => 'platform-pass-123',
+            'otp' => Totp::codeAt(self::PLATFORM_TOTP_SECRET, now()->timestamp),
+        ])->assertOk()->json('token');
+    }
+
     public function test_firm_db_is_created_and_migrated_with_admin_connection_then_restored(): void
     {
         config([
@@ -37,8 +59,7 @@ class AdminDatabaseTest extends TenantTestCase
 
     public function test_platform_onboarding_creates_working_firm(): void
     {
-        \App\Models\PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
-        $token = $this->postJson('/api/platform/v1/auth/login', ['username' => 'root', 'password' => 'platform-pass-123'])->json('token');
+        $token = $this->platformToken();
 
         $this->withToken($token)->postJson('/api/platform/v1/tenants', [
             'code' => 'yenifirma', 'name' => 'Yeni Firma', 'admin_username' => 'Patron', 'admin_name' => 'Patron',

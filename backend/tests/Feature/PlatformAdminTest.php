@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\PlatformUser;
+use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -12,22 +14,99 @@ class PlatformAdminTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function login(): \Illuminate\Testing\TestResponse
+    private const TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+    private function createAdmin(array $overrides = []): PlatformUser
     {
-        return $this->postJson('/api/platform/v1/auth/login', ['username' => 'root', 'password' => 'platform-pass-123']);
+        $attributes = array_merge([
+            'username' => 'root',
+            'name' => 'Platform Admin',
+            'password' => 'platform-pass-123',
+        ], $overrides);
+
+        $totp = array_intersect_key($attributes, array_flip([
+            'totp_secret', 'totp_enabled_at', 'totp_last_used_step', 'totp_recovery_codes',
+        ]));
+        $user = PlatformUser::create(array_diff_key($attributes, $totp));
+
+        if ($totp) {
+            $user->forceFill($totp)->save();
+        }
+
+        return $user->fresh();
+    }
+
+    private function login(array $overrides = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/platform/v1/auth/login', array_merge([
+            'username' => 'root',
+            'password' => 'platform-pass-123',
+            'otp' => Totp::codeAt(self::TOTP_SECRET, now()->timestamp),
+        ], $overrides));
+    }
+
+    private function createEnrolledAdmin(array $overrides = []): PlatformUser
+    {
+        return $this->createAdmin(array_merge([
+            'totp_secret' => Crypt::encryptString(self::TOTP_SECRET),
+            'totp_enabled_at' => now()->subMinute(),
+            'totp_last_used_step' => null,
+            'totp_recovery_codes' => [],
+        ], $overrides));
     }
 
     public function test_new_platform_user_gets_the_single_admin_role(): void
     {
-        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
+        $user = $this->createEnrolledAdmin();
 
         $this->assertSame(PlatformUser::ROLE_ADMIN, $user->fresh()->role);
         $this->login()->assertOk()->assertJsonPath('user.role', 'platform_admin');
     }
 
+    public function test_platform_login_requires_enrolled_two_factor_authentication(): void
+    {
+        $this->createAdmin();
+
+        $this->postJson('/api/platform/v1/auth/login', [
+            'username' => 'root',
+            'password' => 'platform-pass-123',
+            'otp' => '123456',
+        ])->assertForbidden()->assertJsonPath('code', 'two_factor_setup_required');
+    }
+
+    public function test_invalid_totp_code_cannot_create_a_platform_session(): void
+    {
+        $this->createEnrolledAdmin();
+
+        $staleCode = Totp::codeAt(self::TOTP_SECRET, now()->timestamp - 120);
+        $this->login(['otp' => $staleCode])->assertUnauthorized();
+        $this->assertSame(0, DB::table('platform_access_tokens')->count());
+    }
+
+    public function test_totp_code_cannot_be_replayed(): void
+    {
+        $this->createEnrolledAdmin();
+        $code = Totp::codeAt(self::TOTP_SECRET, now()->timestamp);
+
+        $this->login(['otp' => $code])->assertOk();
+        $this->login(['otp' => $code])->assertUnauthorized();
+        $this->assertSame(1, DB::table('platform_access_tokens')->count());
+    }
+
+    public function test_recovery_code_is_consumed_after_one_successful_login(): void
+    {
+        $this->createEnrolledAdmin([
+            'totp_recovery_codes' => [Hash::make('ABCDE-12345')],
+        ]);
+
+        $this->login(['otp' => null, 'recovery_code' => 'abcde-12345'])->assertOk();
+        $this->login(['otp' => null, 'recovery_code' => 'ABCDE-12345'])->assertUnauthorized();
+        $this->assertSame(1, DB::table('platform_access_tokens')->count());
+    }
+
     public function test_unknown_role_cannot_log_in_or_use_token(): void
     {
-        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
+        $user = $this->createEnrolledAdmin();
         $token = $this->login()->json('token');
         $user->update(['role' => 'viewer']);
 
@@ -42,7 +121,7 @@ class PlatformAdminTest extends TestCase
 
     public function test_platform_password_reset_revokes_old_sessions(): void
     {
-        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $user = $this->createEnrolledAdmin();
         $token = $this->login()->assertOk()->json('token');
 
         $this->artisan('platform:password-reset', ['username' => 'ROOT'])
@@ -58,7 +137,7 @@ class PlatformAdminTest extends TestCase
 
     public function test_platform_admin_cannot_call_tenant_greeter_routes(): void
     {
-        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $this->createEnrolledAdmin();
         $token = $this->login()->assertOk()->json('token');
 
         $this->withToken($token)->getJson('/api/platform/v1/greeter/jobs')->assertNotFound();
@@ -67,13 +146,12 @@ class PlatformAdminTest extends TestCase
         $this->withToken($token)->getJson('/api/platform/v1/workspace/jobs/1/greeter')->assertNotFound();
         $this->withToken($token)->putJson('/api/platform/v1/workspace/jobs/1/greeter', ['greeter_user_id' => 1])->assertNotFound();
 
-        // Central platform authentication remains available for its intended API.
         $this->withToken($token)->getJson('/api/platform/v1/tenants')->assertOk();
     }
 
     public function test_platform_token_is_not_accepted_by_tenant_api(): void
     {
-        PlatformUser::create(['username' => 'root', 'name' => 'Platform Admin', 'password' => 'platform-pass-123']);
+        $this->createEnrolledAdmin();
         $token = $this->login()->assertOk()->json('token');
 
         $this->withToken($token)->getJson('/api/v1/greeter/jobs')->assertUnauthorized();

@@ -17,6 +17,12 @@ class PlatformUser extends Authenticatable
     {
         return $this->is_active && $this->role === self::ROLE_ADMIN;
     }
-    protected $hidden = ['password'];
-    protected $casts = ['is_active' => 'boolean', 'password' => 'hashed'];
+    protected $hidden = ['password', 'totp_secret', 'totp_recovery_codes'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'password' => 'hashed',
+        'totp_enabled_at' => 'datetime',
+        'totp_last_used_step' => 'integer',
+        'totp_recovery_codes' => 'array',
+    ];
 }

@@ -3,10 +3,31 @@
 namespace Tests\Feature;
 
 use App\Models\PlatformUser;
+use App\Support\Totp;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TenantTestCase;
 
 class LoginIpTest extends TenantTestCase
 {
+    private const PLATFORM_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+    private function platformToken(): string
+    {
+        $user = PlatformUser::create(['username' => 'root', 'name' => 'Platform', 'password' => 'platform-pass-123', 'is_active' => true]);
+        $user->forceFill([
+            'totp_secret' => Crypt::encryptString(self::PLATFORM_TOTP_SECRET),
+            'totp_enabled_at' => now(),
+            'totp_last_used_step' => null,
+            'totp_recovery_codes' => [],
+        ])->save();
+
+        return $this->postJson('/api/platform/v1/auth/login', [
+            'username' => 'root',
+            'password' => 'platform-pass-123',
+            'otp' => Totp::codeAt(self::PLATFORM_TOTP_SECRET, now()->timestamp),
+        ])->assertOk()->json('token');
+    }
+
     private function loginFrom(string $ip, string $username, string $client = 'web')
     {
         $this->app['auth']->forgetGuards();
@@ -73,9 +94,7 @@ class LoginIpTest extends TenantTestCase
         $admin = $this->makeUser('company_admin', ['username' => 'patron']);
         $this->loginFrom('10.0.0.1', 'patron');
         $this->loginFrom('10.0.0.2', 'patron');
-        PlatformUser::create(['username' => 'root', 'name' => 'Platform', 'password' => 'platform-pass-123', 'is_active' => true]);
-        $login = $this->postJson('/api/platform/v1/auth/login', ['username' => 'root', 'password' => 'platform-pass-123']);
-        $token = $login->json('token');
+        $token = $this->platformToken();
 
         $this->withToken($token)->getJson("/api/platform/v1/tenants/{$this->tenant->id}/admins")->assertJsonCount(2, 'data.0.login_ips');
         $this->withToken($token)->deleteJson("/api/platform/v1/tenants/{$this->tenant->id}/users/{$admin->id}/login-ips")->assertOk();
