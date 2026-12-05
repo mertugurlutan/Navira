@@ -44,6 +44,15 @@ class DemoSeederTest extends TestCase
         }
     }
 
+    public function test_production_demo_install_requires_an_explicit_password(): void
+    {
+        putenv('DEMO_SEED_PASSWORD');
+        unset($_ENV['DEMO_SEED_PASSWORD'], $_SERVER['DEMO_SEED_PASSWORD']);
+        $this->app['env'] = 'production';
+
+        $this->artisan('demo:install')->assertExitCode(1);
+    }
+
     public function test_seeder_refuses_production(): void
     {
         $this->app['env'] = 'production';
