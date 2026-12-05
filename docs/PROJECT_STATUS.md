@@ -135,6 +135,13 @@ Merge commit: `3b3dbd3e7b611fb3221f3aa6197c6b0237215340`.
 PR: [#6 — NAV-005](https://github.com/mertugurlutan/Navira/pull/6).  
 Merge commit: `1fc977d2e09e3bd90e336c9979396c6be17bfa96`.
 
+## KVKK — Yolcu verisi saklama politikası (NAV-006)
+
+- Operasyonel yolcu kişisel verileri için varsayılan saklama süresi 12 aydır; süre tamamlanan/kapalı işin yolculuk tarihi (`pickup_at`) esas alınarak hesaplanır.
+- Bu 12 ay, KVKK'da belirlenmiş genel bir kanuni süre değil; amaçla sınırlılık ve veri minimizasyonu esaslarıyla belirlenen ürün varsayılanıdır. Firmalar daha uzun süreyi ancak somut ve belgelenmiş mevzuat/iş ihtiyacı varsa seçmelidir.
+- Fatura, muhasebe ve mevzuat gereği saklanması gereken taşıma belgeleri bu operasyonel anonimleştirme süresinden ayrıdır; ilgili yasal süreleri boyunca ayrı tutulmalıdır.
+- Mevcut NULL saklama ayarları 12 aya taşınır; yeni tenant kayıtları 12 ay varsayılanıyla başlar; firma yöneticisinin boş değerle saklama politikasını devre dışı bırakması engellenir.
+
 ## Yayın öncesi / operasyonel işler
 
 Proje henüz canlıya alınmadığı için aşağıdaki işler açık kalmaktadır:
