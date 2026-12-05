@@ -13,10 +13,16 @@ class InstallDemoTenantCommand extends Command
 
     public function handle(): int
     {
+        if (app()->environment('production') && blank(env('DEMO_SEED_PASSWORD'))) {
+            $this->error('Production demo kurulumu için sunucu ortamında güçlü bir DEMO_SEED_PASSWORD tanımlayın.');
+            return self::FAILURE;
+        }
+
         $seeder = app(DemoTenantSeeder::class);
         $seeder->seedFirm(DemoTenantSeeder::DEMO_TENANT, 'Navira Demo', DemoTenantSeeder::DEMO_USERS, true);
 
-        $this->info('Demo firması hazır. Giriş: demo@demo / ' . DemoTenantSeeder::PASSWORD);
+        $this->info('Demo firması hazır. Giriş kullanıcı adı: demo@demo');
+        $this->warn('Demo parolası (yalnızca bu terminal çıktısında gösterilir): '.$seeder->seedPassword());
         $this->line('Veritabanı: ' . Tenant::findOrFail('demo')->database()->getName());
 
         return self::SUCCESS;
