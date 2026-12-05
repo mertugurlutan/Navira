@@ -22,7 +22,7 @@ class IntegrationApiTest extends TenantTestCase
         $record = DB::connection($central)->table('integration_api_tokens')->where('id', $response->json('data.id'))->first();
         $storedHash = $record->token_hash;
         $this->assertNotNull($record->expires_at);
-        $this->assertSame(now()->addDays(365)->toDateString(), \\Illuminate\\Support\\Carbon::parse($record->expires_at)->toDateString());
+        $this->assertSame(now()->addDays(365)->toDateString(), \Illuminate\Support\Carbon::parse($record->expires_at)->toDateString());
         $this->assertSame(hash('sha256', $token), $storedHash);
         $this->assertNotSame($token, $storedHash);
 
