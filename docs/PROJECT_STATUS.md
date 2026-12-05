@@ -1,12 +1,14 @@
 # Navira — Proje Durumu ve Teknik Takip
 
-> Son güncelleme: 2026-12-04  
+> Son güncelleme: 2026-12-05  
 > Repository: `mertugurlutan/Navira`  
 > NAV-001 PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1) (merged)  
 > NAV-002 PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2) (merged)  
-> NAV-003 PR: [#3 — NAV-003](https://github.com/mertugurlutan/Navira/pull/3) (merged)
+> NAV-003 PR: [#3 — NAV-003](https://github.com/mertugurlutan/Navira/pull/3) (merged)  
+> NAV-004 PR: [#5 — NAV-004](https://github.com/mertugurlutan/Navira/pull/5) (merged)  
+> NAV-005 PR: [#6 — NAV-005](https://github.com/mertugurlutan/Navira/pull/6) (merged)
 
-Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001, NAV-002 ve NAV-003 düzeltmeleri `main` dalına merge edilmiştir.
+Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001–NAV-005 düzeltmeleri `main` dalına merge edilmiştir.
 
 ## Genel durum
 
@@ -15,7 +17,9 @@ Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve 
 | NAV-001 — Şoför atama/pasifleştirme yarışı | Tamamlandı, PR #1 merged |
 | NAV-002 — Entegrasyon idempotency kapsamı | Tamamlandı, PR #2 merged |
 | NAV-003 — İş geçmişinde kişisel veri anonimleştirme | Tamamlandı, PR #3 merged |
-| SQLite ve MariaDB CI altyapısı | Aktif |
+| NAV-004 — Uzak yedekleme başarı işaretçisi | Tamamlandı, PR #5 merged |
+| NAV-005 — Restore test geçici veritabanı temizliği | Tamamlandı, PR #6 merged |
+| SQLite ve MariaDB CI altyapısı | Aktif; NAV-005 CI kontrolleri başarılı |
 
 ## NAV-001 — Şoför atama ve pasifleştirme yarış koşulu
 
@@ -77,6 +81,60 @@ PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2).
 
 Merge commit: `f4615f56177b577dcd3848360fb01fd990342d1f`.
 
+## NAV-004 — Uzak yedekleme başarı işaretçisi
+
+**Durum: Tamamlandı; PR #5 squash merge edildi.**
+
+### Bulgu
+
+`scripts/backup.sh` uzak yedekleme için tanımlanan `BACKUP_POST_HOOK` çalışmadan önce `last_success` işaretçisini yazıyordu. Uzak kopyalama/hook başarısız olsa bile sistem yedeği güncel sanabilirdi.
+
+### Uygulanan değişiklikler
+
+1. `BACKUP_POST_HOOK` başarı işaretçisi yazılmadan önce çalıştırılır.
+2. Hook başarısız olursa komut hata ile sonlanır.
+3. Hook başarısızlığında önceki `last_success` değeri korunur.
+4. Hook başarılı ve başarısız senaryolarını doğrulayan testler eklendi.
+
+### Doğrulama
+
+- [x] Başarılı hook senaryosu
+- [x] Başarısız hook senaryosu ve eski başarı işaretçisinin korunması
+- [x] CI kontrolleri başarılı
+- [x] PR #5 merge edildi
+
+PR: [#5 — NAV-004](https://github.com/mertugurlutan/Navira/pull/5).  
+Merge commit: `3b3dbd3e7b611fb3221f3aa6197c6b0237215340`.
+
+## NAV-005 — Restore test geçici veritabanı temizliği
+
+**Durum: Tamamlandı; PR #6 squash merge edildi.**
+
+### Bulgu
+
+`scripts/restore-test.sh` içinde oluşturulan `restoretest_<db>_<pid>` geçici veritabanları, SQL import veya tablo karşılaştırma hatasında `set -e` nedeniyle cleanup satırına ulaşılmadan kalabiliyordu.
+
+### Uygulanan değişiklikler
+
+1. Oluşturulacak geçici veritabanları takip listesine alınır.
+2. `EXIT` trap üzerinden başarılı veya başarısız her çıkışta takip edilen veritabanları için `DROP DATABASE IF EXISTS` cleanup işlemi denenir.
+3. Asıl işlem hatasının exit status değeri korunur.
+4. Cleanup hataları stderr'e raporlanır; normalde başarılı işlemde cleanup başarısızsa komut başarısız sonuç verir.
+5. HUP/INT/TERM sinyalleri için kontrollü çıkış kodları tanımlanır.
+6. Mock MySQL client ile başarılı cleanup, SQL import hatası sonrası cleanup ve cleanup hatasının raporlanması senaryoları test edilir.
+
+### Doğrulama
+
+- [x] Restore test scratch database cleanup regresyon testi
+- [x] Backup hook success marker testi
+- [x] Laravel feature tests (SQLite)
+- [x] Laravel feature tests (MariaDB)
+- [x] Tüm NAV-005 CI kontrolleri başarılı — [GitHub Actions run](https://github.com/mertugurlutan/Navira/actions/runs/47353730248)
+- [x] PR #6 squash merge edildi
+
+PR: [#6 — NAV-005](https://github.com/mertugurlutan/Navira/pull/6).  
+Merge commit: `1fc977d2e09e3bd90e336c9979396c6be17bfa96`.
+
 ## Yayın öncesi / operasyonel işler
 
 Proje henüz canlıya alınmadığı için aşağıdaki işler açık kalmaktadır:
@@ -84,6 +142,10 @@ Proje henüz canlıya alınmadığı için aşağıdaki işler açık kalmaktad�
 - [ ] Hosting, DNS ve SSL yapılandırması
 - [ ] Canlı ortam API ve entegrasyon testleri
 - [ ] Canlı veritabanı yedekleme, geri yükleme ve izleme kontrolleri
+
+## Sonraki teknik iyileştirme notları
+
+- [ ] NAV-001 için endpoint seviyesinde iki ayrı HTTP isteğiyle uçtan uca eşzamanlılık testi eklenmesi.
 
 ---
 
