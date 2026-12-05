@@ -72,7 +72,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:10,1');
 
         Route::get('places/autocomplete', [PlaceController::class, 'autocomplete'])->middleware('throttle:20,1');
-        Route::get('places/details/{placeId}', [PlaceController::class, 'details'])->middleware('throttle:60,1');
+        Route::get('places/details/{placeId}', [PlaceController::class, 'details'])->middleware('throttle:20,1');
         Route::get('places', [PlaceController::class, 'index']);
         Route::post('places', [PlaceController::class, 'store']);
         Route::put('places/{id}', [PlaceController::class, 'update']);
