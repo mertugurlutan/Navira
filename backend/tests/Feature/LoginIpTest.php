@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\PlatformUser;
+use App\Support\Totp;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TenantTestCase;
 
 class LoginIpTest extends TenantTestCase
