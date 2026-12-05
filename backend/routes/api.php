@@ -60,8 +60,11 @@ Route::prefix('v1')->group(function () {
         Route::put('workspace/jobs/{id}', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'metadata']);
         Route::post('workspace/assign-group', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'assignGroup']);
         Route::get('workspace/accounting', [\App\Http\Controllers\Api\OperationWorkspaceController::class, 'accounting']);
-        // Platform sessions are central-database identities, not tenant users.
-        // Greeter workflows remain exclusively under the tenant-authenticated /v1 group.
+        Route::get('greeter/jobs', [\App\Http\Controllers\Api\GreeterController::class, 'index']);
+        Route::post('greeter/jobs/{id}/greet', [\App\Http\Controllers\Api\GreeterController::class, 'greet']);
+        Route::get('workspace/greeters', [\App\Http\Controllers\Api\GreeterController::class, 'users']);
+        Route::get('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'show']);
+        Route::put('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'assign']);
         Route::get('me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::put('me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
@@ -131,11 +134,6 @@ Route::prefix('v1')->group(function () {
 Route::prefix('platform/v1')->group(function () {
     Route::post('auth/login', [PlatformAuthController::class, 'login'])->middleware('throttle:5,1');
     Route::middleware(PlatformAuthenticate::class)->group(function () {
-        Route::get('greeter/jobs', [\App\Http\Controllers\Api\GreeterController::class, 'index']);
-        Route::post('greeter/jobs/{id}/greet', [\App\Http\Controllers\Api\GreeterController::class, 'greet']);
-        Route::get('workspace/greeters', [\App\Http\Controllers\Api\GreeterController::class, 'users']);
-        Route::get('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'show']);
-        Route::put('workspace/jobs/{id}/greeter', [\App\Http\Controllers\Api\GreeterController::class, 'assign']);
         Route::get('me', [PlatformAuthController::class, 'me']);
         Route::post('auth/logout', [PlatformAuthController::class, 'logout']);
         Route::get('tenants', [PlatformTenantController::class, 'index']);
