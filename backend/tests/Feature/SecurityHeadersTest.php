@@ -21,8 +21,7 @@ class SecurityHeadersTest extends TestCase
     {
         $this->get('/up')->assertOk()->assertHeaderMissing('Strict-Transport-Security');
 
-        $this->withServerVariables(['HTTPS' => 'on'])
-            ->get('/up')
+        $this->get('https://localhost/up')
             ->assertOk()
             ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
