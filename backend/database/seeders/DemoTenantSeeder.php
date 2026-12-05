@@ -8,12 +8,19 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 // Geliştirme firmaları ve ayrı demo firması. Canlıda ayrıca InstallDemoTenantCommand kullanılır.
 class DemoTenantSeeder extends Seeder
 {
-    public const PASSWORD = 'demo1234';
+    private ?string $generatedPassword = null;
+
+    /** A demo password is generated per install unless explicitly supplied outside source control. */
+    public function seedPassword(): string
+    {
+        return $this->generatedPassword ??= (string) (env('DEMO_SEED_PASSWORD') ?: Str::random(48));
+    }
     public const DEMO_TENANT = 'demo';
     public const DEMO_USERS = [
         ['demo', 'Demo Kullanıcısı', 'company_admin'],
@@ -47,6 +54,9 @@ class DemoTenantSeeder extends Seeder
         foreach ($firms as $code => [$name, $users]) {
             $this->seedFirm($code, $name, $users);
         }
+
+        $this->command?->info('Demo hesaplarının parolası: '.$this->seedPassword());
+        $this->command?->warn('Bu parolayı güvenli bir yerde saklayın; yeniden seed işlemi parolayı değiştirebilir.');
     }
 
     public function seedFirm(string $code, string $name, array $users, bool $withSampleJobs = false): void
@@ -57,14 +67,15 @@ class DemoTenantSeeder extends Seeder
                 'max_drivers' => 10, 'max_users' => 20, 'timezone' => 'Europe/Istanbul',
             ]));
 
-        $tenant->run(function () use ($users, $withSampleJobs) {
+        $password = $this->seedPassword();
+        $tenant->run(function () use ($users, $withSampleJobs, $password) {
                 $drivers = [];
                 foreach ($users as $row) {
                     [$username, $name, $role] = $row;
                     // Keep local demo credentials deterministic when the seeder is rerun.
                     $user = User::updateOrCreate(
                         ['username' => $username],
-                        ['name' => $name, 'role' => $role, 'password' => self::PASSWORD, 'is_active' => true]
+                        ['name' => $name, 'role' => $role, 'password' => $password, 'is_active' => true]
                     );
                     if ($role === 'driver') {
                         $vehicle = Vehicle::firstOrCreate(['plate' => $row[3]], ['brand' => 'Mercedes', 'model' => 'Vito', 'capacity' => 7, 'is_active' => true]);
