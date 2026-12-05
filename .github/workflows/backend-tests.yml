@@ -8,6 +8,8 @@ on:
       - "fix/**"
     paths:
       - "backend/**"
+      - "mobile/**"
+      - "web/**"
       - "scripts/**"
       - ".github/workflows/backend-tests.yml"
       - ".github/workflows/secret-scanning.yml"
@@ -36,14 +38,35 @@ jobs:
       - name: Scan all reachable Git history
         run: gitleaks git --redact --verbose --exit-code 1 .
 
+  mobile-checks:
+    name: Mobile dependency audit and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install locked mobile dependencies
+        run: npm ci --prefix mobile
+      - name: Audit production mobile dependencies
+        run: npm --prefix mobile audit --omit=dev --audit-level=high
+      - name: Type-check mobile application
+        run: npm --prefix mobile run typecheck
+      - name: Run mobile unit tests
+        run: npm --prefix mobile test
+
   restore-test-cleanup:
     name: Restore test scratch database cleanup
-    needs: gitleaks
+    needs: [gitleaks, mobile-checks]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Fail if Gitleaks did not pass
-        if: ${{ needs.gitleaks.result != 'success' }}
+        if: ${{ needs.gitleaks.result != 'success' || needs.mobile-checks.result != 'success' }}
         run: exit 1
       - name: Checkout
         uses: actions/checkout@v5
@@ -77,6 +100,8 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Audit production PHP dependencies
+        run: composer audit --no-dev --abandoned=fail
       - name: Prepare test environment file
         run: cp .env.example .env
       - name: Run Laravel test suite with full warning details
