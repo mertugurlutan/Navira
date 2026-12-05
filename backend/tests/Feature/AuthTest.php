@@ -64,4 +64,25 @@ class AuthTest extends TenantTestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/v1/me')->assertStatus(401);
     }
+
+    public function test_tenant_context_is_switched_per_request_and_always_closed(): void
+    {
+        $firstUser = $this->makeUser('operator', ['username' => 'first-firm']);
+        $secondTenant = $this->createTenant(['name' => 'İkinci Firma']);
+        $secondUser = $this->makeUser('operator', ['username' => 'second-firm'], $secondTenant);
+
+        $firstToken = $this->tokenFor($firstUser, 'web', $this->tenant);
+        $secondToken = $this->tokenFor($secondUser, 'web', $secondTenant);
+
+        $this->withToken($firstToken)->getJson('/api/v1/me')
+            ->assertOk()->assertJsonPath('user.id', $firstUser->id)
+            ->assertJsonPath('tenant.code', $this->tenant->id);
+        $this->assertFalse(tenancy()->initialized, 'Tenant context must be closed after the request.');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($secondToken)->getJson('/api/v1/me')
+            ->assertOk()->assertJsonPath('user.id', $secondUser->id)
+            ->assertJsonPath('tenant.code', $secondTenant->id);
+        $this->assertFalse(tenancy()->initialized, 'Tenant context must be closed after every request.');
+    }
 }
