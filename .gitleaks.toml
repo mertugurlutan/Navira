@@ -1,0 +1,7 @@
+title = "Navira Gitleaks configuration"
+
+[[allowlists]]
+description = "The optional Expo token variable is intentionally empty in the historical production example."
+paths = ['''backend/\.env\.production\.example$''']
+regexTarget = "match"
+regexes = ['''(?m)^EXPO_PUSH_ACCESS_TOKEN=$''']
