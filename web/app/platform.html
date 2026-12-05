@@ -16,6 +16,7 @@
     <form id="platform-login-form" class="form">
       <label>Kullanıcı adı<input name="username" required autocomplete="username"></label>
       <label>Şifre<input name="password" type="password" required autocomplete="current-password"></label>
+      <label>Authenticator veya kurtarma kodu<input name="two_factor_code" required autocomplete="one-time-code" inputmode="text" maxlength="20" placeholder="6 haneli kod"></label>
       <div id="platform-login-error" class="warn" role="alert"></div>
       <button class="btn" type="submit">Giriş yap</button>
     </form>
