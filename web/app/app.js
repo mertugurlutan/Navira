@@ -406,19 +406,19 @@ async function usersPage() {
     $('company-users').querySelectorAll('[data-user-toggle]').forEach(button => button.onclick = () => toggleCompanyUser(Number(button.dataset.userToggle), button.dataset.active === '1'));
   } catch (error) { if (view() === 'users' && $('company-users')) $('company-users').innerHTML = `<div class="empty warn">${esc(error.message)}</div>`; }
 }
-let integrationTokens = [], oneTimeIntegrationToken = '';
+let integrationTokens = [], oneTimeIntegrationToken = '', oneTimeIntegrationTokenExpiry = '';
 async function integrationsPage() {
   $('view').innerHTML = `<div class="bar"><div><h1>Entegrasyonlar</h1><div class="mute">Dış sistemlerden transfer kabul etmek için firma API anahtarları.</div></div></div>
     <section class="report-status"><h2>Gelen işler API'si</h2><p>POST <code>/api/v1/integrations/jobs</code> · Bearer API anahtarı · <code>Idempotency-Key</code> başlığı</p>
     <p class="mute">JSON alanları: pickup_address/lat/lng, dropoff_address/lat/lng, pickup_at, deadline_at, customer_name; opsiyonel customer_phone, pax_count, luggage_count, flight_no, notes, price ve external_id.</p></section>
-    <section class="report-status"><h2>API anahtarları</h2><form id="integration-token-form" class="report-email-form"><label>Anahtar adı<input name="label" maxlength="100" required placeholder="Rezervasyon sistemi"></label><button class="btn" type="submit">Anahtar oluştur</button></form><div id="integration-token-once">${oneTimeIntegrationToken ? `<div class="warn">Anahtar yalnızca şimdi gösterilir; güvenli bir yere kaydedin.<br><code>${esc(oneTimeIntegrationToken)}</code></div>` : ''}</div><div id="integration-token-list" class="empty">Yükleniyor…</div></section>`;
-  oneTimeIntegrationToken = '';
+    <section class="report-status"><h2>API anahtarları</h2><form id="integration-token-form" class="report-email-form"><label>Anahtar adı<input name="label" maxlength="100" required placeholder="Rezervasyon sistemi"></label><button class="btn" type="submit">Anahtar oluştur</button></form><div id="integration-token-once">${oneTimeIntegrationToken ? `<div class="warn">Anahtar yalnızca şimdi gösterilir; güvenli bir yere kaydedin.<br>Son kullanma: ${esc(oneTimeIntegrationTokenExpiry ? new Date(oneTimeIntegrationTokenExpiry).toLocaleDateString('tr-TR') : '')}<br><code>${esc(oneTimeIntegrationToken)}</code></div>` : ''}</div><div id="integration-token-list" class="empty">Yükleniyor…</div></section>`;
+  oneTimeIntegrationToken = ''; oneTimeIntegrationTokenExpiry = '';
   const list = $('integration-token-list');
   try {
     const result = await api('/company/integrations/tokens'); integrationTokens = result.data || [];
     if (view() !== 'integrations') return;
     list.className = integrationTokens.length ? 'tw' : 'empty';
-    list.innerHTML = integrationTokens.length ? `<table class="ct"><thead><tr><th>Ad</th><th>Durum</th><th>Son kullanım</th><th></th></tr></thead><tbody>${integrationTokens.map(token => `<tr><td>${esc(token.label)}</td><td>${token.is_active ? 'Etkin' : 'İptal edildi'}</td><td>${token.last_used_at ? esc(new Date(token.last_used_at).toLocaleString('tr-TR')) : 'Henüz kullanılmadı'}</td><td>${token.is_active ? `<button class="btn ghost sm" data-revoke-token="${token.id}">İptal et</button>` : ''}</td></tr>`).join('')}</tbody></table>` : 'Henüz entegrasyon anahtarı yok.';
+    list.innerHTML = integrationTokens.length ? `<table class="ct"><thead><tr><th>Ad</th><th>Durum</th><th>Son kullanım</th><th>Son kullanma</th><th></th></tr></thead><tbody>${integrationTokens.map(token => `<tr><td>${esc(token.label)}</td><td>${token.is_active ? 'Etkin' : 'İptal edildi'}</td><td>${token.last_used_at ? esc(new Date(token.last_used_at).toLocaleString('tr-TR')) : 'Henüz kullanılmadı'}</td><td>${token.expires_at ? esc(new Date(token.expires_at).toLocaleDateString('tr-TR')) : '—'}</td><td>${token.is_active ? `<button class="btn ghost sm" data-revoke-token="${token.id}">İptal et</button>` : ''}</td></tr>`).join('')}</tbody></table>` : 'Henüz entegrasyon anahtarı yok.';
     list.querySelectorAll('[data-revoke-token]').forEach(button => button.onclick = async () => {
       if (!confirm('Bu API anahtarı hemen iptal edilsin mi?')) return;
       try { await api(`/company/integrations/tokens/${button.dataset.revokeToken}`, { method: 'DELETE' }); integrationsPage(); }
@@ -429,7 +429,7 @@ async function integrationsPage() {
     event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type=submit]'); button.disabled = true;
     try {
       const result = await api('/company/integrations/tokens', { method: 'POST', body: { label: form.elements.label.value.trim() } });
-      oneTimeIntegrationToken = result.data.token;
+      oneTimeIntegrationToken = result.data.token; oneTimeIntegrationTokenExpiry = result.data.expires_at;
       form.reset(); await integrationsPage();
     } catch (error) { toast(error.message); }
     finally { button.disabled = false; }
