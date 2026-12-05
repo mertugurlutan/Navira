@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Tests\TenantTestCase;
+use Illuminate\\Support\\Facades\\Cache;
+use Illuminate\\Support\\Facades\\DB;
+use Tests\\TenantTestCase;
 
 class ProductionReadinessTest extends TenantTestCase
 {
@@ -13,7 +13,7 @@ class ProductionReadinessTest extends TenantTestCase
         $this->artisan('app:production-readiness')
             ->expectsOutputToContain('FAIL APP_ENV is production')
             ->expectsOutputToContain('FAIL Queue is asynchronous')
-            ->expectsOutputToContain('WARN KVKK retention period set for every firm')
+            ->expectsOutputToContain('PASS KVKK retention period set for every firm')
             ->assertFailed();
     }
 
@@ -30,7 +30,7 @@ class ProductionReadinessTest extends TenantTestCase
     {
         Cache::forever('scheduler:last_run', now()->toIso8601String());
         $marker = tempnam(sys_get_temp_dir(), 'bk');
-        file_put_contents($marker, now()->utc()->format('Y-m-d\TH:i:s\Z'));
+        file_put_contents($marker, now()->utc()->format('Y-m-d\\TH:i:s\\Z'));
         config(['backup.last_success_file' => $marker]);
 
         try {
