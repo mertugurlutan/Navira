@@ -11,6 +11,25 @@ use Tests\TenantTestCase;
 
 class AdminDatabaseTest extends TenantTestCase
 {
+    private const PLATFORM_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+    private function platformToken(): string
+    {
+        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
+        $user->forceFill([
+            'totp_secret' => Crypt::encryptString(self::PLATFORM_TOTP_SECRET),
+            'totp_enabled_at' => now(),
+            'totp_last_used_step' => null,
+            'totp_recovery_codes' => [],
+        ])->save();
+
+        return $this->postJson('/api/platform/v1/auth/login', [
+            'username' => 'root',
+            'password' => 'platform-pass-123',
+            'otp' => Totp::codeAt(self::PLATFORM_TOTP_SECRET, now()->timestamp),
+        ])->assertOk()->json('token');
+    }
+
     public function test_firm_db_is_created_and_migrated_with_admin_connection_then_restored(): void
     {
         config([
