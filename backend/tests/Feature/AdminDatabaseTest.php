@@ -18,8 +18,7 @@ class AdminDatabaseTest extends TenantTestCase
 
     private function platformToken(): string
     {
-        $user = PlatformUser::create(['username' => 'root', 'name' => 'P', 'password' => 'platform-pass-123']);
-        $user->forceFill([
+        $token = $this->platformToken();
             'totp_secret' => Crypt::encryptString(self::PLATFORM_TOTP_SECRET),
             'totp_enabled_at' => now(),
             'totp_last_used_step' => null,
