@@ -30,19 +30,23 @@ class DeviceTokenController extends Controller
                 'updated_at' => $now,
             ]);
 
-            $query = DB::table('device_tokens')
+            $record = DB::table('device_tokens')
                 ->where('token', $data['token'])
-                ->where('user_id', $userId);
+                ->lockForUpdate()
+                ->first();
 
-            if (!$query->exists()) {
+            if (!$record || (int) $record->user_id !== $userId) {
                 return false;
             }
 
-            $query->update([
-                'platform' => $data['platform'],
-                'last_used_at' => $now,
-                'updated_at' => $now,
-            ]);
+            DB::table('device_tokens')
+                ->where('token', $data['token'])
+                ->where('user_id', $userId)
+                ->update([
+                    'platform' => $data['platform'],
+                    'last_used_at' => $now,
+                    'updated_at' => $now,
+                ]);
 
             return true;
         });
