@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace App\\Http\\Middleware;
 
 use Closure;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
 
 class RecordCrmActivity
 {
@@ -14,20 +14,53 @@ class RecordCrmActivity
         $actor = $request->user();
         $response = $next($request);
 
-        // Record successful reads of CRM resources containing personal or financial data.
-        // Logs contain only the scope, record count and actor metadata, never field values.
         $access = null;
-        if ($actor?->isStaff() && $request->isMethod('GET') && $response->isSuccessful()) {
-            if (preg_match('#^api/v1/crm/profiles/drivers/(\\d+)$#', $request->path(), $matches)) {
+        if ($actor && $request->isMethod('GET') && $response->isSuccessful()) {
+            $path = $request->path();
+
+            if ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/drivers/(\\d+)$#', $path, $matches)) {
                 $access = ['crm_driver_profile_view', 'driver_id:'.$matches[1], 1];
-            } elseif (preg_match('#^api/v1/crm/profiles/vehicles/(\\d+)$#', $request->path(), $matches)) {
+            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/vehicles/(\\d+)$#', $path, $matches)) {
                 $access = ['crm_vehicle_profile_view', 'vehicle_id:'.$matches[1], 1];
-            } elseif ($request->path() === 'api/v1/crm/records/accounts') {
-                $payload = json_decode($response->getContent(), true);
+            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/([a-z_-]+)/(\\d+)$#', $path, $matches)) {
+                $access = ['crm_profile_view', 'entity:'.$matches[1].';entity_id:'.$matches[2], 1];
+            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/records/([a-z0-9-]+)$#', $path, $matches)) {
+                $kind = $matches[1];
+                $payload = $this->jsonPayload($response);
                 $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
-                $access = ['crm_account_list', 'scope:accounts', $count];
+                $access = [$kind === 'accounts' ? 'crm_account_list' : 'crm_record_list', 'scope:'.$kind, $count];
+            } else {
+                $routes = [
+                    'api/v1/jobs' => 'transfer_job_list',
+                    'api/v1/driver/jobs' => 'driver_assigned_job_list',
+                    'api/v1/greeter/jobs' => 'greeter_assigned_job_list',
+                    'api/v1/workspace/jobs' => 'workspace_job_list',
+                    'api/v1/drivers' => 'driver_list',
+                    'api/v1/company/users' => 'company_user_list',
+                    'api/v1/reports/daily' => 'daily_report_view',
+                    'api/v1/reports/period' => 'period_report_view',
+                    'api/v1/finance/jobs' => 'finance_job_list',
+                ];
+
+                foreach ($routes as $route => $action) {
+                    if ($path === $route) {
+                        $payload = $this->jsonPayload($response);
+                        $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+                        $access = [$action, 'scope:'.$route, $count];
+                        break;
+                    }
+                }
+
+                if (!$access && preg_match('#^api/v1/jobs/(\\d+)/history$#', $path, $matches)) {
+                    $payload = $this->jsonPayload($response);
+                    $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+                    $access = ['transfer_job_history', 'job_id:'.$matches[1], $count];
+                } elseif (!$access && preg_match('#^api/v1/workspace/jobs/(\\d+)/greeter$#', $path, $matches)) {
+                    $access = ['workspace_greeter_detail', 'job_id:'.$matches[1], 1];
+                }
             }
         }
+
         if ($access && Schema::hasTable('personal_data_access_logs')) {
             DB::table('personal_data_access_logs')->insert([
                 'user_id' => $actor->id,
@@ -49,5 +82,15 @@ class RecordCrmActivity
             ]);
         }
         return $response;
+    }
+
+    private function jsonPayload($response): array
+    {
+        if (!method_exists($response, 'getData')) {
+            return [];
+        }
+
+        $payload = $response->getData(true);
+        return is_array($payload) ? $payload : [];
     }
 }
