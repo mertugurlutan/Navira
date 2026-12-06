@@ -40,6 +40,18 @@ class RecordCrmActivity
                     'api/v1/reports/daily' => 'daily_report_view',
                     'api/v1/reports/period' => 'period_report_view',
                     'api/v1/finance/jobs' => 'finance_job_list',
+                    'api/v1/vehicles' => 'vehicle_list',
+                    'api/v1/places' => 'saved_place_list',
+                    'api/v1/workspace/plan' => 'operation_plan_view',
+                    'api/v1/workspace/accounting' => 'workspace_accounting_view',
+                    'api/v1/workspace/greeters' => 'greeter_user_list',
+                    'api/v1/crm/commercial/jobs' => 'crm_commercial_job_list',
+                    'api/v1/crm/ledger' => 'crm_ledger_list',
+                    'api/v1/crm/flight' => 'crm_flight_data_view',
+                    'api/v1/crm/alerts' => 'crm_document_alert_list',
+                    'api/v1/crm/services' => 'crm_service_settings_view',
+                    'api/v1/company/integrations/tokens' => 'integration_token_list',
+                    'api/v1/me' => 'own_profile_view',
                 ];
 
                 foreach ($routes as $route => $action) {
@@ -93,7 +105,16 @@ class RecordCrmActivity
         if ($action === 'finance_job_list') {
             return max(0, (int) ($data['jobs_meta']['total'] ?? 0));
         }
-        return is_array($data) ? count($data) : 0;
+        return $this->payloadCount($payload);
+    }
+
+    private function payloadCount(array $payload): int
+    {
+        $data = $payload['data'] ?? null;
+        if (!is_array($data)) return 0;
+        if (array_is_list($data)) return count($data);
+        if (isset($data['jobs']) && is_array($data['jobs'])) return count($data['jobs']);
+        return 1;
     }
 
     private function jsonPayload($response): array
