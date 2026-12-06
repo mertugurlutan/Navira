@@ -90,6 +90,11 @@ class IntegrationController extends Controller
         $requestHash = hash('sha256', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
 
         $token = $request->attributes->get('integration_token');
+        $actor = User::find($token->created_by_user_id);
+        if (!$actor || !$actor->is_active || $actor->role !== 'company_admin') {
+            return response()->json(['code' => 'integration_owner_unavailable', 'message' => 'Anahtarı oluşturan firma yöneticisi artık etkin değil.'], 403);
+        }
+
         $existing = DB::table('integration_requests')
             ->where('integration_api_token_id', $token->id)
             ->where('idempotency_key', $key)
@@ -103,11 +108,6 @@ class IntegrationController extends Controller
             }
 
             return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
-        }
-
-        $actor = User::find($token->created_by_user_id);
-        if (!$actor || !$actor->is_active || $actor->role !== 'company_admin') {
-            return response()->json(['code' => 'integration_owner_unavailable', 'message' => 'Anahtarı oluşturan firma yöneticisi artık etkin değil.'], 403);
         }
 
         try {
