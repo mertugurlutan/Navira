@@ -98,6 +98,41 @@ class WebCrmTest extends TenantTestCase
         $this->assertSame(1, (int) $log->record_count);
     }
 
+    public function test_account_and_vehicle_profile_reads_are_recorded_without_personal_values(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $vehicle = $this->makeVehicle();
+        $this->actingAsTenantUser($admin);
+        $this->postJson('/api/v1/crm/records/accounts', [
+            'name' => 'Sensitive account',
+            'code' => 'AUDIT-01',
+            'iban' => 'TR000000000000000000000000',
+            'tax_number' => '1234567890',
+        ])->assertCreated();
+        $this->putJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id, [
+            'chassis_no' => 'PRIVATE-CHASSIS',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/crm/records/accounts')->assertOk();
+        $this->getJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id)->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['crm_account_list', 'crm_vehicle_profile_view'])
+            ->orderBy('action')
+            ->get());
+        $this->assertCount(2, $logs);
+        $accountLog = $logs->firstWhere('action', 'crm_account_list');
+        $this->assertSame($admin->id, (int) $accountLog->user_id);
+        $this->assertSame('scope:accounts', $accountLog->detail);
+        $this->assertSame(1, (int) $accountLog->record_count);
+        $vehicleLog = $logs->firstWhere('action', 'crm_vehicle_profile_view');
+        $this->assertSame($admin->id, (int) $vehicleLog->user_id);
+        $this->assertSame('vehicle_id:'.$vehicle->id, $vehicleLog->detail);
+        $this->assertSame(1, (int) $vehicleLog->record_count);
+        $this->assertStringNotContainsString('PRIVATE-CHASSIS', json_encode($logs));
+        $this->assertStringNotContainsString('1234567890', json_encode($logs));
+    }
+
     public function test_pagination_geographic_consistency_and_unknown_resources(): void
     {
         $this->actingAsTenantUser($this->makeUser('company_admin'));
