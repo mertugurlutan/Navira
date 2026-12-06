@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Crypt;
 
 class CrmSensitiveData
 {
-    private const PREFIX = 'enc:v1:';
+    private const PREFIX = 'enc:v1:';\n    private static ?array $schema = null;
 
     public static function encrypt(string $section, string $kind, array $data): array
     {
