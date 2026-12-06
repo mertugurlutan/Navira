@@ -54,6 +54,7 @@ class RecordCrmActivity
                     'api/v1/crm/schema' => 'crm_schema_view',
                     'api/v1/crm/services' => 'crm_service_settings_view',
                     'api/v1/company/integrations/tokens' => 'integration_token_list',
+                    'api/v1/company/settings' => 'company_settings_view',
                     'api/v1/me' => 'own_profile_view',
                 ];
 
