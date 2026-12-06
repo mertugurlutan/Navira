@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Vehicle;
+use App\Support\PersonalDataLog;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,8 @@ class VehicleExpenseController extends Controller
             $entry->occurred_at = Carbon::parse($entry->occurred_at, 'UTC')->toIso8601String();
             return $entry;
         });
-        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');\n        return response()->json(['data' => $entries, 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
+        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');\n        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');
+        return response()->json(['data' => $entries, 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function store(Request $request)
@@ -174,7 +176,8 @@ class VehicleExpenseController extends Controller
         $this->adminOnly($request);
         $entry = DB::table('vehicle_expenses')->where('id', $id)->first(['receipt_path', 'receipt_name']);
         abort_unless($entry && $entry->receipt_path && Storage::disk('local')->exists($entry->receipt_path), 404);
-        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);\n        return Storage::disk('local')->download($entry->receipt_path, $entry->receipt_name ?: 'fis', [
+        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);\n        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);
+        return Storage::disk('local')->download($entry->receipt_path, $entry->receipt_name ?: 'fis', [
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'no-store, private',
             'Pragma' => 'no-cache',
