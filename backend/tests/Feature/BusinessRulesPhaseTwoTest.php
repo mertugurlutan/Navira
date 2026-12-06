@@ -195,6 +195,10 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $path = $this->inTenant(fn () => DB::table('vehicle_expenses')->where('id', $created)->value('receipt_path'));
         $receiptPath = base_path('storage/tenant'.$this->tenant->id.'/app/'.$path);
         $this->assertFileExists($receiptPath);
+        $this->get('/api/v1/vehicle-expenses/'.$created.'/receipt')
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->putJson("/api/v1/vehicle-expenses/{$created}", [
             'vehicle_id' => $vehicle->id, 'type' => 'maintenance', 'category' => 'Bakım', 'amount' => 500,
