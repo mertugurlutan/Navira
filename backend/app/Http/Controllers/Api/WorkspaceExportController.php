@@ -19,7 +19,8 @@ class WorkspaceExportController extends Controller {
    $due=[];foreach(\App\Services\AccountingSnapshot::make()['obligations'] as $o){if($o['type']!=='payable')continue;$due[]=[$o['account_name'],$o['driver_id'],$o['note'],(float)$o['amount'],$o['currency']];}$sheets[]=['name'=>'Güncel kalan borçlar','headers'=>['Cari','Şoför ID','Açıklama','Kalan','Para birimi'],'rows'=>$due];
   }
   $exportedCount=array_sum(array_map(fn($sheet)=>count($sheet['rows']),$sheets));
+  $path=Workbook::create($sheets);
   PersonalDataLog::record($r, 'workspace_export', $exportedCount, 'kind:'.$kind.';from:'.$d['from'].';to:'.$d['to']);
-  $path=Workbook::create($sheets);return response()->download($path,$kind.'-'.$d['from'].'.xlsx',['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control'=>'no-store'])->deleteFileAfterSend(true);
+  return response()->download($path,$kind.'-'.$d['from'].'.xlsx',['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control'=>'no-store'])->deleteFileAfterSend(true);
  }
 }
