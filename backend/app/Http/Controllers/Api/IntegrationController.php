@@ -9,6 +9,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 class IntegrationController extends Controller
@@ -44,12 +45,13 @@ class IntegrationController extends Controller
         ]);
         $expiresAt = now()->addDays((int) ($data['expires_in_days'] ?? 365));
         $plain = 'ati_'.Str::random(56);
+        $signatureSecret = 'ats_'.Str::random(64);
         $id = DB::connection(config('tenancy.database.central_connection'))->table('integration_api_tokens')->insertGetId([
             'tenant_id' => tenant('id'), 'label' => $data['label'],
-            'token_hash' => hash('sha256', $plain), 'created_by_user_id' => $request->user()->id,
+            'token_hash' => hash('sha256', $plain), 'signature_secret' => Crypt::encryptString($signatureSecret), 'created_by_user_id' => $request->user()->id,
             'is_active' => true, 'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        return response()->json(['data' => ['id' => $id, 'label' => $data['label'], 'token' => $plain, 'expires_at' => $expiresAt->toIso8601String()]], 201);
+        return response()->json(['data' => ['id' => $id, 'label' => $data['label'], 'token' => $plain, 'signature_secret' => $signatureSecret, 'expires_at' => $expiresAt->toIso8601String()]], 201);
     }
 
     public function revokeToken(Request $request, int $id)
@@ -84,13 +86,24 @@ class IntegrationController extends Controller
         }
         $key = hash('sha256', $key);
         unset($data['external_id']);
+        ksort($data);
+        $requestHash = hash('sha256', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
 
         $token = $request->attributes->get('integration_token');
         $existing = DB::table('integration_requests')
             ->where('integration_api_token_id', $token->id)
             ->where('idempotency_key', $key)
             ->first();
-        if ($existing) return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
+        if ($existing) {
+            if ($existing->request_hash !== null && !hash_equals($existing->request_hash, $requestHash)) {
+                return response()->json([
+                    'code' => 'idempotency_key_conflict',
+                    'message' => 'Bu Idempotency-Key daha önce farklı bir içerikle kullanılmış.',
+                ], 409);
+            }
+
+            return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
+        }
 
         $actor = User::find($token->created_by_user_id);
         if (!$actor || !$actor->is_active || $actor->role !== 'company_admin') {
@@ -98,7 +111,7 @@ class IntegrationController extends Controller
         }
 
         try {
-            $job = DB::transaction(function () use ($data, $key, $actor, $token) {
+            $job = DB::transaction(function () use ($data, $key, $requestHash, $actor, $token) {
                 $job = Job::create([
                     ...$data,
                     'pickup_at' => \Carbon\Carbon::parse($data['pickup_at'])->utc(),
@@ -110,7 +123,7 @@ class IntegrationController extends Controller
                 $job->events()->create(['status' => 'created', 'actor_id' => $actor->id, 'source' => 'integration']);
                 DB::table('integration_requests')->insert([
                     'integration_api_token_id' => $token->id,
-                    'idempotency_key' => $key, 'job_id' => $job->id, 'created_at' => now(), 'updated_at' => now(),
+                    'idempotency_key' => $key, 'request_hash' => $requestHash, 'job_id' => $job->id, 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 return $job->fresh(['events']);
             });
@@ -120,6 +133,13 @@ class IntegrationController extends Controller
                 ->where('idempotency_key', $key)
                 ->first();
             if (!$existing) throw $exception;
+            if ($existing->request_hash !== null && !hash_equals($existing->request_hash, $requestHash)) {
+                return response()->json([
+                    'code' => 'idempotency_key_conflict',
+                    'message' => 'Bu Idempotency-Key daha önce farklı bir içerikle kullanılmış.',
+                ], 409);
+            }
+
             return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
         }
 

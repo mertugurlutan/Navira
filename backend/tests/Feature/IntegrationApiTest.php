@@ -17,7 +17,9 @@ class IntegrationApiTest extends TenantTestCase
             ->assertJsonPath('data.label', 'Rezervasyon sistemi');
 
         $token = $response->json('data.token');
+        $signingSecret = $response->json('data.signature_secret');
         $this->assertStringStartsWith('ati_', $token);
+        $this->assertStringStartsWith('ats_', $signingSecret);
         $central = config('tenancy.database.central_connection');
         $record = DB::connection($central)->table('integration_api_tokens')->where('id', $response->json('data.id'))->first();
         $storedHash = $record->token_hash;
@@ -25,6 +27,10 @@ class IntegrationApiTest extends TenantTestCase
         $this->assertSame(now()->addDays(365)->toDateString(), \Illuminate\Support\Carbon::parse($record->expires_at)->toDateString());
         $this->assertSame(hash('sha256', $token), $storedHash);
         $this->assertNotSame($token, $storedHash);
+        $this->assertNotSame($signingSecret, $record->signature_secret);
+        $this->assertSame($signingSecret, \Illuminate\Support\Facades\Crypt::decryptString($record->signature_secret));
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/company/integrations/tokens')
+            ->assertOk()->assertJsonMissingPath('data.0.signature_secret');
 
         $this->actingAsTenantUser($admin)
             ->deleteJson('/api/v1/company/integrations/tokens/'.$response->json('data.id'))
@@ -90,6 +96,12 @@ class IntegrationApiTest extends TenantTestCase
             'Idempotency-Key' => 'booking-2026-1',
         ])->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('data.id', $jobId);
 
+        $changedPayload = $payload;
+        $changedPayload['customer_name'] = 'Farklı müşteri';
+        $this->withToken($token)->postJson('/api/v1/integrations/jobs', $changedPayload, [
+            'Idempotency-Key' => 'booking-2026-1',
+        ])->assertStatus(409)->assertJsonPath('code', 'idempotency_key_conflict');
+
         $this->inTenant(function () use ($jobId): void {
             $this->assertSame(1, Job::count());
             $this->assertSame('integration', Job::findOrFail($jobId)->events()->firstOrFail()->source);
@@ -117,6 +129,108 @@ class IntegrationApiTest extends TenantTestCase
         $this->withToken($token)->postJson('/api/v1/integrations/jobs', $this->jobPayload(), [
             'Idempotency-Key' => 'expired-booking-1',
         ])->assertUnauthorized();
+    }
+
+
+    public function test_signed_v2_endpoint_rejects_missing_invalid_and_expired_signatures(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $issued = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'HMAC v2'])
+            ->assertCreated();
+        $token = $issued->json('data.token');
+        $secret = $issued->json('data.signature_secret');
+        $payload = $this->jobPayload();
+        $key = 'hmac-booking-1';
+        $timestamp = (string) now()->timestamp;
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $signature = $this->integrationSignature($secret, $timestamp, $key, $body);
+
+        $this->withToken($token)->postJson('/api/v1/integrations/v2/jobs', $payload, [
+            'Idempotency-Key' => $key,
+        ])->assertUnauthorized()->assertJsonPath('code', 'integration_signature_required');
+
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, str_repeat('0', 64))
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $expiredTimestamp = (string) (now()->timestamp - 301);
+        $expiredSignature = $this->integrationSignature($secret, $expiredTimestamp, $key, $body);
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $expiredTimestamp, $expiredSignature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_timestamp_expired');
+
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $signature)
+            ->assertCreated()->assertJsonPath('duplicate', false);
+    }
+
+    public function test_v2_signature_binds_idempotency_key_and_replayed_request_is_idempotent(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $issued = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'HMAC replay test'])
+            ->assertCreated();
+        $token = $issued->json('data.token');
+        $secret = $issued->json('data.signature_secret');
+        $payload = $this->jobPayload();
+        $key = 'signed-booking-unique';
+        $timestamp = (string) now()->timestamp;
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $signature = $this->integrationSignature($secret, $timestamp, $key, $body);
+
+        $first = $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $signature)
+            ->assertCreated()->assertJsonPath('duplicate', false);
+        $jobId = $first->json('data.id');
+
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $signature)
+            ->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('data.id', $jobId);
+
+        $this->sendSignedIntegrationRequest($token, $payload, 'tampered-idempotency-key', $timestamp, $signature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $changedPayload = $payload;
+        $changedPayload['customer_name'] = 'Farklı müşteri';
+        $changedBody = json_encode($changedPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $changedSignature = $this->integrationSignature($secret, $timestamp, $key, $changedBody);
+        $this->sendSignedIntegrationRequest($token, $changedPayload, $key, $timestamp, $changedSignature)
+            ->assertStatus(409)->assertJsonPath('code', 'idempotency_key_conflict');
+
+        $this->inTenant(function (): void {
+            $this->assertSame(1, Job::count());
+        });
+    }
+
+    private function integrationSignature(string $secret, string $timestamp, string $key, string $body): string
+    {
+        $canonical = implode("\n", [
+            'POST',
+            '/api/v1/integrations/v2/jobs',
+            $timestamp,
+            $key,
+            $body,
+        ]);
+
+        return hash_hmac('sha256', $canonical, $secret);
+    }
+
+    private function sendSignedIntegrationRequest(string $token, array $payload, string $key, string $timestamp, string $signature)
+    {
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->withToken($token)->call(
+            'POST',
+            '/api/v1/integrations/v2/jobs',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+                'HTTP_IDEMPOTENCY_KEY' => $key,
+                'HTTP_X_INTEGRATION_TIMESTAMP' => $timestamp,
+                'HTTP_X_INTEGRATION_SIGNATURE' => $signature,
+            ],
+            $body,
+        );
     }
 
 }

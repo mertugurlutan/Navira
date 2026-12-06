@@ -129,6 +129,10 @@ Route::prefix('v1')->group(function () {
 
     Route::post('integrations/jobs', [IntegrationController::class, 'receiveJob'])
         ->middleware(['throttle:60,1', 'integration.token']);
+
+    // Signed v2 endpoint; v1 remains available during the integration migration window.
+    Route::post('integrations/v2/jobs', [IntegrationController::class, 'receiveJob'])
+        ->middleware(['throttle:60,1', 'integration.token', 'integration.signature']);
 });
 
 Route::prefix('platform/v1')->group(function () {
