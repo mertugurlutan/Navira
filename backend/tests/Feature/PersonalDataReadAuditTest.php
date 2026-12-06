@@ -104,4 +104,25 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertSame(1, (int) $planLog->record_count);
     }
 
+    public function test_remaining_crm_admin_read_endpoints_are_audited(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin);
+
+        $this->getJson('/api/v1/crm/announcements')->assertOk();
+        $this->getJson('/api/v1/crm/activity')->assertOk();
+        $this->getJson('/api/v1/crm/schema')->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['crm_announcement_list', 'crm_activity_list', 'crm_schema_view'])
+            ->orderBy('action')
+            ->get());
+
+        $this->assertCount(3, $logs);
+        foreach ($logs as $log) {
+            $this->assertSame($admin->id, (int) $log->user_id);
+            $this->assertGreaterThanOrEqual(0, (int) $log->record_count);
+            $this->assertStringNotContainsString('password', (string) $log->detail);
+        }
+    }
 }
