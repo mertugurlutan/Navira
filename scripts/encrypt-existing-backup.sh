@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 # Optional root-owned shell environment file for manual/cron migration runs.
-if [ -n "\${BACKUP_ENV_FILE:-}" ]; then
+if [ -n "${BACKUP_ENV_FILE:-}" ]; then
   [ -r "$BACKUP_ENV_FILE" ] || { echo "HATA: BACKUP_ENV_FILE okunamıyor: $BACKUP_ENV_FILE" >&2; exit 1; }
   set -a
   # shellcheck disable=SC1090
@@ -11,14 +11,14 @@ if [ -n "\${BACKUP_ENV_FILE:-}" ]; then
   set +a
 fi
 
-SET="\${1:-}"
+SET="${1:-}"
 [ -n "$SET" ] || { echo "Kullanım: BACKUP_AGE_RECIPIENT=age1... bash scripts/encrypt-existing-backup.sh <backup-set-directory>" >&2; exit 2; }
 [ -d "$SET" ] || { echo "HATA: Yedek dizini bulunamadı: $SET" >&2; exit 1; }
 case "$SET" in
   *.partial) echo "HATA: Kısmi yedek dizini dönüştürülemez." >&2; exit 1 ;;
 esac
 
-: "\${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT tanımlanmalı}"
+: "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT tanımlanmalı}"
 command -v age >/dev/null 2>&1 || { echo "HATA: Şifreleme için age komutu kurulu olmalı." >&2; exit 1; }
 
 ARCHIVE="$SET/backup.tar.gz.age"
@@ -57,7 +57,7 @@ gzip -t "$SET/storage-app.tar.gz"
 
 PARENT="$(dirname "$SET")"
 BASE="$(basename "$SET")"
-BUNDLE="$(mktemp "$PARENT/.\${BASE}.bundle.XXXXXX")"
+BUNDLE="$(mktemp "$PARENT/.${BASE}.bundle.XXXXXX")"
 AGE_TMP="$(mktemp "$SET/.backup.tar.gz.age.XXXXXX")"
 rm -f "$AGE_TMP"
 cleanup() {
