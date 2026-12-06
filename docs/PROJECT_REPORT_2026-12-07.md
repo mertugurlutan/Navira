@@ -7,7 +7,7 @@
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması eklenmektedir.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -20,14 +20,6 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 - PR #48: Platform yöneticisinin kendi profilini, tenant listesini ve tenant admin listesini okuması merkezi `platform_data_access_logs` tablosuna kaydedilir; platform kullanıcısı silinse de geçmiş FK `nullOnDelete` ile korunur.
 
 **PR bağlantıları:** [#46](https://github.com/mertugurlutan/Navira/pull/46) · [#47](https://github.com/mertugurlutan/Navira/pull/47) · [#48](https://github.com/mertugurlutan/Navira/pull/48)
-
-### PR #52 — Google Places adres arama denetimi
-
-- Başarılı autocomplete ve place details GET istekleri `personal_data_access_logs` içine kaydedilir.
-- Yalnızca aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisi saklanır.
-- Arama metni, session token ve place ID loglanmaz.
-
-**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). CI doğrulaması bekleniyor.
 
 ### PR #44 — Hassas okuma uçlarının denetlenmesi
 
@@ -63,6 +55,15 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Eski plaintext yedekler otomatik dönüştürülmez; güvenli geçiş/retention işlemi üretim öncesi yapılmalıdır.
 
 **PR:** [#51 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). Merge edildi; [CI run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) tüm kontrollerde başarılı.
+
+### PR #52 — Google Places adres arama denetimi
+
+- Başarılı autocomplete ve place details GET istekleri `personal_data_access_logs` içine kaydedilir.
+- Yalnızca aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisi saklanır.
+- Arama metni, session token ve place ID loglanmaz.
+
+**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). CI doğrulaması bekleniyor.
+
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
