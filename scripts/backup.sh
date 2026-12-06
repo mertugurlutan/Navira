@@ -61,7 +61,7 @@ fi
 
 # Production can require encryption. age uses a public recipient on the backup host;
 # the matching identity stays outside the host and is only needed for restore.
-if [[ "${BACKUP_ENCRYPTION_REQUIRED:-0}" =~ ^(1|true|TRUE|yes|YES)$ ]] && [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
+if [[ "${BACKUP_ENCRYPTION_REQUIRED:-0}" =~ ^(1|true|TRUE|yes|YES|on|ON)$ ]] && [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
   echo "HATA: BACKUP_ENCRYPTION_REQUIRED=1 ancak BACKUP_AGE_RECIPIENT tanımlı değil." >&2
   exit 1
 fi
