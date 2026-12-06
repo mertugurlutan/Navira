@@ -97,7 +97,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 | Yüksek | Erişim denetimi tamlığı | PR #42–#44 kapsamı genişletti; gerçek route listesiyle uçtan uca karşılaştırma yapılmalı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
-| Yüksek | Yedek şifreleme | Yedek scripti DB dump'larını gzip ve storage arşivini tar.gz olarak üretir; depoda dosya seviyesinde şifreleme zorunlu değildir. Uzak hook tarafında şifreleme yapılması tek başına yerel yedekleri korumaz; üretim öncesi uçtan uca şifreli yedekleme ve geri yükleme desteği eklenmeli/doğrulanmalı |
+| Yüksek | Yedek şifreleme | PR #50 age tabanlı şifreli arşiv/restore desteği ve production readiness zorunluluğu ekler; gerçek üretim anahtar kurulumu, eski plaintext yedek geçişi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
 | Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
