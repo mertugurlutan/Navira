@@ -37,7 +37,7 @@ class EncryptionKeyRotationTest extends TenantTestCase
         });
 
         $recordDetails = CrmSensitiveData::encrypt('resources', 'accounts', ['phone' => '+905551234567']);
-        $profileDetails = CrmSensitiveData::encrypt('profiles', 'drivers', ['identity_number' => 'ID-ROTATE-123']);
+        $profileDetails = CrmSensitiveData::encrypt('profiles', 'drivers', ['identity_no' => 'ID-ROTATE-123']);
         $this->inTenant(function () use ($recordDetails, $profileDetails, $driver): void {
             DB::table('crm_records')->insert([
                 'kind' => 'accounts',
@@ -102,7 +102,7 @@ class EncryptionKeyRotationTest extends TenantTestCase
         $record = $this->inTenant(fn () => DB::table('crm_records')->where('code', 'KEY-ROTATION')->value('details'));
         $profile = $this->inTenant(fn () => DB::table('crm_profiles')->where('entity_id', $driver->id)->value('details'));
         $this->assertSame('+905551234567', CrmSensitiveData::decrypt('resources', 'accounts', json_decode($record, true, 512, JSON_THROW_ON_ERROR))['phone']);
-        $this->assertSame('ID-ROTATE-123', CrmSensitiveData::decrypt('profiles', 'drivers', json_decode($profile, true, 512, JSON_THROW_ON_ERROR))['identity_number']);
+        $this->assertSame('ID-ROTATE-123', CrmSensitiveData::decrypt('profiles', 'drivers', json_decode($profile, true, 512, JSON_THROW_ON_ERROR))['identity_no']);
 
         $this->assertSame('TOTP-ROTATION-SECRET', Crypt::decryptString(
             (string) DB::connection($central)->table('platform_users')->where('username', 'keyrotationadmin')->value('totp_secret')
