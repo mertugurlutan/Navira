@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 class VerifyIntegrationSignature
 {
@@ -52,7 +53,7 @@ class VerifyIntegrationSignature
 
         try {
             $signingSecret = Crypt::decryptString($integrationToken->signature_secret);
-        } catch (\\Illuminate\\Contracts\\Encryption\\DecryptException $exception) {
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $exception) {
             return response()->json([
                 'code' => 'integration_signature_unavailable',
                 'message' => 'İmzalama anahtarı çözümlenemedi. Yeni bir entegrasyon anahtarı oluşturun.',
