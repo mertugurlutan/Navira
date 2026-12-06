@@ -177,4 +177,28 @@ class PlatformAdminTest extends TestCase
             ])->assertTooManyRequests();
     }
 
+    public function test_platform_tenant_and_admin_reads_are_audited(): void
+    {
+        $this->createEnrolledAdmin();
+        $token = $this->login()->assertOk()->json('token');
+
+        \App\Models\Tenant::create([
+            'id' => 'audit-demo',
+            'name' => 'Audit Demo',
+            'status' => 'active',
+            'plan' => 'basic',
+            'max_drivers' => 10,
+            'max_users' => 10,
+            'timezone' => 'Europe/Istanbul',
+        ]);
+
+        $this->withToken($token)->getJson('/api/platform/v1/tenants')->assertOk();
+        $this->withToken($token)->getJson('/api/platform/v1/tenants/audit-demo/admins')->assertOk();
+
+        $logs = DB::table('platform_data_access_logs')->orderBy('action')->get();
+        $this->assertCount(2, $logs);
+        $this->assertSame(['platform_tenant_admin_list', 'platform_tenant_list'], $logs->pluck('action')->all());
+        $this->assertSame('tenant_id:audit-demo', $logs->firstWhere('action', 'platform_tenant_admin_list')->detail);
+        $this->assertGreaterThanOrEqual(1, (int) $logs->firstWhere('action', 'platform_tenant_list')->record_count);
+    }
 }
