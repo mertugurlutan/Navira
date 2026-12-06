@@ -28,6 +28,13 @@ class CrmCompletionTest extends TenantTestCase {
   $profileStored=$this->inTenant(fn()=>DB::table('crm_profiles')->where('entity','vehicles')->where('entity_id',$vehicle->id)->value('details'));
   $this->assertStringNotContainsString($chassis,$profileStored);$this->assertStringNotContainsString($registration,$profileStored);
   $this->getJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id)->assertOk()->assertJsonPath('data.chassis_no',$chassis)->assertJsonPath('data.registration_no',$registration);
+  $driverUser=$this->makeUser('driver');
+  $driverId=$this->inTenant(fn()=>DB::table('drivers')->insertGetId(['user_id'=>$driverUser->id,'status'=>'off_shift','created_at'=>now(),'updated_at'=>now()]));
+  $identity='12345678901';$license='LIC-PRIVATE-001';$driverIban='TR340006200000000000000002';
+  $this->putJson('/api/v1/crm/profiles/drivers/'.$driverId,['identity_no'=>$identity,'birth_date'=>'1990-01-01','license_no'=>$license,'iban'=>$driverIban,'email'=>'driver-private@example.test'])->assertOk()->assertJsonPath('data.identity_no',$identity);
+  $driverStored=$this->inTenant(fn()=>DB::table('crm_profiles')->where('entity','drivers')->where('entity_id',$driverId)->value('details'));
+  $this->assertStringNotContainsString($identity,$driverStored);$this->assertStringNotContainsString($license,$driverStored);$this->assertStringNotContainsString($driverIban,$driverStored);
+  $this->getJson('/api/v1/crm/profiles/drivers/'.$driverId)->assertOk()->assertJsonPath('data.identity_no',$identity)->assertJsonPath('data.iban',$driverIban);
  }
  public function test_csv_preview_commit_and_reimport_are_safe():void{
   $admin=$this->makeUser('company_admin');$this->actingAsTenantUser($admin);
