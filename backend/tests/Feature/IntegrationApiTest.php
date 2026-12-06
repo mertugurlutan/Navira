@@ -28,7 +28,7 @@ class IntegrationApiTest extends TenantTestCase
         $this->assertSame(hash('sha256', $token), $storedHash);
         $this->assertNotSame($token, $storedHash);
         $this->assertNotSame($signingSecret, $record->signature_secret);
-        $this->assertSame($signingSecret, \\Illuminate\\Support\\Facades\\Crypt::decryptString($record->signature_secret));
+        $this->assertSame($signingSecret, \Illuminate\Support\Facades\Crypt::decryptString($record->signature_secret));
         $this->actingAsTenantUser($admin)->getJson('/api/v1/company/integrations/tokens')
             ->assertOk()->assertJsonMissingPath('data.0.signature_secret');
 
