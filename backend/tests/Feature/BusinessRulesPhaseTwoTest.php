@@ -234,5 +234,32 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->assertSame(4, (int) $this->inTenant(fn () => $vehicle->fresh()->capacity));
     }
 
+    public function test_driver_vehicle_cannot_change_while_an_open_job_exists(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [, $driver, $vehicle] = $this->makeReadyDriver();
+        $replacement = $this->makeVehicle();
+
+        $this->actingAsTenantUser($admin);
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload([
+            'driver_id' => $driver->id,
+            'vehicle_id' => $vehicle->id,
+        ]))->assertCreated()->json('data');
+
+        $this->putJson("/api/v1/drivers/{$driver->id}", ['vehicle_id' => $replacement->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('vehicle_id');
+        $this->putJson("/api/v1/drivers/{$driver->id}", ['vehicle_id' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('vehicle_id');
+
+        $this->assertSame(
+            $vehicle->id,
+            (int) $this->inTenant(fn () => $driver->fresh()->current_vehicle_id)
+        );
+        $this->assertSame(
+            $vehicle->id,
+            (int) $this->inTenant(fn () => DB::table('jobs')->where('id', $job['id'])->value('vehicle_id'))
+        );
+    }
+
 
 }
