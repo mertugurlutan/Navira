@@ -17,7 +17,9 @@ class IntegrationApiTest extends TenantTestCase
             ->assertJsonPath('data.label', 'Rezervasyon sistemi');
 
         $token = $response->json('data.token');
+        $signingSecret = $response->json('data.signature_secret');
         $this->assertStringStartsWith('ati_', $token);
+        $this->assertStringStartsWith('ats_', $signingSecret);
         $central = config('tenancy.database.central_connection');
         $record = DB::connection($central)->table('integration_api_tokens')->where('id', $response->json('data.id'))->first();
         $storedHash = $record->token_hash;
@@ -25,6 +27,10 @@ class IntegrationApiTest extends TenantTestCase
         $this->assertSame(now()->addDays(365)->toDateString(), \Illuminate\Support\Carbon::parse($record->expires_at)->toDateString());
         $this->assertSame(hash('sha256', $token), $storedHash);
         $this->assertNotSame($token, $storedHash);
+        $this->assertNotSame($signingSecret, $record->signature_secret);
+        $this->assertSame($signingSecret, \\Illuminate\\Support\\Facades\\Crypt::decryptString($record->signature_secret));
+        $this->actingAsTenantUser($admin)->getJson('/api/v1/company/integrations/tokens')
+            ->assertOk()->assertJsonMissingPath('data.0.signature_secret');
 
         $this->actingAsTenantUser($admin)
             ->deleteJson('/api/v1/company/integrations/tokens/'.$response->json('data.id'))
