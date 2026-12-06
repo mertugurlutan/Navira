@@ -44,6 +44,12 @@ class PrivacyTest extends TenantTestCase
         $this->assertEquals(36.8848, (float) $recent->last_lat);
         $this->assertEquals(30.7056, (float) $recent->last_lng);
         $this->assertNotNull($recent->last_seen_at);
+        $this->inTenant(fn () => $this->assertDatabaseHas('personal_data_access_logs', [
+            'user_id' => null,
+            'action' => 'privacy_anonymize_driver_locations',
+            'detail' => 'retention_months:12',
+            'record_count' => 1,
+        ]));
     }
 
     public function test_closed_jobs_past_retention_are_anonymized_and_others_kept(): void
@@ -71,6 +77,12 @@ class PrivacyTest extends TenantTestCase
         $this->assertEquals(100.0, (float) $rows[$old->id]->price, 'financial data is kept');
         $this->assertSame('Ayşe Yılmaz', $rows[$recent->id]->customer_name);
         $this->assertSame('Ayşe Yılmaz', $rows[$openOld->id]->customer_name, 'open jobs are never anonymized');
+        $this->inTenant(fn () => $this->assertDatabaseHas('personal_data_access_logs', [
+            'user_id' => null,
+            'action' => 'privacy_anonymize_jobs',
+            'detail' => 'retention_months:12',
+            'record_count' => 1,
+        ]));
     }
 
     public function test_expired_job_gps_events_are_anonymized_but_recent_events_are_kept(): void
