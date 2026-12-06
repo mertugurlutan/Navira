@@ -515,7 +515,6 @@ class JobController extends Controller
 
         $job = DB::transaction(function () use ($request, $id, $data) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
-            $this->assertNotAnonymized($job);
             $user = $request->user();
 
             if ($user->role === 'driver') {
@@ -523,6 +522,7 @@ class JobController extends Controller
                 if (!$driverId || (int) $job->driver_id !== $driverId) {
                     $this->fail('forbidden', 'Bu iş size atanmadı.', 403);
                 }
+                $this->assertNotAnonymized($job);
                 if (!$job->canDriverMoveTo($data['status'])) {
                     $this->fail('invalid_transition', 'Bu durum geçişi yapılamaz.', 422);
                 }
@@ -533,6 +533,7 @@ class JobController extends Controller
                 if (!$user->isStaff()) {
                     $this->fail('forbidden', 'Bu işlem için yetkiniz yok.', 403);
                 }
+                $this->assertNotAnonymized($job);
                 if ($data['status'] !== 'cancelled') {
                     $this->fail('invalid_transition', 'Operasyon yalnızca işi iptal edebilir.', 422);
                 }
