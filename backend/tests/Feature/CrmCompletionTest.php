@@ -9,9 +9,12 @@ class CrmCompletionTest extends TenantTestCase {
  public function test_document_storage_expiry_and_tenant_isolation():void{
   $admin=$this->makeUser('company_admin');$v=$this->makeVehicle();$this->actingAsTenantUser($admin);
   $id=$this->post('/api/v1/crm/documents',['entity'=>'vehicles','entity_id'=>$v->id,'title'=>'Muayene','expires_on'=>now()->addDay()->toDateString(),'file'=>UploadedFile::fake()->create('document.pdf',5,'application/pdf')],['Accept'=>'application/json'])->assertCreated()->json('data.id');
-  $this->getJson('/api/v1/crm/alerts')->assertOk()->assertJsonCount(1,'data');$this->get('/api/v1/crm/documents/'.$id)->assertOk();
+  $this->getJson('/api/v1/crm/alerts')->assertOk()->assertJsonCount(1,'data');$this->getJson('/api/v1/crm/documents?entity=vehicles&entity_id='.$v->id)->assertOk()->assertJsonCount(1,'data');$this->get('/api/v1/crm/documents/'.$id)->assertOk();
+  $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_list')->count()));
+  $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_download')->count()));
   $other=$this->createTenant();$user=$this->makeUser('company_admin',[],$other);$this->actingAsTenantUser($user,'web',$other)->get('/api/v1/crm/documents/'.$id)->assertNotFound();
   $this->actingAsTenantUser($admin)->deleteJson('/api/v1/crm/documents/'.$id)->assertOk();$this->getJson('/api/v1/crm/alerts')->assertJsonCount(0,'data');
+  $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_delete')->count()));
  }
  public function test_csv_preview_commit_and_reimport_are_safe():void{
   $admin=$this->makeUser('company_admin');$this->actingAsTenantUser($admin);
