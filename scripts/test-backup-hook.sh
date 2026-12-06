@@ -73,14 +73,14 @@ HOOK
 chmod +x "$ENCRYPTED_HOOK"
 mkdir -p "$TMP/encrypted-backups" "$TMP/enforcement-backups"
 if env PATH="$TMP/bin:$PATH" MYSQL="$TMP/bin/mysql" MYSQLDUMP="$TMP/bin/mysqldump" \
-  BACKUP_DIR="$TMP/enforcement-backups" BACKUP_ENCRYPTION_REQUIRED=1 \
+  BACKUP_DIR="$TMP/enforcement-backups" BACKUP_ENCRYPTION_REQUIRED=true \
   bash "$TMP/repo/scripts/backup.sh" >/dev/null 2>&1; then
   echo "Expected required encryption to reject a missing age recipient" >&2
   exit 1
 fi
 [ -z "$(find "$TMP/enforcement-backups" -mindepth 1 -maxdepth 1 -print -quit)" ]
 env PATH="$TMP/bin:$PATH" MYSQL="$TMP/bin/mysql" MYSQLDUMP="$TMP/bin/mysqldump" \
-  BACKUP_DIR="$TMP/encrypted-backups" BACKUP_ENCRYPTION_REQUIRED=1 \
+  BACKUP_DIR="$TMP/encrypted-backups" BACKUP_ENCRYPTION_REQUIRED=true \
   BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_POST_HOOK="$ENCRYPTED_HOOK" \
   bash "$TMP/repo/scripts/backup.sh" >/dev/null
 ENCRYPTED_SET="$(find "$TMP/encrypted-backups" -mindepth 1 -maxdepth 1 -type d -name '20*' | head -1)"
