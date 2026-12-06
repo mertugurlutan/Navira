@@ -17,7 +17,7 @@ use App\Http\Controllers\Api\VehicleExpenseController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:tenant-login');
 
     // tenant.token: firma veritabanına geçer, sonra auth:sanctum oturumu doğrular
     Route::middleware(['tenant.token', 'auth:sanctum', \App\Http\Middleware\ActiveUser::class, \App\Http\Middleware\GreeterScope::class, \App\Http\Middleware\EnforceLoginIp::class, \App\Http\Middleware\RecordCrmActivity::class])->group(function () {
@@ -132,7 +132,7 @@ Route::prefix('v1')->group(function () {
 });
 
 Route::prefix('platform/v1')->group(function () {
-    Route::post('auth/login', [PlatformAuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('auth/login', [PlatformAuthController::class, 'login'])->middleware('throttle:platform-login');
     Route::middleware(PlatformAuthenticate::class)->group(function () {
         Route::get('me', [PlatformAuthController::class, 'me']);
         Route::post('auth/logout', [PlatformAuthController::class, 'logout']);
