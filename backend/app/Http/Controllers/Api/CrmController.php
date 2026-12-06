@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Support\CrmSensitiveData;
 
 /** Web-only management surface. Every query uses the authenticated tenant connection. */
 class CrmController extends Controller
@@ -76,7 +77,7 @@ class CrmController extends Controller
     }
     private function recordPayload(object $row): array
     {
-        return array_merge(json_decode($row->details, true), [
+        return array_merge(CrmSensitiveData::decrypt('resources', $row->kind, json_decode($row->details, true)), [
             'id' => $row->id, 'name' => $row->name, 'code' => $row->code,
             'is_active' => (bool) $row->is_active, 'created_at' => $row->created_at,
         ]);
@@ -134,7 +135,7 @@ class CrmController extends Controller
         $savedId = DB::transaction(function () use ($data, $id, $kind, $isPlace, $table) {
             $base = $isPlace ? array_intersect_key($data, array_flip(['name', 'address', 'lat', 'lng'])) : [
                 'kind' => $kind, 'name' => $data['name'], 'code' => $data['code'], 'is_active' => $data['is_active'] ?? true,
-                'details' => json_encode($data, JSON_UNESCAPED_UNICODE),
+                'details' => json_encode(CrmSensitiveData::encrypt('resources', $kind, $data), JSON_UNESCAPED_UNICODE),
             ];
             $base['updated_at'] = now();
             if ($id) DB::table($table)->where('id', $id)->update($base);
@@ -181,7 +182,7 @@ class CrmController extends Controller
     {
         $existing = DB::table('crm_profiles')->where('entity', $entity)->where('entity_id', $id)->first();
         DB::table('crm_profiles')->updateOrInsert(['entity' => $entity, 'entity_id' => $id], [
-            'details' => json_encode($data, JSON_UNESCAPED_UNICODE), 'updated_at' => now(), 'created_at' => $existing->created_at ?? now(),
+            'details' => json_encode(CrmSensitiveData::encrypt('profiles', $entity, $data), JSON_UNESCAPED_UNICODE), 'updated_at' => now(), 'created_at' => $existing->created_at ?? now(),
         ]);
     }
     public function profile(Request $request, string $entity, int $id)
@@ -190,7 +191,7 @@ class CrmController extends Controller
         abort_unless(isset($this->definitions()['profiles'][$entity]), 404);
         abort_unless(DB::table($entity)->where('id', $id)->exists(), 404);
         $raw = DB::table('crm_profiles')->where('entity', $entity)->where('entity_id', $id)->value('details');
-        return response()->json(['data' => json_decode($raw ?: '{}', true)]);
+        return response()->json(['data' => CrmSensitiveData::decrypt('profiles', $entity, json_decode($raw ?: '{}', true))]);
     }
     public function updateProfile(Request $request, string $entity, int $id)
     {

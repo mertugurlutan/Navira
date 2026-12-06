@@ -27,7 +27,7 @@
           "label": "Referans kur",
           "type": "number",
           "required": true,
-          "min": 1e-06,
+          "min": 0.000001,
           "step": "0.000001"
         }
       ],
@@ -448,13 +448,15 @@
           "key": "phone",
           "label": "Telefon",
           "type": "tel",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "email",
           "label": "E-posta",
           "type": "email",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "currency_id",
@@ -473,19 +475,22 @@
           "key": "tax_number",
           "label": "Vergi / kimlik numarası",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "address",
           "label": "Fatura adresi",
           "type": "textarea",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "iban",
           "label": "IBAN",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "uetds_code",
@@ -497,7 +502,8 @@
           "key": "notes",
           "label": "Notlar",
           "type": "textarea",
-          "required": false
+          "required": false,
+          "encrypted": true
         }
       ],
       "columns": [
@@ -994,13 +1000,15 @@
           "key": "chassis_no",
           "label": "Şasi numarası",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "registration_no",
           "label": "Ruhsat numarası",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "inspection_until",
@@ -1024,7 +1032,8 @@
           "key": "notes",
           "label": "Notlar",
           "type": "textarea",
-          "required": false
+          "required": false,
+          "encrypted": true
         }
       ]
     },
@@ -1042,25 +1051,29 @@
           "key": "identity_no",
           "label": "Kimlik numarası",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "email",
           "label": "E-posta",
           "type": "email",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "birth_date",
           "label": "Doğum tarihi",
           "type": "date",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "license_no",
           "label": "Ehliyet numarası",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "license_class",
@@ -1090,7 +1103,8 @@
           "key": "iban",
           "label": "IBAN",
           "type": "text",
-          "required": false
+          "required": false,
+          "encrypted": true
         },
         {
           "key": "bank_name",
@@ -1114,7 +1128,8 @@
           "key": "notes",
           "label": "Notlar",
           "type": "textarea",
-          "required": false
+          "required": false,
+          "encrypted": true
         }
       ]
     }
