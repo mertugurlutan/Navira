@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Driver;
+use App\Support\AdminDatabase;
 use App\Support\CrmSensitiveData;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Crypt;
@@ -56,7 +57,7 @@ class EncryptionKeyRotationTest extends TenantTestCase
             ]);
         });
 
-        $central = \\App\\Support\\AdminDatabase::connection() ?: (string) config('tenancy.database.central_connection');
+        $central = AdminDatabase::connection() ?: (string) config('tenancy.database.central_connection');
         $totpCipher = Crypt::encryptString('TOTP-ROTATION-SECRET');
         $signatureCipher = Crypt::encryptString('INTEGRATION-ROTATION-SECRET');
         DB::connection($central)->table('platform_users')->insert([
