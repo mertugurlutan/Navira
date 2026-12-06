@@ -149,7 +149,7 @@ class RotateApplicationEncryptionKeyCommand extends Command
             }
 
             foreach ($centralCounts as $scope => $count) {
-                $this->line(($dryRun ? 'Aday' : 'Yenilenen')." {$scope}: {$count}");
+                $this->line(($dryRun ? 'Taranacak' : 'Yenilenen')." {$scope}: {$count}");
                 if (!$dryRun && $count > 0) {
                     Log::info('Application encryption key rotation completed', ['scope' => $scope, 'record_count' => $count]);
                 }
