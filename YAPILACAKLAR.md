@@ -1,3 +1,22 @@
+# Güncel çalışma durumu — 7 Aralık 2026
+
+Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/çalışma notlarıdır; güncel açık iş listesi değildir. Doğrulanmış teknik durum için [Proje durumu](docs/PROJECT_STATUS.md), [KVKK değerlendirmesi](docs/DATA_RETENTION_AUDIT.md) ve [7 Aralık proje raporu](docs/PROJECT_REPORT_2026-12-07.md) esas alınmalıdır.
+
+## Şu an açık olan ana işler
+
+- [ ] Hassas kişisel veri içeren GET uçlarını gerçek Laravel route listesiyle karşılaştırıp erişim denetimi kapsamını doğrulamak.
+- [ ] Erişim logları için amaç bazlı saklama sınıflarını tasarlamak; imha/anonimleştirme işlem kayıtlarını en az 3 yıl korumak. Onay olmadan otomatik silme eklememek.
+- [ ] CRM belge türleri için hukuki dayanak, saklama süresi, başlangıç/bitiş ve legal hold matrisini karara bağlamak.
+- [ ] APP_KEY saklama/rotasyon, veritabanı disk şifrelemesi ve yedek şifrelemesini canlı altyapıda doğrulamak.
+- [ ] NAV-001 eşzamanlı atama/pasifleştirme için iki ayrı HTTP isteğiyle endpoint seviyesinde regresyon testi eklemek.
+- [ ] Alan adı ve hosting kararı sonrası canlı API/entegrasyon, yedekleme ve geri yükleme testlerini yapmak.
+
+---
+
+## Tarihsel çalışma notları
+
+26 Kasım 2026 ve öncesindeki özgün talepler, kapsam notları ve tarihsel maddeler aşağıda korunmuştur. Bunları güncel açık iş olarak değerlendirmeden önce yukarıdaki proje durumu belgeleriyle karşılaştırın.
+
 # Güncel durum — 26 Kasım 2026
 
 Tedarikçi/karşılamacı atama ve ödeme bağlantısı, firma veritabanında kalıcı plan kartları, mesafeyi dikkate alan tahmini planlama, dövizli transfer/hakediş ve özel XLSX çıktıları eklendi. Ayrıntılı kullanım ve sınırlar [YAYIN_PAKETLERI.md](YAYIN_PAKETLERI.md) içindeki 26 Kasım bölümündedir.

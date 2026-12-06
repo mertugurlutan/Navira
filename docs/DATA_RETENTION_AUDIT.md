@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 6 Aralık 2026 (PR #40 dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #44 dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -48,7 +48,7 @@ Bu süreler, Navira'daki her cari karta, her sürücü belgesine veya her CRM do
 | Araç profili | Şasi no, ruhsat no, notlar | Laravel Crypt ile alan bazlı şifreleme | Araç sahipliği/iş ilişkisi ve belge niteliğine göre süre belirlenmeli |
 | Cari kartlar | Telefon, e-posta, vergi/kimlik no, adres, IBAN, notlar | Laravel Crypt ile alan bazlı şifreleme | Ticari kayıt ile iletişim/CRM verisi ayrıştırılmalı |
 | CRM belgeleri | Kimlik, ehliyet, ruhsat, sigorta, SRC ve benzeri dosyalar | Tenant'a özel özel depolama; expires_on yalnızca uyarı üretir | Otomatik silme yok; belge türü bazlı politika bekliyor |
-| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | CRM belge listeleme/indirme/silme, şoför/cari/araç profili erişimleri, anonimleştirme ve rapor e-postası gibi olaylar kaydedilir; repoda otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
+| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | PR #42–#44 ile CRM, kullanıcı/şoför, transfer, workspace, finans, rapor, araç, kayıtlı yer, entegrasyon ve dışa aktarım okumalarının kapsamı genişletildi; otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
 | Entegrasyon ve uygulama kayıtları | Token/istek referansı, teknik olaylar | Tenant izolasyonu ve mevcut teknik loglar | Loglarda kişisel veri bulunup bulunmadığı ayrıca izlenmeli |
 
 ## 4. Mevcut otomatik anonimleştirme
@@ -105,7 +105,16 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 - `users.name` ve `users.username` normal sütunlarda kalır; ekranlarda gösterim/sıralama ve kimlik doğrulama/benzersizlik için gereklidir. Bu alanlar için ayrı arama/sıralama tasarımı olmadan şifreleme yapılmamalıdır.
 - `users.phone` ve `drivers.license_no` PR #40 ile şifrelenir; migration eski düz metin değerlerini dönüştürür. Şifreli cast kullanımı nedeniyle doğrudan SQL filtreleri/raporları bu alanları çözemez; yeni sorgu gereksinimleri model katmanı üzerinden tasarlanmalıdır.
 
-## 7. Açık işler
+
+## 7. Erişim denetimi kapsamı — 7 Aralık 2026
+
+PR #42–#44 ile başarılı hassas okuma ve dışa aktarma işlemlerinin denetim kapsamı genişletilmiştir. Olay sınıfları CRM belge listeleme/indirme/silme; cari, sürücü ve araç profilleri; transfer ve iş geçmişi; workspace, karşılamacı ve kullanıcı/şoför listeleri; rapor ve finans verileri; araç gideri/makbuz; araçlar ve kayıtlı yerler; CRM ticari işler/defter/uçuş/belge uyarıları/servis ayarları; entegrasyon token metadata ve kendi profil görüntülemesini içerir.
+
+Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdesini içermez. Olay türü, gerekli kayıt kapsamı/kimliği, kayıt adedi, aktör, IP ve zaman gibi metaverilerle sınırlıdır. PR #44 CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılıdır.
+
+Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamına gelmez. Route listesiyle middleware eşleştirmelerinin karşılaştırılması ve hassas GET uçları için periyodik regresyon testi açık iştir.
+
+## 8. Açık işler
 
 - [ ] Veri sorumlusu/veri işleyen rolleri ve müşteri sözleşmeleri teyit edilsin.
 - [ ] Sürücü, araç, cari ve CRM belge türleri için amaç, hukuki sebep, veri sahibi grubu ve alıcı gruplarını içeren ayrıntılı işleme envanteri hazırlansın.
@@ -117,7 +126,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 - [ ] Uygulama yedekleri, veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
-## 8. Kaynaklar
+## 9. Kaynaklar
 
 - KVKK — [Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK)
 - KVKK — [Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi](https://www.kvkk.gov.tr/Icerik/2038/kisisel-verilerin-silinmesi-yok-edilmesi-veya-anonim-hale-getirilmesi)
