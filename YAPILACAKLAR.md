@@ -4,7 +4,7 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-- [ ] Hassas kişisel veri içeren GET uçlarını gerçek Laravel route listesiyle karşılaştırıp erişim denetimi kapsamını doğrulamak.
+- [ ] PR #42–#48 sonrasında hassas kişisel veri içeren GET uçlarını gerçek Laravel route listesiyle karşılaştırıp erişim denetimi kapsamını doğrulamak.
 - [ ] Erişim logları için amaç bazlı saklama sınıflarını tasarlamak; imha/anonimleştirme işlem kayıtlarını en az 3 yıl korumak. Onay olmadan otomatik silme eklememek.
 - [ ] CRM belge türleri için hukuki dayanak, saklama süresi, başlangıç/bitiş ve legal hold matrisini karara bağlamak.
 - [ ] APP_KEY saklama/rotasyon, veritabanı disk şifrelemesi ve yedek şifrelemesini canlı altyapıda doğrulamak.
