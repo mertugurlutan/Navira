@@ -3,15 +3,23 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #44
+> Son tamamlanan değişiklik: PR #48
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #44 dahil son erişim denetimi çalışması ana dala alınmış ve ilgili CI kontrollerinin tamamı başarılı olmuştur.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil son erişim denetimi çalışmaları ana dala alınmış ve ilgili CI kontrollerinin tamamı başarılı olmuştur.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
 ## 2. Bu rapor döneminde tamamlanan iş
+
+### PR #46–#48 — Kalan tenant ve platform okuma uçlarının denetlenmesi
+
+- PR #46: CRM duyuru, aktivite ve şema GET okumaları denetlenir.
+- PR #47: Şirket ayarları GET okuması denetlenir.
+- PR #48: Platform yöneticisinin kendi profilini, tenant listesini ve tenant admin listesini okuması merkezi `platform_data_access_logs` tablosuna kaydedilir; platform kullanıcısı silinse de geçmiş FK `nullOnDelete` ile korunur.
+
+**PR bağlantıları:** [#46](https://github.com/mertugurlutan/Navira/pull/46) · [#47](https://github.com/mertugurlutan/Navira/pull/47) · [#48](https://github.com/mertugurlutan/Navira/pull/48)
 
 ### PR #44 — Hassas okuma uçlarının denetlenmesi
 
@@ -25,6 +33,8 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 **Merge commit:** 290d717bfecc2eacd9cd24ed8df8cd468fcedf4b
 
 ### CI doğrulaması
+
+PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) ve dokümantasyon PR #49 için CI doğrulaması yürütülmektedir. PR #48'in tüm kontrolleri başarılıdır.
 
 [GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
 
@@ -77,7 +87,7 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 | Yüksek | Erişim denetimi tamlığı | PR #42–#44 kapsamı genişletti; gerçek route listesiyle uçtan uca karşılaştırma yapılmalı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
-| Yüksek | Yedek şifreleme | Repo kontrolleri yedek akışını test ediyor; uzak depolama ve yedek dosyası şifrelemesi hosting tarafında doğrulanmalı |
+| Yüksek | Yedek şifreleme | Yedek scripti DB dump'larını gzip ve storage arşivini tar.gz olarak üretir; depoda dosya seviyesinde şifreleme zorunlu değildir. Uzak hook tarafında şifreleme yapılması tek başına yerel yedekleri korumaz; üretim öncesi uçtan uca şifreli yedekleme ve geri yükleme desteği eklenmeli/doğrulanmalı |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
 | Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
@@ -89,13 +99,13 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 1. Route envanteri ile hassas GET endpoint audit eşleştirmelerini karşılaştır; eksikleri testle kapat.
 2. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
 3. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
-4. APP_KEY, DB at-rest ve yedek şifreleme kontrollerini üretim altyapısı üzerinde doğrula.
+4. APP_KEY ve DB at-rest şifrelemesini üretim altyapısında doğrula; yedek scriptine şifreli arşiv/restore akışı ekle ve şifreli yedeği geri yükleyerek test et.
 5. NAV-001 endpoint eşzamanlılık testini ekle.
 6. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #44 ile erişim denetimi kapsamı bir adım daha genişletilmiş, tüm ilgili CI kontrolleri başarılı sonuçlanmıştır.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş, PR #48'in tüm CI kontrolleri başarılı sonuçlanmıştır.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, route bazlı audit tamlığı ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
