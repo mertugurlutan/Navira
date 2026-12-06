@@ -108,6 +108,29 @@ class IntegrationApiTest extends TenantTestCase
         });
     }
 
+    public function test_deactivated_integration_owner_cannot_retrieve_jobs_through_idempotent_replay(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $token = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'Owner deactivation test'])
+            ->assertCreated()->json('data.token');
+        $payload = $this->jobPayload();
+
+        $this->withToken($token)->postJson('/api/v1/integrations/jobs', $payload, [
+            'Idempotency-Key' => 'owner-deactivated-booking',
+        ])->assertCreated();
+
+        $this->inTenant(fn () => $admin->fresh()->update(['is_active' => false]));
+
+        $this->withToken($token)->postJson('/api/v1/integrations/jobs', $payload, [
+            'Idempotency-Key' => 'owner-deactivated-booking',
+        ])->assertForbidden()->assertJsonPath('code', 'integration_owner_unavailable');
+
+        $this->inTenant(function (): void {
+            $this->assertSame(1, Job::count());
+        });
+    }
+
     public function test_expired_integration_token_is_rejected(): void
     {
         $admin = $this->makeUser('company_admin');
