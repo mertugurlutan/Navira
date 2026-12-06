@@ -600,14 +600,19 @@ class JobController extends Controller
         if ($data['status'] === 'reported' && empty($data['reference'])) {
             throw ValidationException::withMessages(['reference' => 'Bildirildi durumu için U-ETDS referans numarası girin.']);
         }
-        $job = Job::findOrFail($id);
-        $this->assertNotAnonymized($job);
-        $job->update([
-            'uetds_status' => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
-            'uetds_note' => $data['note'] ?? null,
-            'uetds_reported_at' => $data['status'] === 'reported' ? ($job->uetds_reported_at ?? now()) : null,
-            'uetds_updated_by' => $request->user()->id,
-        ]);
-        return response()->json(['data' => $job->fresh()]);
+        $job = DB::transaction(function () use ($request, $id, $data) {
+            $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $this->assertNotAnonymized($job);
+            $job->update([
+                'uetds_status' => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
+                'uetds_note' => $data['note'] ?? null,
+                'uetds_reported_at' => $data['status'] === 'reported' ? ($job->uetds_reported_at ?? now()) : null,
+                'uetds_updated_by' => $request->user()->id,
+            ]);
+
+            return $job->fresh();
+        });
+
+        return response()->json(['data' => $job]);
     }
 }
