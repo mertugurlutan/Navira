@@ -42,7 +42,24 @@ class VerifyIntegrationSignature
             $idempotencyKey,
             $request->getContent(),
         ]);
-        $expected = hash_hmac('sha256', $canonical, $token);
+        $integrationToken = $request->attributes->get('integration_token');
+        if (!$integrationToken || empty($integrationToken->signature_secret)) {
+            return response()->json([
+                'code' => 'integration_signature_unavailable',
+                'message' => 'Bu anahtar imzalı API erişimini desteklemiyor. Yeni bir entegrasyon anahtarı oluşturun.',
+            ], 409);
+        }
+
+        try {
+            $signingSecret = Crypt::decryptString($integrationToken->signature_secret);
+        } catch (\\Illuminate\\Contracts\\Encryption\\DecryptException $exception) {
+            return response()->json([
+                'code' => 'integration_signature_unavailable',
+                'message' => 'İmzalama anahtarı çözümlenemedi. Yeni bir entegrasyon anahtarı oluşturun.',
+            ], 409);
+        }
+
+        $expected = hash_hmac('sha256', $canonical, $signingSecret);
 
         if (!hash_equals($expected, $signature)) {
             return response()->json([
