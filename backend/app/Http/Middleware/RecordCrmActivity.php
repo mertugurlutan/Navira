@@ -14,16 +14,26 @@ class RecordCrmActivity
         $actor = $request->user();
         $response = $next($request);
 
-        // Driver CRM profiles contain identity, licence and banking details.
-        // Record successful reads without copying any personal values.
-        if ($actor?->isStaff() && $request->isMethod('GET') && $response->isSuccessful()
-            && preg_match('#^api/v1/crm/profiles/drivers/(\d+)$#', $request->path(), $matches)
-            && Schema::hasTable('personal_data_access_logs')) {
+        // Record successful reads of CRM resources containing personal or financial data.
+        // Logs contain only the scope, record count and actor metadata, never field values.
+        $access = null;
+        if ($actor?->isStaff() && $request->isMethod('GET') && $response->isSuccessful()) {
+            if (preg_match('#^api/v1/crm/profiles/drivers/(\\d+)$#', $request->path(), $matches)) {
+                $access = ['crm_driver_profile_view', 'driver_id:'.$matches[1], 1];
+            } elseif (preg_match('#^api/v1/crm/profiles/vehicles/(\\d+)$#', $request->path(), $matches)) {
+                $access = ['crm_vehicle_profile_view', 'vehicle_id:'.$matches[1], 1];
+            } elseif ($request->path() === 'api/v1/crm/records/accounts') {
+                $payload = json_decode($response->getContent(), true);
+                $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+                $access = ['crm_account_list', 'scope:accounts', $count];
+            }
+        }
+        if ($access && Schema::hasTable('personal_data_access_logs')) {
             DB::table('personal_data_access_logs')->insert([
                 'user_id' => $actor->id,
-                'action' => 'crm_driver_profile_view',
-                'detail' => 'driver_id:'.$matches[1],
-                'record_count' => 1,
+                'action' => $access[0],
+                'detail' => $access[1],
+                'record_count' => $access[2],
                 'ip' => $request->ip(),
                 'created_at' => now(),
             ]);
