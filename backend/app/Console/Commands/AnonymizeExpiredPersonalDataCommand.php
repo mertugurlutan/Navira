@@ -94,6 +94,18 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                         });
                     });
 
+                    $locationCutoff = now('UTC')->subMonths($months);
+                    DB::table('drivers')
+                        ->where(function ($query) use ($locationCutoff) {
+                            $query->whereNull('last_seen_at')->orWhere('last_seen_at', '<', $locationCutoff);
+                        })
+                        ->where(function ($query) {
+                            $query->whereNotNull('last_lat')
+                                ->orWhereNotNull('last_lng')
+                                ->orWhereNotNull('last_seen_at');
+                        })
+                        ->update(['last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
+
                     return $anonymized;
                 });
                 $this->line("{$tenant->id}: {$count} iş ".($this->option('dry-run') ? 'anonimleştirilecek' : 'anonimleştirildi')." ({$months} ay)");
