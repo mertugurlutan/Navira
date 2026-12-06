@@ -15,15 +15,48 @@ class DeviceTokenController extends Controller
             'platform' => 'required|in:ios,android',
         ]);
 
-        $existing = DB::table('device_tokens')->where('token', $data['token'])->exists();
-        $values = [
-            'user_id' => $request->user()->id,
-            'platform' => $data['platform'],
-            'last_used_at' => now(),
-            'updated_at' => now(),
-        ];
-        if (!$existing) $values['created_at'] = now();
-        DB::table('device_tokens')->updateOrInsert(['token' => $data['token']], $values);
+        $userId = (int) $request->user()->id;
+        $now = now();
+
+        // Insert only if the token is not registered yet. A unique-token conflict
+        // must never transfer ownership from another account.
+        $owned = DB::transaction(function () use ($data, $userId, $now): bool {
+            DB::table('device_tokens')->insertOrIgnore([
+                'user_id' => $userId,
+                'platform' => $data['platform'],
+                'token' => $data['token'],
+                'last_used_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $record = DB::table('device_tokens')
+                ->where('token', $data['token'])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$record || (int) $record->user_id !== $userId) {
+                return false;
+            }
+
+            DB::table('device_tokens')
+                ->where('token', $data['token'])
+                ->where('user_id', $userId)
+                ->update([
+                    'platform' => $data['platform'],
+                    'last_used_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+            return true;
+        });
+
+        if (!$owned) {
+            return response()->json([
+                'code' => 'device_token_in_use',
+                'message' => 'Bu bildirim anahtarı başka bir kullanıcıya kayıtlı.',
+            ], 409);
+        }
 
         return response()->json(['ok' => true]);
     }

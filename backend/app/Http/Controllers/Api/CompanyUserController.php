@@ -125,6 +125,9 @@ class CompanyUserController extends Controller
             if (isset($data['password']) || (array_key_exists('is_active', $data) && !$data['is_active'])) {
                 $lockedUser->tokens()->delete();
             }
+            if (array_key_exists('is_active', $data) && !$data['is_active']) {
+                DB::table('device_tokens')->where('user_id', $lockedUser->id)->delete();
+            }
             if (array_key_exists('is_active', $data) && !$data['is_active'] && $lockedDriver) {
                 $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             }
@@ -154,6 +157,7 @@ class CompanyUserController extends Controller
             }
             $lockedUser->update(['is_active' => false]);
             $lockedUser->tokens()->delete();
+            DB::table('device_tokens')->where('user_id', $lockedUser->id)->delete();
             if ($lockedDriver) {
                 $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             }
