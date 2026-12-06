@@ -75,6 +75,29 @@ class WebCrmTest extends TenantTestCase
         $this->actingAsTenantUser($this->makeUser('operator'))->getJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id)->assertForbidden();
     }
 
+    public function test_driver_profile_reads_are_recorded_as_sensitive_personal_data_access(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [, $driver] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($admin);
+        $this->putJson('/api/v1/crm/profiles/drivers/'.$driver->id, [
+            'identity_no' => '10000000146',
+            'license_no' => 'LIC-12345',
+            'iban' => 'TR000000000000000000000000',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/crm/profiles/drivers/'.$driver->id)
+            ->assertOk()
+            ->assertJsonPath('data.identity_no', '10000000146');
+
+        $log = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->where('action', 'crm_driver_profile_view')->first());
+        $this->assertNotNull($log);
+        $this->assertSame($admin->id, (int) $log->user_id);
+        $this->assertSame('driver_id:'.$driver->id, $log->detail);
+        $this->assertSame(1, (int) $log->record_count);
+    }
+
     public function test_pagination_geographic_consistency_and_unknown_resources(): void
     {
         $this->actingAsTenantUser($this->makeUser('company_admin'));
