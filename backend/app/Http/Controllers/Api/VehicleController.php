@@ -107,4 +107,5 @@ class VehicleController extends Controller
             'status' => 'off_shift',
         ]);
         return response()->json(['ok' => true]);
-    }}
+    }
+}
