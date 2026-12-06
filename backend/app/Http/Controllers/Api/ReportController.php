@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
+use App\Support\PersonalDataLog;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class ReportController extends Controller
         if (($input['format'] ?? 'json') === 'csv') {
             $rows = (clone $query)->orderBy('pickup_at')->get(['code', 'pickup_at', 'deadline_at', 'status', 'customer_name', 'customer_phone', 'pickup_address', 'dropoff_address', 'pax_count', 'price']);
             $periodLabel = $input['period'];
+            PersonalDataLog::record($request, 'period_report_export', $rows->count(), 'period:'.$periodLabel.';date:'.$anchor->toDateString());
             return response()->streamDownload(function () use ($rows, $timezone) {
                 $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
                 fputcsv($out, ['İş kodu', 'Alış zamanı', 'Bırakış zamanı', 'Durum', 'Müşteri', 'Telefon', 'Alış adresi', 'Bırakış adresi', 'Yolcu', 'Gelir (₺)'], ';', '"', '\\');

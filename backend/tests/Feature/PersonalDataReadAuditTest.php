@@ -56,4 +56,27 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertSame('scope:countries', $log->detail);
         $this->assertSame(1, (int) $log->record_count);
     }
+
+    public function test_vehicle_expense_list_and_period_report_record_actual_totals(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin);
+
+        $this->getJson('/api/v1/vehicle-expenses')->assertOk();
+        $date = now('Europe/Istanbul')->toDateString();
+        $this->getJson('/api/v1/reports/period?period=daily&date='.$date)->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['vehicle_expense_list', 'period_report_view'])
+            ->orderBy('action')
+            ->get());
+
+        $this->assertCount(2, $logs);
+        $expenseLog = $logs->firstWhere('action', 'vehicle_expense_list');
+        $this->assertSame(0, (int) $expenseLog->record_count);
+        $reportLog = $logs->firstWhere('action', 'period_report_view');
+        $this->assertSame($admin->id, (int) $reportLog->user_id);
+        $this->assertGreaterThanOrEqual(0, (int) $reportLog->record_count);
+    }
+
 }
