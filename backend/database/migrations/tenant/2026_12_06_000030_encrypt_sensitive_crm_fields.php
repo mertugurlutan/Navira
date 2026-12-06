@@ -11,25 +11,29 @@ return new class extends Migration {
             throw new RuntimeException('CRM sensitive-data encryption service is unavailable.');
         }
 
-        foreach (DB::table('crm_records')->select(['id', 'kind', 'details'])->orderBy('id')->cursor() as $row) {
-            $details = json_decode($row->details ?: '{}', true, 512, JSON_THROW_ON_ERROR);
-            $encrypted = CrmSensitiveData::encrypt('resources', $row->kind, $details);
-            if ($encrypted !== $details) {
-                DB::table('crm_records')->where('id', $row->id)->update([
-                    'details' => json_encode($encrypted, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                ]);
+        DB::table('crm_records')->orderBy('id')->chunkById(100, function ($rows): void {
+            foreach ($rows as $row) {
+                $details = json_decode($row->details ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+                $encrypted = CrmSensitiveData::encrypt('resources', $row->kind, $details);
+                if ($encrypted !== $details) {
+                    DB::table('crm_records')->where('id', $row->id)->update([
+                        'details' => json_encode($encrypted, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                    ]);
+                }
             }
-        }
+        });
 
-        foreach (DB::table('crm_profiles')->select(['id', 'entity', 'details'])->orderBy('id')->cursor() as $row) {
-            $details = json_decode($row->details ?: '{}', true, 512, JSON_THROW_ON_ERROR);
-            $encrypted = CrmSensitiveData::encrypt('profiles', $row->entity, $details);
-            if ($encrypted !== $details) {
-                DB::table('crm_profiles')->where('id', $row->id)->update([
-                    'details' => json_encode($encrypted, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                ]);
+        DB::table('crm_profiles')->orderBy('id')->chunkById(100, function ($rows): void {
+            foreach ($rows as $row) {
+                $details = json_decode($row->details ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+                $encrypted = CrmSensitiveData::encrypt('profiles', $row->entity, $details);
+                if ($encrypted !== $details) {
+                    DB::table('crm_profiles')->where('id', $row->id)->update([
+                        'details' => json_encode($encrypted, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                    ]);
+                }
             }
-        }
+        });
     }
 
     public function down(): void
