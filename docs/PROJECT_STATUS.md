@@ -1,6 +1,6 @@
 # Navira — Proje Durumu ve Teknik Takip
 
-> Son güncelleme: 2026-12-06  
+> Son güncelleme: 2026-12-07  
 > Repository: `mertugurlutan/Navira`  
 > NAV-001 PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1) (merged)  
 > NAV-002 PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2) (merged)  
@@ -181,3 +181,27 @@ Proje henüz canlıya alınmadığı için aşağıdaki işler açık kalmaktad�
 ---
 
 Kod değişikliği, CI doğrulaması ve ana dala merge edilmesi birbirinden ayrı aşamalar olarak izlenir. PR onayı olmadan `main` dalına değişiklik yapılmaz.
+
+
+## 2026-12-07 — Kişisel veri erişim denetimi kapsamı (PR #42–#44)
+
+| PR | Kapsam | Sonuç |
+|---|---|---|
+| [#42](https://github.com/mertugurlutan/Navira/pull/42) | CRM profil/listeleri, kullanıcı/şoför ve transfer erişimleri, raporlar, iş geçmişi ve workspace okumaları | Merge edildi; CI başarılı |
+| [#43](https://github.com/mertugurlutan/Navira/pull/43) | Workspace ve dönem raporu dışa aktarımları, araç gideri listesi ve makbuz indirme erişimleri | Merge edildi; CI başarılı |
+| [#44](https://github.com/mertugurlutan/Navira/pull/44) | Araç/kayıtlı yer listeleri, workspace plan/muhasebe/karşılamacı, CRM ticari işler/defter/uçuş/uyarı/servis, entegrasyon token listesi, profil, finans geçmişi, iş ortakları ve kullanıcı giriş IP listeleri | Merge edildi; CI başarılı |
+
+PR #44 merge commit: 290d717bfecc2eacd9cd24ed8df8cd468fcedf4b. CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) tamamlandı: SQLite ve MariaDB feature testleri, mobil bağımlılık/tip/test kontrolleri, Gitleaks, backup hook ve restore scratch DB cleanup kontrollerinin tamamı başarılı.
+
+Erişim kayıtları yanıt gövdesini veya kişisel alan değerlerini saklamaz; olay türü, kapsam/ilgili kayıt kimliği, adet, aktör, IP ve zaman gibi denetim metaverileriyle sınırlıdır. Route bazlı nihai kapsam denetimi ayrıca sürdürülecektir.
+
+## Güncel teknik öncelikler
+
+1. Erişim denetimi middleware eşleştirmelerini gerçek route listesiyle karşılaştırarak kaçan/yanlış eşleşen hassas GET uçlarını belirlemek.
+2. personal_data_access_logs için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
+3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
+4. APP_KEY saklama/rotasyon, DB disk/TDE şifrelemesi, özel dosya depolama ve yedek şifrelemesini canlı altyapıda doğrulamak.
+5. NAV-001 için endpoint seviyesinde iki HTTP isteğiyle eşzamanlılık regresyon testi eklemek.
+6. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
+
+Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
