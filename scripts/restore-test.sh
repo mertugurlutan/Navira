@@ -63,7 +63,10 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   (cd "$SET" && shasum -a 256 -c SHA256SUMS)
 fi
-gzip -t "$SET/storage-app.tar.gz"
+mkdir -p "$TMP/storage-restored"
+tar -xzf "$SET/storage-app.tar.gz" -C "$TMP/storage-restored"
+storage_files="$(find "$TMP/storage-restored" -type f | wc -l | tr -d ' ')"
+echo "OK    storage-app ($storage_files dosya)"
 
 q() { "$MYSQL" "${AUTH[@]}" -N -B -e "$1"; }
 failed=0
