@@ -205,12 +205,16 @@ Erişim kayıtları yanıt gövdesini veya kişisel alan değerlerini saklamaz; 
 
 PR #48 merkezi platform veritabanında aktör, eylem, kapsam/tenant kimliği, kayıt adedi, IP ve zaman metaverilerini tutar; yanıt gövdesini veya kişisel veri değerlerini kaydetmez. Platform kullanıcısı silinirse denetim geçmişi FK `nullOnDelete` ile korunur. CI run [47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) tamamlandı; SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrolleri başarılı.
 
+## 2026-12-07 — Şifreli yedek ve restore desteği (PR #50)
+
+PR #50 ile `scripts/backup.sh` age recipient üzerinden tüm DB dump'larını ve dosya arşivini tek şifreli pakete alır; `BACKUP_ENCRYPTION_REQUIRED=true` zorunluluğu, production readiness kontrolleri ve `scripts/restore-test.sh` şifreli açma/restore desteği eklenmiştir. CI doğrulaması sürmektedir. Eski plaintext yedekler otomatik şifrelenmez; üretim öncesi güvenli geçiş ve retention kararı gerekir. Private age identity uygulama sunucusunda tutulmamalıdır.
+
 ## Güncel teknik öncelikler
 
 1. Erişim denetimi middleware eşleştirmelerini gerçek route listesiyle karşılaştırarak kaçan/yanlış eşleşen hassas GET uçlarını belirlemek.
 2. personal_data_access_logs için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
 3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
-4. APP_KEY saklama/rotasyon, DB disk/TDE şifrelemesi, özel dosya depolama ve yedek şifrelemesini canlı altyapıda doğrulamak.
+4. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
 5. NAV-001 için endpoint seviyesinde iki HTTP isteğiyle eşzamanlılık regresyon testi eklemek.
 6. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
 
