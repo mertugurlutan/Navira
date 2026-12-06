@@ -40,7 +40,6 @@ class RecordCrmActivity
                     'api/v1/reports/daily' => 'daily_report_view',
                     'api/v1/reports/period' => 'period_report_view',
                     'api/v1/finance/jobs' => 'finance_job_list',
-                    'api/v1/vehicle-expenses' => 'vehicle_expense_list',
                 ];
 
                 foreach ($routes as $route => $action) {
