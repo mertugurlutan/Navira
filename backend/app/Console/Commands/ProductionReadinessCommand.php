@@ -144,6 +144,7 @@ class ProductionReadinessCommand extends Command
         $marker = (string) config('backup.last_success_file');
         $fresh = $marker && is_readable($marker) && Carbon::parse(trim((string) file_get_contents($marker)))->gt(now()->subHours((int) config('backup.max_age_hours')));
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
+        $this->check('Backup encryption is enforced (BACKUP_ENCRYPTION_REQUIRED=true)', (bool) config('backup.encryption_required'));
         $recipient = (string) config('backup.age_recipient');
         $this->check('Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)', str_starts_with($recipient, 'age1'));
         $ageInstalled = function_exists('shell_exec')
