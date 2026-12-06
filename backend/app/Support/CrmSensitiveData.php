@@ -35,6 +35,29 @@ class CrmSensitiveData
         return $data;
     }
 
+    /**
+     * Re-encrypt sensitive fields with the active APP_KEY. Laravel's encrypter
+     * transparently decrypts APP_PREVIOUS_KEYS; this method always writes with
+     * the current key, even when the stored value already decrypts successfully.
+     */
+    public static function reencrypt(string $section, string $kind, array $data): array
+    {
+        foreach (self::sensitiveKeys($section, $kind) as $key) {
+            if (!array_key_exists($key, $data) || $data[$key] === null || $data[$key] === '') {
+                continue;
+            }
+
+            $value = (string) $data[$key];
+            $plain = str_starts_with($value, self::PREFIX)
+                ? Crypt::decryptString(substr($value, strlen(self::PREFIX)))
+                : $value;
+
+            $data[$key] = self::PREFIX . Crypt::encryptString($plain);
+        }
+
+        return $data;
+    }
+
     private static function isEncrypted(string $value): bool
     {
         if (!str_starts_with($value, self::PREFIX)) {
