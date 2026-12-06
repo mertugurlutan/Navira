@@ -54,6 +54,10 @@ class CompanyUserController extends Controller
 
         $user = DB::transaction(function () use ($data) {
             $this->lockQuotaRow();
+            if ($data['role'] === 'driver' && !empty($data['vehicle_id'])) {
+                $vehicle = Vehicle::query()->whereKey($data['vehicle_id'])->lockForUpdate()->firstOrFail();
+                if (!$vehicle->is_active) throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+            }
             $this->enforceUserLimit();
             if ($data['role'] === 'driver') $this->enforceDriverLimit();
             $user = User::create([
