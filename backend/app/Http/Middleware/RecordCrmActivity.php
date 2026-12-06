@@ -93,9 +93,6 @@ class RecordCrmActivity
         if ($action === 'finance_job_list') {
             return max(0, (int) ($data['jobs_meta']['total'] ?? 0));
         }
-        if ($action === 'vehicle_expense_list') {
-            return max(0, (int) ($payload['meta']['total'] ?? (is_array($data) ? count($data) : 0)));
-        }
         return is_array($data) ? count($data) : 0;
     }
 
