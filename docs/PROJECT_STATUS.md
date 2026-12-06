@@ -215,7 +215,11 @@ Başarılı `places/autocomplete` ve `places/details/{placeId}` çağrıları te
 
 ## 2026-12-07 — Tarihsel plaintext yedekleri dönüştürme (PR #53)
 
-`scripts/encrypt-existing-backup.sh`, mevcut yedek setinin SHA256 manifestini ve gzip dosyalarını doğrular, age public recipient ile tek arşive alır, ancak başarılı şifreleme sonrasında plaintext SQL/storage dosyalarını kaldırır. Age hatasında plaintext korunur. CI doğrulaması sürmektedir.
+`scripts/encrypt-existing-backup.sh`, mevcut yedek setinin SHA256 manifestini ve gzip dosyalarını doğrular, age public recipient ile tek arşive alır, ancak başarılı şifreleme sonrasında plaintext SQL/storage dosyalarını kaldırır. Age hatasında plaintext korunur. PR #53 merge edildi; CI run [47711525934](https://github.com/mertugurlutan/Navira/actions/runs/47711525934) tüm kontrollerde başarılı.
+
+## 2026-12-07 — APP_KEY rotasyonu (PR #54)
+
+`APP_PREVIOUS_KEYS` desteği ve `app:rotate-encryption-key` komutu eklendi. Komut merkezi `platform_users.totp_secret` ve `integration_api_tokens.signature_secret` alanları ile tenant `users.phone`, `drivers.license_no`, `crm_records.details` ve `crm_profiles.details` hassas alanlarını yeni APP_KEY ile tekrar şifreler. `--dry-run` yalnızca kapsam sayar; hata durumunda eski anahtarlar korunmalı. PR #54 CI doğrulaması sürmektedir.
 
 ## Güncel teknik öncelikler
 
