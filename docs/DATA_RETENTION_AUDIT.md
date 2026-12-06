@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #52 dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #54 dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -124,6 +124,7 @@ Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamı
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
 - [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
 - [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile güvenli şekilde dönüştürülüp/retention'a göre imha edilsin.
+- [ ] APP_KEY rotasyonu gerekiyorsa PR #54 `app:rotate-encryption-key` komutunu gerçek yedek/restore testi ve `APP_PREVIOUS_KEYS` saklama penceresiyle üretimde uygula.
 - [ ] Şifreli yedek gerçek üretim benzeri ortamda geri yüklensin; veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
