@@ -211,6 +211,7 @@ class IntegrationApiTest extends TenantTestCase
             [
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
                 'HTTP_IDEMPOTENCY_KEY' => $key,
                 'HTTP_X_INTEGRATION_TIMESTAMP' => $timestamp,
                 'HTTP_X_INTEGRATION_SIGNATURE' => $signature,
