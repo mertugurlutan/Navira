@@ -85,4 +85,25 @@ class AuthTest extends TenantTestCase
             ->assertJsonPath('tenant.code', $secondTenant->id);
         $this->assertFalse(tenancy()->initialized, 'Tenant context must be closed after every request.');
     }
+    public function test_tenant_login_is_limited_per_account_across_different_ips(): void
+    {
+        $this->makeUser('operator', ['username' => 'rate-limited']);
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.'.$i])
+                ->postJson('/api/v1/auth/login', [
+                    'username' => 'rate-limited@'.$this->tenant->id,
+                    'password' => 'wrong-password',
+                    'client' => 'web',
+                ])->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->postJson('/api/v1/auth/login', [
+                'username' => 'RATE-LIMITED@'.strtoupper($this->tenant->id),
+                'password' => 'wrong-password',
+                'client' => 'web',
+            ])->assertTooManyRequests();
+    }
+
 }
