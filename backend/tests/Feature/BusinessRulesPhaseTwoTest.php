@@ -268,6 +268,44 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
             (int) $this->inTenant(fn () => DB::table('jobs')->where('id', $job['id'])->value('vehicle_id'))
         );
     }
+    public function test_changing_idle_driver_vehicle_clears_previous_location(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver] = $this->makeReadyDriver();
+        $replacement = $this->makeVehicle();
+
+        $this->actingAsTenantUser($driverUser, 'mobile')
+            ->postJson('/api/v1/driver/location', ['lat' => 36.89, 'lng' => 30.70])->assertOk();
+
+        $this->actingAsTenantUser($admin)
+            ->putJson("/api/v1/drivers/{$driver->id}", ['vehicle_id' => $replacement->id])->assertOk();
+
+        $fresh = $this->inTenant(fn () => $driver->fresh());
+        $this->assertSame($replacement->id, (int) $fresh->current_vehicle_id);
+        $this->assertNull($fresh->last_lat);
+        $this->assertNull($fresh->last_lng);
+        $this->assertNull($fresh->last_seen_at);
+    }
+
+    public function test_deactivating_vehicle_clears_assigned_driver_location(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+
+        $this->actingAsTenantUser($driverUser, 'mobile')
+            ->postJson('/api/v1/driver/location', ['lat' => 36.89, 'lng' => 30.70])->assertOk();
+
+        $this->actingAsTenantUser($admin)
+            ->putJson("/api/v1/vehicles/{$vehicle->id}", ['is_active' => false])->assertOk();
+
+        $fresh = $this->inTenant(fn () => $driver->fresh());
+        $this->assertNull($fresh->current_vehicle_id);
+        $this->assertSame('off_shift', $fresh->status);
+        $this->assertNull($fresh->last_lat);
+        $this->assertNull($fresh->last_lng);
+        $this->assertNull($fresh->last_seen_at);
+    }
+
 
 
 }
