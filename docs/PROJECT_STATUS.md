@@ -207,7 +207,11 @@ PR #48 merkezi platform veritabanında aktör, eylem, kapsam/tenant kimliği, ka
 
 ## 2026-12-07 — Şifreli yedek ve restore desteği (PR #51)
 
-PR #51 ile `scripts/backup.sh` age recipient üzerinden tüm DB dump'larını ve dosya arşivini tek şifreli pakete alır; `BACKUP_ENCRYPTION_REQUIRED=true` zorunluluğu, production readiness kontrolleri ve `scripts/restore-test.sh` şifreli açma/restore desteği eklenmiştir. CI doğrulaması sürmektedir. Eski plaintext yedekler otomatik şifrelenmez; üretim öncesi güvenli geçiş ve retention kararı gerekir. Private age identity uygulama sunucusunda tutulmamalıdır.
+PR #51 ile `scripts/backup.sh` age recipient üzerinden tüm DB dump'larını ve dosya arşivini tek şifreli pakete alır; `BACKUP_ENCRYPTION_REQUIRED=true` zorunluluğu, production readiness kontrolleri ve `scripts/restore-test.sh` şifreli açma/restore desteği eklenmiştir. PR #51 merge edildi; CI run [47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılı. Eski plaintext yedekler otomatik şifrelenmez; üretim öncesi güvenli geçiş ve retention kararı gerekir. Private age identity uygulama sunucusunda tutulmamalıdır.
+
+## 2026-12-07 — Google Places adres arama denetimi (PR #52)
+
+Başarılı `places/autocomplete` ve `places/details/{placeId}` çağrıları tenant `personal_data_access_logs` tablosuna aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisiyle kaydedilir. Arama metni, session token veya place ID loga yazılmaz. PR #52 CI doğrulaması sürmektedir.
 
 ## Güncel teknik öncelikler
 
