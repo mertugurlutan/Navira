@@ -63,7 +63,16 @@ class RecordCrmActivity
                     }
                 }
 
-                if (!$access && preg_match('#^api/v1/jobs/(\d+)/history$#', $path, $matches)) {
+                if (!$access && preg_match('#^api/v1/finance/jobs/(\d+)/history$#', $path, $matches)) {
+                    $payload = $this->jsonPayload($response);
+                    $access = ['finance_job_history', 'job_id:'.$matches[1], $this->payloadCount($payload)];
+                } elseif (!$access && preg_match('#^api/v1/workspace/jobs/(\d+)/partners$#', $path, $matches)) {
+                    $payload = $this->jsonPayload($response);
+                    $access = ['workspace_job_partner_list', 'job_id:'.$matches[1], $this->payloadCount($payload)];
+                } elseif (!$access && preg_match('#^api/v1/company/users/(\d+)/login-ips$#', $path, $matches)) {
+                    $payload = $this->jsonPayload($response);
+                    $access = ['company_user_login_ip_list', 'user_id:'.$matches[1], $this->payloadCount($payload)];
+                } elseif (!$access && preg_match('#^api/v1/jobs/(\d+)/history$#', $path, $matches)) {
                     $payload = $this->jsonPayload($response);
                     $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
                     $access = ['transfer_job_history', 'job_id:'.$matches[1], $count];
