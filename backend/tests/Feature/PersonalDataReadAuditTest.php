@@ -10,7 +10,7 @@ class PersonalDataReadAuditTest extends TenantTestCase
     public function test_driver_and_company_user_lists_are_audited_without_field_values(): void
     {
         $admin = $this->makeUser('company_admin');
-        [, $driver] = $this->makeReadyDriver();
+        $this->makeReadyDriver();
 
         $this->actingAsTenantUser($admin);
         $this->getJson('/api/v1/drivers')->assertOk();
