@@ -11,7 +11,7 @@ class User extends Authenticatable
 
     protected $fillable = ['username', 'name', 'phone', 'password', 'role', 'is_active'];
     protected $hidden = ['password'];
-    protected $casts = ['is_active' => 'boolean', 'password' => 'hashed'];
+    protected $casts = ['is_active' => 'boolean', 'password' => 'hashed', 'phone' => 'encrypted'];
 
     // Hangi rol hangi istemciden girebilir. Kural sunucuda uygulanır.
     public const CLIENTS = [

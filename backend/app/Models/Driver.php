@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Driver extends Model
 {
     protected $guarded = [];
+    protected $casts = ['license_no' => 'encrypted'];
 
     public function user()
     {
