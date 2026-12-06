@@ -63,7 +63,10 @@ class RecordCrmActivity
                     if ($path === $route) {
                         $payload = $this->jsonPayload($response);
                         $count = $this->recordCount($payload, $action);
-                        $access = [$action, 'scope:'.$route, $count];
+                        $detail = $action === 'google_places_autocomplete_lookup'
+                            ? 'provider:google_places'
+                            : 'scope:'.$route;
+                        $access = [$action, $detail, $count];
                         break;
                     }
                 }
