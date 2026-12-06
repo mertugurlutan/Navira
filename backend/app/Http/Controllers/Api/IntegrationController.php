@@ -86,13 +86,24 @@ class IntegrationController extends Controller
         }
         $key = hash('sha256', $key);
         unset($data['external_id']);
+        ksort($data);
+        $requestHash = hash('sha256', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
 
         $token = $request->attributes->get('integration_token');
         $existing = DB::table('integration_requests')
             ->where('integration_api_token_id', $token->id)
             ->where('idempotency_key', $key)
             ->first();
-        if ($existing) return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
+        if ($existing) {
+            if ($existing->request_hash !== null && !hash_equals($existing->request_hash, $requestHash)) {
+                return response()->json([
+                    'code' => 'idempotency_key_conflict',
+                    'message' => 'Bu Idempotency-Key daha önce farklı bir içerikle kullanılmış.',
+                ], 409);
+            }
+
+            return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
+        }
 
         $actor = User::find($token->created_by_user_id);
         if (!$actor || !$actor->is_active || $actor->role !== 'company_admin') {
@@ -100,7 +111,7 @@ class IntegrationController extends Controller
         }
 
         try {
-            $job = DB::transaction(function () use ($data, $key, $actor, $token) {
+            $job = DB::transaction(function () use ($data, $key, $requestHash, $actor, $token) {
                 $job = Job::create([
                     ...$data,
                     'pickup_at' => \Carbon\Carbon::parse($data['pickup_at'])->utc(),
@@ -112,7 +123,7 @@ class IntegrationController extends Controller
                 $job->events()->create(['status' => 'created', 'actor_id' => $actor->id, 'source' => 'integration']);
                 DB::table('integration_requests')->insert([
                     'integration_api_token_id' => $token->id,
-                    'idempotency_key' => $key, 'job_id' => $job->id, 'created_at' => now(), 'updated_at' => now(),
+                    'idempotency_key' => $key, 'request_hash' => $requestHash, 'job_id' => $job->id, 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 return $job->fresh(['events']);
             });
@@ -122,6 +133,13 @@ class IntegrationController extends Controller
                 ->where('idempotency_key', $key)
                 ->first();
             if (!$existing) throw $exception;
+            if ($existing->request_hash !== null && !hash_equals($existing->request_hash, $requestHash)) {
+                return response()->json([
+                    'code' => 'idempotency_key_conflict',
+                    'message' => 'Bu Idempotency-Key daha önce farklı bir içerikle kullanılmış.',
+                ], 409);
+            }
+
             return response()->json(['data' => Job::findOrFail($existing->job_id), 'duplicate' => true]);
         }
 
