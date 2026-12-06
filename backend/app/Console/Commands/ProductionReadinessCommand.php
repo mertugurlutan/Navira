@@ -144,6 +144,18 @@ class ProductionReadinessCommand extends Command
         $marker = (string) config('backup.last_success_file');
         $fresh = $marker && is_readable($marker) && Carbon::parse(trim((string) file_get_contents($marker)))->gt(now()->subHours((int) config('backup.max_age_hours')));
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
+        $recipient = (string) config('backup.age_recipient');
+        $this->check('Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)', str_starts_with($recipient, 'age1'));
+        $ageInstalled = function_exists('shell_exec')
+            && $this->safely(fn () => trim((string) shell_exec('command -v age 2>/dev/null')) !== '', false);
+        $this->check('age encryption utility is installed', $ageInstalled);
+        $backupSets = glob(rtrim((string) config('backup.directory'), '/').'/20*', GLOB_ONLYDIR) ?: [];
+        sort($backupSets);
+        $latestBackup = $backupSets ? end($backupSets) : null;
+        $encryptedLatest = $latestBackup && is_file($latestBackup.'/backup.tar.gz.age')
+            && is_file($latestBackup.'/ENCRYPTED')
+            && !glob($latestBackup.'/*.sql.gz');
+        $this->check('Latest backup set is encrypted and contains no plaintext dumps', (bool) $encryptedLatest, 'fail', 'BACKUP_AGE_RECIPIENT ayarlayıp yeni şifreli yedek alın');
 
         $this->info('Dış servisler');
         $mailer = (string) config('mail.default');
