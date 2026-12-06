@@ -7,7 +7,7 @@
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş; ilgili CI doğrulaması sürmektedir.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -20,6 +20,14 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 - PR #48: Platform yöneticisinin kendi profilini, tenant listesini ve tenant admin listesini okuması merkezi `platform_data_access_logs` tablosuna kaydedilir; platform kullanıcısı silinse de geçmiş FK `nullOnDelete` ile korunur.
 
 **PR bağlantıları:** [#46](https://github.com/mertugurlutan/Navira/pull/46) · [#47](https://github.com/mertugurlutan/Navira/pull/47) · [#48](https://github.com/mertugurlutan/Navira/pull/48)
+
+### PR #52 — Google Places adres arama denetimi
+
+- Başarılı autocomplete ve place details GET istekleri `personal_data_access_logs` içine kaydedilir.
+- Yalnızca aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisi saklanır.
+- Arama metni, session token ve place ID loglanmaz.
+
+**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). CI doğrulaması bekleniyor.
 
 ### PR #44 — Hassas okuma uçlarının denetlenmesi
 
@@ -34,7 +42,7 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 
 ### CI doğrulaması
 
-PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) ve dokümantasyon PR #49 için CI doğrulaması yürütülmektedir. PR #48'in tüm kontrolleri başarılıdır.
+PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 CI doğrulaması sürmektedir.
 
 [GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
 
@@ -54,7 +62,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Cron'un Laravel `.env` dosyasını otomatik yüklememesi için `BACKUP_ENV_FILE` üzerinden root-owned `0600` shell ortam dosyası desteklenir.
 - Eski plaintext yedekler otomatik dönüştürülmez; güvenli geçiş/retention işlemi üretim öncesi yapılmalıdır.
 
-**PR:** [#50 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). CI doğrulaması bekleniyor.
+**PR:** [#51 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). Merge edildi; [CI run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) tüm kontrollerde başarılı.
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
@@ -95,7 +103,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 
 | Öncelik | Konu | Mevcut durum / gereken karar |
 |---|---|---|
-| Yüksek | Erişim denetimi tamlığı | PR #42–#44 kapsamı genişletti; gerçek route listesiyle uçtan uca karşılaştırma yapılmalı |
+| Yüksek | Erişim denetimi tamlığı | PR #42–#48 ve #52 kapsamı genişletti; kalan route listesiyle uçtan uca karşılaştırma yapılmalı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
 | Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore desteği ve production readiness zorunluluğu ekler; gerçek üretim anahtar kurulumu, eski plaintext yedek geçişi ve restore denemesi açık |
@@ -116,7 +124,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş, PR #48'in tüm CI kontrolleri başarılı sonuçlanmıştır.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini eklemektedir.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, route bazlı audit tamlığı ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
