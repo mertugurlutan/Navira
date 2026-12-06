@@ -1,6 +1,6 @@
 # Navira — Proje Durumu ve Teknik Takip
 
-> Son güncelleme: 2026-12-05  
+> Son güncelleme: 2026-12-06  
 > Repository: `mertugurlutan/Navira`  
 > NAV-001 PR: [#1 — NAV-001](https://github.com/mertugurlutan/Navira/pull/1) (merged)  
 > NAV-002 PR: [#2 — NAV-002](https://github.com/mertugurlutan/Navira/pull/2) (merged)  
@@ -9,6 +9,20 @@
 > NAV-005 PR: [#6 — NAV-005](https://github.com/mertugurlutan/Navira/pull/6) (merged)
 
 Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001–NAV-005 düzeltmeleri `main` dalına merge edilmiştir.
+
+## 2026-12-06 — Güvenlik ve KVKK çalışmaları
+
+| İş | Durum |
+|---|---|
+| CRM belge listeleme/indirme/silme erişim kayıtları (PR #35) | Ana dala alındı; tüm kontroller başarılı |
+| CRM hassas alanlarının alan bazlı şifrelenmesi ve mevcut kayıt dönüşümü (PR #36) | Ana dala alındı; SQLite/MariaDB ve tüm kontroller başarılı |
+| Restore-test SQL tanımlayıcı kaçış hatası (PR #39) | Ana dala alındı; SQLite/MariaDB ve tüm kontroller başarılı |
+| Cari liste ve araç profili görüntüleme erişim kayıtları (PR #37) | Ana dala alındı; tüm kontroller başarılı |
+| KVKK veri envanteri ve saklama/imha değerlendirmesi | DATA_RETENTION_AUDIT.md taslağı hazırlandı; müşteri/veri sorumlusu onayı bekliyor |
+
+PR #36 ile cari kartlardaki telefon, e-posta, vergi/kimlik numarası, adres, IBAN ve notlar; şoför profillerindeki kimlik, doğum tarihi, e-posta, ehliyet, IBAN ve notlar; araç profillerindeki şasi/ruhsat numarası ve notlar Laravel Crypt ile alan bazında şifrelenir. Tenant migration mevcut kayıtları da dönüştürür. APP_KEY güvenli saklanmalı ve anahtar rotasyonu planlı yapılmalıdır. Veritabanı disk/TDE ve yedek şifrelemesi canlı altyapıda ayrıca doğrulanmalıdır.
+
+CRM belge son kullanma tarihi yalnızca uyarı üretir; otomatik silme yapmaz. Belge türlerine göre hukuki saklama süreleri belirlenmeden otomatik silme açılmayacaktır. Operasyonel transfer verisi için mevcut 12 aylık varsayılan, genel kanuni süre değil ürün politikasıdır; muhasebe ve ticari kayıtlar ayrı sınıflandırılmalıdır.
 
 ## Genel durum
 
