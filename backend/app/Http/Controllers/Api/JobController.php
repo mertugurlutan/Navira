@@ -603,7 +603,7 @@ class JobController extends Controller
         $job = Job::findOrFail($id);
         $this->assertNotAnonymized($job);
         $job->update([
-            'uetds_status => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
+            'uetds_status' => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
             'uetds_note' => $data['note'] ?? null,
             'uetds_reported_at' => $data['status'] === 'reported' ? ($job->uetds_reported_at ?? now()) : null,
             'uetds_updated_by' => $request->user()->id,
