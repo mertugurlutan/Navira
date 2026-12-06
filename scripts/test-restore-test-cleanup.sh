@@ -6,7 +6,9 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/backup"
 printf 'CREATE DATABASE %s;\nUSE %s;\n' '`tenant_demo`' '`tenant_demo`' | gzip -c > "$TMP/backup/tenant_demo.sql.gz"
-tar -czf "$TMP/backup/storage-app.tar.gz" --files-from /dev/null
+mkdir -p "$TMP/storage-fixture/private"
+printf 'storage fixture\\n' > "$TMP/storage-fixture/private/sample.txt"
+tar -C "$TMP/storage-fixture" -czf "$TMP/backup/storage-app.tar.gz" .
 printf 'tenant_demo\n' > "$TMP/backup/databases.txt"
 (cd "$TMP/backup" && sha256sum -- *.gz databases.txt > SHA256SUMS)
 
