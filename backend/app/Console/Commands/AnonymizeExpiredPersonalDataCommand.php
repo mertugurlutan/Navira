@@ -129,16 +129,7 @@ class AnonymizeExpiredPersonalDataCommand extends Command
             ->select(['id', 'changes'])->orderBy('id')->get()
             ->each(function ($event): void {
                 $changes = json_decode($event->changes, true, 512, JSON_THROW_ON_ERROR);
-                $modified = false;
-
-                foreach (self::PERSONAL_FIELDS as $field) {
-                    if (!array_key_exists($field, $changes)) {
-                        continue;
-                    }
-
-                    $changes[$field] = ['from' => null, 'to' => null];
-                    $modified = true;
-                }
+                $modified = $this->redactPersonalValues($changes);
 
                 if ($modified) {
                     DB::table('job_edit_events')->where('id', $event->id)->update([
@@ -146,5 +137,32 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                     ]);
                 }
             });
+    }
+
+    /**
+     * Redact personal fields recursively because some edit events store a nested
+     * before/after snapshot (for example, operation metadata).
+     */
+    private function redactPersonalValues(array &$values): bool
+    {
+        $modified = false;
+
+        foreach ($values as $field => &$value) {
+            if (in_array($field, self::PERSONAL_FIELDS, true)) {
+                $value = is_array($value) && (array_key_exists('from', $value) || array_key_exists('to', $value))
+                    ? ['from' => null, 'to' => null]
+                    : null;
+                $modified = true;
+                continue;
+            }
+
+            if (is_array($value) && $this->redactPersonalValues($value)) {
+                $modified = true;
+            }
+        }
+
+        unset($value);
+
+        return $modified;
     }
 }
