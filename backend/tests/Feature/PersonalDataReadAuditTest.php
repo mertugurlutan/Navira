@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class PersonalDataReadAuditTest extends TenantTestCase
@@ -141,4 +142,45 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertSame('scope:api/v1/company/settings', $log->detail);
         $this->assertSame(1, (int) $log->record_count);
     }
+    public function test_google_places_lookups_are_audited_without_search_terms_or_place_ids(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin);
+        config(['services.google_places.key' => 'test-google-places-api-key']);
+
+        Http::fake([
+            'https://places.googleapis.com/v1/places:autocomplete' => Http::response([
+                'suggestions' => [[
+                    'placePrediction' => [
+                        'placeId' => 'ChIJabcde12345',
+                        'text' => ['text' => 'Atatürk Havalimanı'],
+                    ],
+                ]],
+            ], 200),
+            'https://places.googleapis.com/v1/places/*' => Http::response([
+                'formattedAddress' => 'Atatürk Havalimanı, İstanbul',
+                'location' => ['latitude' => 41.261, 'longitude' => 28.741],
+            ], 200),
+        ]);
+
+        $this->getJson('/api/v1/places/autocomplete?q=Atat%C3%BCrk+Havaliman%C4%B1&session_token=session_token_12345')->assertOk();
+        $this->getJson('/api/v1/places/details/ChIJabcde12345?session_token=session_token_12345')->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['google_places_autocomplete_lookup', 'google_places_details_lookup'])
+            ->orderBy('action')
+            ->get());
+
+        $this->assertCount(2, $logs);
+        foreach ($logs as $log) {
+            $this->assertSame($admin->id, (int) $log->user_id);
+            $this->assertSame('provider:google_places', $log->detail);
+            $this->assertSame(1, (int) $log->record_count);
+        }
+
+        $serialized = json_encode($logs);
+        $this->assertStringNotContainsString('Atatürk', $serialized);
+        $this->assertStringNotContainsString('ChIJabcde12345', $serialized);
+    }
+
 }
