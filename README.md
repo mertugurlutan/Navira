@@ -79,13 +79,18 @@ Web ve dağıtım betiklerine ilişkin ek kontroller için ilgili `tests/`, `scr
 ## Önemli belgeler
 
 - [Kurulum ve yerel geliştirme](KURULUM.md)
-- [Güncel çalışma notları](YAPILACAKLAR.md)
+- [Güncel proje durumu ve teknik takip](docs/PROJECT_STATUS.md)
+- [KVKK veri envanteri ve saklama/imha değerlendirmesi](docs/DATA_RETENTION_AUDIT.md)
+- [Proje raporu — 7 Aralık 2026](docs/PROJECT_REPORT_2026-12-07.md)
+- [Güncel çalışma notları ve tarihçe](YAPILACAKLAR.md)
 - [Yayın paketleri ve bileşen kapsamı](YAYIN_PAKETLERI.md)
 - [Üretim kontrol listesi](deploy/PRODUCTION_CHECKLIST.md)
 - [Mobil yayın kontrol listesi](mobile/RELEASE_CHECKLIST.md)
 - [Backend entegrasyon notları](backend/INTEGRATIONS.md)
 
 ## Güvenlik ve veri
+
+- Hassas kişisel alanlar uygulama katmanında şifrelenir; kişisel veri içeren okuma ve dışa aktarma işlemlerinin önemli bölümü metaveri bazlı denetim kayıtları üretir. Güncel kapsam ve kalan riskler [proje raporunda](docs/PROJECT_REPORT_2026-12-07.md) açıklanmıştır.
 
 - Gerçek ortam sırları yalnızca sunucu/yerel ortam değişkenlerinde tutulmalıdır.
 - Üretimde `APP_DEBUG=false`, HTTPS ve en az yetki prensibine uygun ayrı veritabanı hesapları kullanılmalıdır.
@@ -97,7 +102,7 @@ Web ve dağıtım betiklerine ilişkin ek kontroller için ilgili `tests/`, `scr
 - Geliştirmeler ayrı branch'lerde yapılır ve Pull Request üzerinden `main` dalına önerilir.
 - PR kontrolleri tamamlanmadan `main` dalına birleştirme yapılmaz.
 - Test sonuçları ve değişiklik kapsamı PR açıklamasında belirtilir.
-- `main` dalına merge işlemi proje sahibinin açık onayıyla gerçekleştirilir.
+- `main` dalına yalnızca korumalı PR akışı ve zorunlu CI kontrolleri başarılı olduktan sonra merge yapılır.
 
 ---
 
