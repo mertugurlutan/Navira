@@ -100,7 +100,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 - Şifreli değerler enc:v1: sürüm işareti taşır. Yetkili CRM API yanıtları veriyi uygulama katmanında çözer.
 - Şifreleme APP_KEY değerine bağlıdır. Bu anahtar güvenli secret yönetiminde tutulmalı, yedeklenmeli ve erişimi sınırlandırılmalıdır.
 - APP_KEY kaybı veya plansız rotasyonu, mevcut şifreli verilerin çözülememesine neden olabilir. Anahtar rotasyonu, eski anahtarla çözme ve yeni anahtarla yeniden şifreleme planıyla yapılmalıdır.
-- Bu kod değişikliği veritabanı sunucusunun disk/TDE şifrelemesini veya yedek dosyalarının şifrelenmesini kanıtlamaz. Bunlar hosting ve yedekleme altyapısında ayrıca doğrulanmalıdır.
+- Bu kod değişikliği veritabanı sunucusunun disk/TDE şifrelemesini kanıtlamaz. Ayrıca mevcut `scripts/backup.sh`, DB dump'larını gzip ve dosya depolamasını tar.gz olarak üretir; yerel yedek setini dosya seviyesinde şifrelemez. `BACKUP_POST_HOOK` uzak kopyayı şifreleyebilir ancak yerel yedeği korumaz ve şifreleme şu an zorunlu değildir. Üretim öncesinde anahtarı uygulama sunucusundan ayrı yöneten şifreli arşiv/restore akışı eklenmeli ve uçtan uca test edilmelidir.
 - Cari ad/unvan ve operasyonel arama için kullanılan bazı tanımlayıcı alanlar bu PR kapsamındaki alan bazlı şifrelemeye dahil değildir; erişim kontrolü ve veri minimizasyonu ayrıca uygulanmalıdır.
 - `users.name` ve `users.username` normal sütunlarda kalır; ekranlarda gösterim/sıralama ve kimlik doğrulama/benzersizlik için gereklidir. Bu alanlar için ayrı arama/sıralama tasarımı olmadan şifreleme yapılmamalıdır.
 - `users.phone` ve `drivers.license_no` PR #40 ile şifrelenir; migration eski düz metin değerlerini dönüştürür. Şifreli cast kullanımı nedeniyle doğrudan SQL filtreleri/raporları bu alanları çözemez; yeni sorgu gereksinimleri model katmanı üzerinden tasarlanmalıdır.
@@ -123,7 +123,8 @@ Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamı
 - [ ] İlgili kişi başvuruları için 30 günlük cevap süresi, doğrulama, karar, imha ve üçüncü taraflara bildirim akışı tanımlansın.
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
 - [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
-- [ ] Uygulama yedekleri, veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
+- [ ] Uygulama yedekleri için dosya seviyesinde şifreleme ve anahtarı ayrı saklayan restore akışı uygulansın; şifreli yedek geri yükleme testi yapılsın.
+- [ ] Veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
 ## 9. Kaynaklar
