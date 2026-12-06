@@ -12,6 +12,15 @@
 set -euo pipefail
 umask 077
 
+# Cron does not inherit Laravel's .env. Use a dedicated root-owned shell env file.
+if [ -n "${BACKUP_ENV_FILE:-}" ]; then
+  [ -r "$BACKUP_ENV_FILE" ] || { echo "HATA: BACKUP_ENV_FILE okunamıyor: $BACKUP_ENV_FILE" >&2; exit 1; }
+  set -a
+  # shellcheck disable=SC1090
+  . "$BACKUP_ENV_FILE"
+  set +a
+fi
+
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/artius}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 MYSQL="${MYSQL:-mysql}"
