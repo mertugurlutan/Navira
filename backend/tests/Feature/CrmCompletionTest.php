@@ -16,6 +16,19 @@ class CrmCompletionTest extends TenantTestCase {
   $this->actingAsTenantUser($admin)->deleteJson('/api/v1/crm/documents/'.$id)->assertOk();$this->getJson('/api/v1/crm/alerts')->assertJsonCount(0,'data');
   $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_delete')->count()));
  }
+ public function test_sensitive_crm_fields_are_encrypted_at_rest_and_decrypted_for_authorized_users():void{
+  $admin=$this->makeUser('company_admin');$this->actingAsTenantUser($admin);
+  $iban='TR120006200000000000000001';$tax='1234567890';$email='private@example.test';
+  $accountId=$this->postJson('/api/v1/crm/records/accounts',['name'=>'Private Person','code'=>'PRIVATE-1','kind'=>'person','tax_number'=>$tax,'iban'=>$iban,'email'=>$email])->assertCreated()->assertJsonPath('data.tax_number',$tax)->json('data.id');
+  $stored=$this->inTenant(fn()=>DB::table('crm_records')->where('id',$accountId)->value('details'));
+  $this->assertStringNotContainsString($tax,$stored);$this->assertStringNotContainsString($iban,$stored);$this->assertStringNotContainsString($email,$stored);
+  $this->getJson('/api/v1/crm/records/accounts')->assertOk()->assertJsonPath('data.0.tax_number',$tax)->assertJsonPath('data.0.iban',$iban);
+  $vehicle=$this->makeVehicle();$chassis='CHASSIS-PRIVATE-001';$registration='REG-PRIVATE-001';
+  $this->putJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id,['chassis_no'=>$chassis,'registration_no'=>$registration])->assertOk()->assertJsonPath('data.chassis_no',$chassis);
+  $profileStored=$this->inTenant(fn()=>DB::table('crm_profiles')->where('entity','vehicles')->where('entity_id',$vehicle->id)->value('details'));
+  $this->assertStringNotContainsString($chassis,$profileStored);$this->assertStringNotContainsString($registration,$profileStored);
+  $this->getJson('/api/v1/crm/profiles/vehicles/'.$vehicle->id)->assertOk()->assertJsonPath('data.chassis_no',$chassis)->assertJsonPath('data.registration_no',$registration);
+ }
  public function test_csv_preview_commit_and_reimport_are_safe():void{
   $admin=$this->makeUser('company_admin');$this->actingAsTenantUser($admin);
   $text="import_key,customer_name,pickup_address,dropoff_address,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,pickup_at,deadline_at,pax_count,price,status\nold-1,Example,A,B,36,30,37,31,2026-01-01T10:00:00+03:00,2026-01-01T11:00:00+03:00,2,100,completed\n";
