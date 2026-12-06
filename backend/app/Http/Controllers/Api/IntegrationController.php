@@ -9,6 +9,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 class IntegrationController extends Controller
@@ -43,7 +44,8 @@ class IntegrationController extends Controller
             'expires_in_days' => 'sometimes|integer|min:30|max:365',
         ]);
         $expiresAt = now()->addDays((int) ($data['expires_in_days'] ?? 365));
-        $plain = 'ati_'.Str::random(56);\n        $signatureSecret = 'ats_'.Str::random(64);
+        $plain = 'ati_'.Str::random(56);
+        $signatureSecret = 'ats_'.Str::random(64);
         $id = DB::connection(config('tenancy.database.central_connection'))->table('integration_api_tokens')->insertGetId([
             'tenant_id' => tenant('id'), 'label' => $data['label'],
             'token_hash' => hash('sha256', $plain), 'signature_secret' => Crypt::encryptString($signatureSecret), 'created_by_user_id' => $request->user()->id,
