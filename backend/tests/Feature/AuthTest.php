@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use Tests\TenantTestCase;
 
 class AuthTest extends TenantTestCase
@@ -85,6 +86,26 @@ class AuthTest extends TenantTestCase
             ->assertJsonPath('tenant.code', $secondTenant->id);
         $this->assertFalse(tenancy()->initialized, 'Tenant context must be closed after every request.');
     }
+    public function test_device_token_cannot_be_reassigned_to_another_user(): void
+    {
+        $owner = $this->makeUser('operator');
+        $attacker = $this->makeUser('operator');
+        $deviceToken = 'ExpoPushToken[shared-device-token-123]';
+
+        $this->actingAsTenantUser($owner)
+            ->postJson('/api/v1/device-tokens', ['token' => $deviceToken, 'platform' => 'ios'])
+            ->assertOk();
+
+        $this->actingAsTenantUser($attacker)
+            ->postJson('/api/v1/device-tokens', ['token' => $deviceToken, 'platform' => 'android'])
+            ->assertConflict()
+            ->assertJsonPath('code', 'device_token_in_use');
+
+        $stored = $this->inTenant(fn () => DB::table('device_tokens')->where('token', $deviceToken)->first());
+        $this->assertSame($owner->id, (int) $stored->user_id);
+        $this->assertSame('ios', $stored->platform);
+    }
+
     public function test_tenant_login_is_limited_per_account_across_different_ips(): void
     {
         $this->makeUser('operator', ['username' => 'rate-limited']);
