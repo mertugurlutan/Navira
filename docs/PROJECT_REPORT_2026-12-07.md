@@ -3,7 +3,7 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #51
+> Son tamamlanan değişiklik: PR #52
 
 ## 1. Yönetici özeti
 
@@ -34,7 +34,7 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 
 ### CI doğrulaması
 
-PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 CI doğrulaması sürmektedir.
+PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 için [GitHub Actions run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılıdır. PR #53 CI doğrulaması sürmektedir.
 
 [GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
 
@@ -56,13 +56,21 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 
 **PR:** [#51 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). Merge edildi; [CI run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) tüm kontrollerde başarılı.
 
+### PR #53 — Tarihsel yedekleri şifreleme aracı
+
+- `scripts/encrypt-existing-backup.sh` mevcut plaintext backup setinin SHA256 manifestini ve gzip bütünlüğünü doğrular.
+- age ile tek şifreli arşiv üretir; ancak başarılı şifreleme sonrasında plaintext SQL dump, storage arşivi ve DB listesi kaldırılır.
+- age işlemi başarısızsa plaintext kaynak dosyalar korunur; zaten şifreli setlerde checksum doğrulaması yaparak idempotent çalışır.
+
+**PR:** [#53 — Encrypt historical plaintext backup sets](https://github.com/mertugurlutan/Navira/pull/53). CI doğrulaması bekleniyor.
+
 ### PR #52 — Google Places adres arama denetimi
 
 - Başarılı autocomplete ve place details GET istekleri `personal_data_access_logs` içine kaydedilir.
 - Yalnızca aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisi saklanır.
 - Arama metni, session token ve place ID loglanmaz.
 
-**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). CI doğrulaması bekleniyor.
+**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). Merge edildi; [CI run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılı.
 
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları

@@ -21,6 +21,7 @@ STUB
 cat > "$TMP/bin/age" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+[ "${AGE_FAIL:-0}" != 1 ] || exit 9
 if [ "$1" = "-r" ]; then
   shift
   [ "$1" = "age1testrecipient" ]
@@ -94,6 +95,38 @@ ENCRYPTED_SET="$(find "$TMP/encrypted-backups" -mindepth 1 -maxdepth 1 -type d -
 printf 'fake identity\n' > "$TMP/identity"
 AGE_TEST_IDENTITY="$TMP/identity" "$TMP/bin/age" -d -i "$TMP/identity" -o "$TMP/decoded.tar.gz" "$ENCRYPTED_SET/backup.tar.gz.age"
 tar -tzf "$TMP/decoded.tar.gz" | grep -q 'storage-app.tar.gz'
+
+# Historical plaintext backup sets can be safely converted in place.
+LEGACY_SET="$TMP/legacy-backups/20261206T010000Z"
+mkdir -p "$LEGACY_SET" "$TMP/storage-fixture/private"
+printf '%s\n' 'CREATE TABLE fixture (id INT);' | gzip > "$LEGACY_SET/tenant_demo.sql.gz"
+printf '%s\n' 'tenant_demo' > "$LEGACY_SET/databases.txt"
+printf '%s\n' 'legacy storage' > "$TMP/storage-fixture/private/sample.txt"
+tar -C "$TMP/storage-fixture" -czf "$LEGACY_SET/storage-app.tar.gz" .
+(cd "$LEGACY_SET" && sha256sum -- *.gz databases.txt > SHA256SUMS)
+if env PATH="$TMP/bin:$PATH" bash "$ROOT/scripts/encrypt-existing-backup.sh" "$LEGACY_SET" >/dev/null 2>&1; then
+  echo "Expected legacy migration to require an age recipient" >&2
+  exit 1
+fi
+[ -f "$LEGACY_SET/tenant_demo.sql.gz" ]
+if env PATH="$TMP/bin:$PATH" AGE_FAIL=1 BACKUP_AGE_RECIPIENT=age1testrecipient \
+  bash "$ROOT/scripts/encrypt-existing-backup.sh" "$LEGACY_SET" >/dev/null 2>&1; then
+  echo "Expected failed age encryption to preserve plaintext backup files" >&2
+  exit 1
+fi
+[ -f "$LEGACY_SET/tenant_demo.sql.gz" ]
+env PATH="$TMP/bin:$PATH" BACKUP_AGE_RECIPIENT=age1testrecipient \
+  bash "$ROOT/scripts/encrypt-existing-backup.sh" "$LEGACY_SET" >/dev/null
+[ -f "$LEGACY_SET/backup.tar.gz.age" ]
+[ -f "$LEGACY_SET/ENCRYPTED" ]
+[ ! -f "$LEGACY_SET/tenant_demo.sql.gz" ]
+[ ! -f "$LEGACY_SET/storage-app.tar.gz" ]
+[ ! -f "$LEGACY_SET/databases.txt" ]
+(cd "$LEGACY_SET" && sha256sum --quiet -c SHA256SUMS)
+AGE_TEST_IDENTITY="$TMP/identity" "$TMP/bin/age" -d -i "$TMP/identity" -o "$TMP/legacy-decoded.tar.gz" "$LEGACY_SET/backup.tar.gz.age"
+tar -tzf "$TMP/legacy-decoded.tar.gz" | grep -q 'tenant_demo.sql.gz'
+env PATH="$TMP/bin:$PATH" BACKUP_AGE_RECIPIENT=age1testrecipient \
+  bash "$ROOT/scripts/encrypt-existing-backup.sh" "$LEGACY_SET" >/dev/null
 
 # A failed off-site copy must fail the run and preserve the previous success timestamp.
 sleep 1
