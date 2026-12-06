@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Driver;
-use App\\Support\\CrmSensitiveData;
-use Illuminate\\Encryption\\Encrypter;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TenantTestCase;
+use App\Models\Driver;
+use App\Support\CrmSensitiveData;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Tests\TenantTestCase;
 
 class EncryptionKeyRotationTest extends TenantTestCase
 {
