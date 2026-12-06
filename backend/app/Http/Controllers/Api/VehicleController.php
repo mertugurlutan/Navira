@@ -81,6 +81,9 @@ class VehicleController extends Controller
             Driver::where('current_vehicle_id', $vehicle->id)->update([
                 'current_vehicle_id' => null,
                 'status' => 'off_shift',
+                'last_lat' => null,
+                'last_lng' => null,
+                'last_seen_at' => null,
             ]);
         }
 
@@ -105,6 +108,9 @@ class VehicleController extends Controller
         Driver::where('current_vehicle_id', $vehicle->id)->update([
             'current_vehicle_id' => null,
             'status' => 'off_shift',
+            'last_lat' => null,
+            'last_lng' => null,
+            'last_seen_at' => null,
         ]);
         return response()->json(['ok' => true]);
     }

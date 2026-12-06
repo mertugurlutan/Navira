@@ -21,6 +21,29 @@ class PrivacyTest extends TenantTestCase
         ]));
     }
 
+    public function test_stale_driver_location_snapshots_are_cleared_after_retention(): void
+    {
+        $this->tenant->update(['data_retention_months' => 12]);
+        [, $oldDriver] = $this->makeReadyDriver();
+        [, $recentDriver] = $this->makeReadyDriver();
+
+        $this->inTenant(function () use ($oldDriver, $recentDriver): void {
+            $oldDriver->update(['last_lat' => 36.8987, 'last_lng' => 30.8005, 'last_seen_at' => now('UTC')->subMonths(13)]);
+            $recentDriver->update(['last_lat' => 36.8848, 'last_lng' => 30.7056, 'last_seen_at' => now('UTC')->subMonths(2)]);
+        });
+
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+
+        $old = $this->inTenant(fn () => $oldDriver->fresh());
+        $recent = $this->inTenant(fn () => $recentDriver->fresh());
+        $this->assertNull($old->last_lat);
+        $this->assertNull($old->last_lng);
+        $this->assertNull($old->last_seen_at);
+        $this->assertEquals(36.8848, (float) $recent->last_lat);
+        $this->assertEquals(30.7056, (float) $recent->last_lng);
+        $this->assertNotNull($recent->last_seen_at);
+    }
+
     public function test_closed_jobs_past_retention_are_anonymized_and_others_kept(): void
     {
         $this->tenant->update(['data_retention_months' => 12]);
@@ -42,6 +65,32 @@ class PrivacyTest extends TenantTestCase
         $this->assertEquals(100.0, (float) $rows[$old->id]->price, 'financial data is kept');
         $this->assertSame('Ayşe Yılmaz', $rows[$recent->id]->customer_name);
         $this->assertSame('Ayşe Yılmaz', $rows[$openOld->id]->customer_name, 'open jobs are never anonymized');
+    }
+
+    public function test_expired_job_gps_events_are_anonymized_but_recent_events_are_kept(): void
+    {
+        $this->tenant->update(['data_retention_months' => 12]);
+        $old = $this->job('completed', 13);
+        $recent = $this->job('completed', 2);
+
+        $oldEvent = $this->inTenant(fn () => DB::table('job_events')->insertGetId([
+            'job_id' => $old->id, 'status' => 'completed', 'lat' => 36.8987, 'lng' => 30.8005,
+            'source' => 'api', 'created_at' => now()->subMonths(13),
+        ]));
+        $recentEvent = $this->inTenant(fn () => DB::table('job_events')->insertGetId([
+            'job_id' => $recent->id, 'status' => 'completed', 'lat' => 36.8848, 'lng' => 30.7056,
+            'source' => 'api', 'created_at' => now()->subMonths(2),
+        ]));
+
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+
+        $events = $this->inTenant(fn () => DB::table('job_events')
+            ->whereIn('id', [$oldEvent, $recentEvent])->get()->keyBy('id'));
+        $this->assertNull($events[$oldEvent]->lat);
+        $this->assertNull($events[$oldEvent]->lng);
+        $this->assertEquals(36.8848, (float) $events[$recentEvent]->lat);
+        $this->assertEquals(30.7056, (float) $events[$recentEvent]->lng);
+        $this->assertSame('completed', $events[$oldEvent]->status, 'event audit metadata remains available');
     }
 
     public function test_expired_job_edit_history_redacts_personal_values_but_preserves_audit_metadata(): void

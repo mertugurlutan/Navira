@@ -167,9 +167,9 @@ class DriverController extends Controller
                 $lockedUser->tokens()->delete();
             }
             if (($userData['is_active'] ?? true) === false) {
-                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             } elseif (array_key_exists('vehicle_id', $data)) {
-                $lockedDriver->update(['current_vehicle_id' => $data['vehicle_id']]);
+                $lockedDriver->update(['current_vehicle_id' => $data['vehicle_id'], 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             }
         });
 
@@ -211,7 +211,7 @@ class DriverController extends Controller
             }
             $lockedUser->update(['is_active' => false]);
             $lockedUser->tokens()->delete();
-            $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+            $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
         });
         return response()->json(['ok' => true]);
     }
