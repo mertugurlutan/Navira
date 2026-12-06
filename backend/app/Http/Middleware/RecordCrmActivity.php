@@ -40,12 +40,13 @@ class RecordCrmActivity
                     'api/v1/reports/daily' => 'daily_report_view',
                     'api/v1/reports/period' => 'period_report_view',
                     'api/v1/finance/jobs' => 'finance_job_list',
+                    'api/v1/vehicle-expenses' => 'vehicle_expense_list',
                 ];
 
                 foreach ($routes as $route => $action) {
                     if ($path === $route) {
                         $payload = $this->jsonPayload($response);
-                        $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+                        $count = $this->recordCount($payload, $action);
                         $access = [$action, 'scope:'.$route, $count];
                         break;
                     }
@@ -82,6 +83,21 @@ class RecordCrmActivity
             ]);
         }
         return $response;
+    }
+
+    private function recordCount(array $payload, string $action): int
+    {
+        $data = $payload['data'] ?? null;
+        if (in_array($action, ['daily_report_view', 'period_report_view'], true)) {
+            return max(0, (int) ($data['total_jobs'] ?? 0));
+        }
+        if ($action === 'finance_job_list') {
+            return max(0, (int) ($data['jobs_meta']['total'] ?? 0));
+        }
+        if ($action === 'vehicle_expense_list') {
+            return max(0, (int) ($payload['meta']['total'] ?? (is_array($data) ? count($data) : 0)));
+        }
+        return is_array($data) ? count($data) : 0;
     }
 
     private function jsonPayload($response): array
