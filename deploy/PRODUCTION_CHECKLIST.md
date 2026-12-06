@@ -7,7 +7,7 @@ Bu depo üretim sağlayıcısına henüz bağlanmadı. Aşağıdaki değerler be
 - Linux sunucu, DNS alan adı ve HTTPS sertifikası; `APP_URL=https://...`.
 - Üretim MariaDB, `artius_app` DML ve `artius_admin` migration/onboarding hesapları; ayrı, uzun parolalar.
 - `.env.production.example` üzerinden gerçek `backend/.env`; `APP_DEBUG=false`, güçlü `APP_KEY`, gerçek DB parolaları ve `DB_ADMIN_CONNECTION=mysql_admin`.
-- Uygulama sunucusundan ayrı bir yedek hedefi. `BACKUP_POST_HOOK` ile yedek setini bu hedefe kopyala; `last_success` işaret dosyasının da readiness tarafından görüldüğünü doğrula.
+- Uygulama sunucusundan ayrı bir yedek hedefi. **Mevcut `scripts/backup.sh` yedekleri şifrelemez; üretim öncesi dosya seviyesinde şifreli arşiv ve anahtarı ayrı tutan geri yükleme akışı uygulanıp test edilmelidir.** `BACKUP_POST_HOOK` tek başına yerel yedekleri şifrelemez. `last_success` işaret dosyasının da readiness tarafından görüldüğünü doğrula.
 - SMTP/rapor e-postası ve Google Maps anahtarları gibi kullanılacak dış servislerin gerçek değerleri.
 - Deploy sonrası Laravel queue worker ve zamanlayıcı için `deploy/artius-queue.service` ve cron kurulumu.
 
