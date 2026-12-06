@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #44 dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #48 dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -48,7 +48,7 @@ Bu süreler, Navira'daki her cari karta, her sürücü belgesine veya her CRM do
 | Araç profili | Şasi no, ruhsat no, notlar | Laravel Crypt ile alan bazlı şifreleme | Araç sahipliği/iş ilişkisi ve belge niteliğine göre süre belirlenmeli |
 | Cari kartlar | Telefon, e-posta, vergi/kimlik no, adres, IBAN, notlar | Laravel Crypt ile alan bazlı şifreleme | Ticari kayıt ile iletişim/CRM verisi ayrıştırılmalı |
 | CRM belgeleri | Kimlik, ehliyet, ruhsat, sigorta, SRC ve benzeri dosyalar | Tenant'a özel özel depolama; expires_on yalnızca uyarı üretir | Otomatik silme yok; belge türü bazlı politika bekliyor |
-| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | PR #42–#44 ile CRM, kullanıcı/şoför, transfer, workspace, finans, rapor, araç, kayıtlı yer, entegrasyon ve dışa aktarım okumalarının kapsamı genişletildi; otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
+| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | PR #42–#48 ile CRM, kullanıcı/şoför, transfer, workspace, finans, rapor, araç, kayıtlı yer, entegrasyon, dışa aktarım ve platform yöneticisi merkezi okumalarının kapsamı genişletildi; otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
 | Entegrasyon ve uygulama kayıtları | Token/istek referansı, teknik olaylar | Tenant izolasyonu ve mevcut teknik loglar | Loglarda kişisel veri bulunup bulunmadığı ayrıca izlenmeli |
 
 ## 4. Mevcut otomatik anonimleştirme
@@ -108,9 +108,9 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 
 ## 7. Erişim denetimi kapsamı — 7 Aralık 2026
 
-PR #42–#44 ile başarılı hassas okuma ve dışa aktarma işlemlerinin denetim kapsamı genişletilmiştir. Olay sınıfları CRM belge listeleme/indirme/silme; cari, sürücü ve araç profilleri; transfer ve iş geçmişi; workspace, karşılamacı ve kullanıcı/şoför listeleri; rapor ve finans verileri; araç gideri/makbuz; araçlar ve kayıtlı yerler; CRM ticari işler/defter/uçuş/belge uyarıları/servis ayarları; entegrasyon token metadata ve kendi profil görüntülemesini içerir.
+PR #42–#48 ile başarılı hassas okuma ve dışa aktarma işlemlerinin denetim kapsamı genişletilmiştir. Olay sınıfları CRM belge listeleme/indirme/silme; cari, sürücü ve araç profilleri; transfer ve iş geçmişi; workspace, karşılamacı ve kullanıcı/şoför listeleri; rapor ve finans verileri; araç gideri/makbuz; araçlar ve kayıtlı yerler; CRM ticari işler/defter/uçuş/belge uyarıları/servis ayarları; entegrasyon token metadata ve kendi profil görüntülemesini; ayrıca platform yöneticisi kendi profilini, tenant listesini ve tenant yöneticisi listesini görüntülediğinde merkezi platform denetim kaydını içerir.
 
-Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdesini içermez. Olay türü, gerekli kayıt kapsamı/kimliği, kayıt adedi, aktör, IP ve zaman gibi metaverilerle sınırlıdır. PR #44 CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılıdır.
+Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdesini içermez. Olay türü, gerekli kayıt kapsamı/kimliği, kayıt adedi, aktör, IP ve zaman gibi metaverilerle sınırlıdır. PR #44 CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) ve PR #48 CI run [47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılıdır. PR #46 CRM duyuru/aktivite/şema okumalarını, PR #47 şirket ayarları okumasını; PR #48 ise `platform_data_access_logs` merkezi tablosu üzerinden `platform_own_profile_view`, `platform_tenant_list` ve `platform_tenant_admin_list` olaylarını eklemiştir. Platform denetim tablosundaki platform kullanıcı FK'si kullanıcı silinse de geçmiş kayıtları korumak için `nullOnDelete` davranışındadır.
 
 Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamına gelmez. Route listesiyle middleware eşleştirmelerinin karşılaştırılması ve hassas GET uçları için periyodik regresyon testi açık iştir.
 
