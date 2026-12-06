@@ -1,8 +1,8 @@
 <?php
 
-namespace App\\Support;
+namespace App\Support;
 
-use Illuminate\\Support\\Facades\\Crypt;
+use Illuminate\Support\Facades\Crypt;
 
 class CrmSensitiveData
 {
