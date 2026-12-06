@@ -79,4 +79,27 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertGreaterThanOrEqual(0, (int) $reportLog->record_count);
     }
 
+
+    public function test_additional_sensitive_lists_and_workspace_plan_reads_are_audited(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin);
+
+        $this->getJson('/api/v1/vehicles')->assertOk();
+        $this->getJson('/api/v1/places')->assertOk();
+        $date = now('Europe/Istanbul')->toDateString();
+        $this->getJson('/api/v1/workspace/plan?from='.$date.'&to='.$date)->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['vehicle_list', 'saved_place_list', 'operation_plan_view'])
+            ->orderBy('action')
+            ->get());
+
+        $this->assertCount(3, $logs);
+        foreach ($logs as $log) {
+            $this->assertSame($admin->id, (int) $log->user_id);
+            $this->assertSame(1, (int) $log->record_count);
+        }
+    }
+
 }
