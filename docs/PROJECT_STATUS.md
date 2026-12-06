@@ -195,6 +195,16 @@ PR #44 merge commit: 290d717bfecc2eacd9cd24ed8df8cd468fcedf4b. CI run [477034435
 
 Erişim kayıtları yanıt gövdesini veya kişisel alan değerlerini saklamaz; olay türü, kapsam/ilgili kayıt kimliği, adet, aktör, IP ve zaman gibi denetim metaverileriyle sınırlıdır. Route bazlı nihai kapsam denetimi ayrıca sürdürülecektir.
 
+## 2026-12-07 — Platform ve kalan erişim denetimi (PR #46–#48)
+
+| PR | Kapsam | Sonuç |
+|---|---|---|
+| [#46](https://github.com/mertugurlutan/Navira/pull/46) | CRM duyuru, aktivite ve şema GET okumalarının denetimi | Merge edildi; CI başarılı |
+| [#47](https://github.com/mertugurlutan/Navira/pull/47) | Şirket ayarları GET okumasının denetimi | Merge edildi; CI başarılı |
+| [#48](https://github.com/mertugurlutan/Navira/pull/48) | Platform yöneticisinin kendi profil, tenant ve tenant admin listesi okumaları için merkezi `platform_data_access_logs` tablosu | Merge edildi; CI başarılı |
+
+PR #48 merkezi platform veritabanında aktör, eylem, kapsam/tenant kimliği, kayıt adedi, IP ve zaman metaverilerini tutar; yanıt gövdesini veya kişisel veri değerlerini kaydetmez. Platform kullanıcısı silinirse denetim geçmişi FK `nullOnDelete` ile korunur. CI run [47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) tamamlandı; SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrolleri başarılı.
+
 ## Güncel teknik öncelikler
 
 1. Erişim denetimi middleware eşleştirmelerini gerçek route listesiyle karşılaştırarak kaçan/yanlış eşleşen hassas GET uçlarını belirlemek.
