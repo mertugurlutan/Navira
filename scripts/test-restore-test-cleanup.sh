@@ -34,7 +34,20 @@ if [[ "$args" == *"restoretest_tenant_demo_"* ]]; then
 fi
 exit 0
 MYSQL
-chmod +x "$TMP/bin/mysql"
+cat > "$TMP/bin/age" <<'AGE'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$1" = "-d" ]
+shift
+[ "$1" = "-i" ]
+[ "$2" = "$BACKUP_AGE_IDENTITY_FILE" ]
+shift 2
+[ "$1" = "-o" ]
+output="$2"
+input="$3"
+cp "$input" "$output"
+AGE
+chmod +x "$TMP/bin/mysql" "$TMP/bin/age"
 
 export MYSQL="$TMP/bin/mysql"
 export MYSQL_LOG="$TMP/mysql.log"
@@ -43,6 +56,19 @@ export BACKUP_DIR="$TMP"
 
 # Successful restore-test removes its scratch database.
 bash "$ROOT/scripts/restore-test.sh" "$TMP/backup" >/dev/null
+grep -q '^CREATE ' "$MYSQL_LOG"
+grep -q '^DROP ' "$MYSQL_LOG"
+
+# Encrypted archive restore must verify its checksum, decrypt, extract and import the payload.
+mkdir -p "$TMP/encrypted"
+tar -C "$TMP/backup" -czf "$TMP/encrypted/backup.tar.gz" .
+cp "$TMP/encrypted/backup.tar.gz" "$TMP/encrypted/backup.tar.gz.age"
+(cd "$TMP/encrypted" && sha256sum -- backup.tar.gz.age > SHA256SUMS)
+printf 'age-encrypted-v1\\n' > "$TMP/encrypted/ENCRYPTED"
+printf 'test identity\\n' > "$TMP/age-identity"
+export BACKUP_AGE_IDENTITY_FILE="$TMP/age-identity"
+: > "$MYSQL_LOG"
+bash "$ROOT/scripts/restore-test.sh" "$TMP/encrypted" >/dev/null
 grep -q '^CREATE ' "$MYSQL_LOG"
 grep -q '^DROP ' "$MYSQL_LOG"
 
