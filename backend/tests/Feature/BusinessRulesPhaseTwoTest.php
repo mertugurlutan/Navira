@@ -155,6 +155,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
         $this->actingAsTenantUser($driverUser, 'mobile');
         $this->postJson('/api/v1/driver/location', ['lat' => 36.89, 'lng' => 30.70])->assertOk();
+        $this->postJson('/api/v1/device-tokens', ['token' => 'ExpoPushToken[company-user-deactivate-1]', 'platform' => 'ios'])->assertOk();
         $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
 
         $this->actingAsTenantUser($admin)->putJson("/api/v1/company/users/{$driverUser->id}", ['is_active' => false])->assertOk();
@@ -165,6 +166,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->assertNull($this->inTenant(fn () => $driver->fresh()->last_lng));
         $this->assertNull($this->inTenant(fn () => $driver->fresh()->last_seen_at));
         $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+        $this->assertSame(0, $this->inTenant(fn () => DB::table('device_tokens')->where('user_id', $driverUser->id)->count()));
 
         $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
         $this->postJson("/api/v1/jobs/{$job['id']}/assign", ['driver_id' => $driver->id, 'vehicle_id' => $vehicle->id])
@@ -177,6 +179,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         [$driverUser, $driver] = $this->makeReadyDriver();
         $this->actingAsTenantUser($driverUser, 'mobile');
         $this->postJson('/api/v1/driver/location', ['lat' => 36.89, 'lng' => 30.70])->assertOk();
+        $this->postJson('/api/v1/device-tokens', ['token' => 'ExpoPushToken[driver-controller-deactivate-1]', 'platform' => 'android'])->assertOk();
         $this->assertGreaterThan(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
 
         $this->actingAsTenantUser($admin)->putJson("/api/v1/drivers/{$driver->id}", ['is_active' => false])->assertOk();
@@ -188,6 +191,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->assertNull($this->inTenant(fn () => $driver->fresh()->last_lng));
         $this->assertNull($this->inTenant(fn () => $driver->fresh()->last_seen_at));
         $this->assertSame(0, $this->inTenant(fn () => $driverUser->tokens()->count()));
+        $this->assertSame(0, $this->inTenant(fn () => DB::table('device_tokens')->where('user_id', $driverUser->id)->count()));
     }
 
     public function test_vehicle_expense_edit_delete_removes_receipt_and_recalculates_fuel_data(): void
