@@ -3,7 +3,7 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #51
+> Son tamamlanan değişiklik: PR #52
 
 ## 1. Yönetici özeti
 
@@ -70,7 +70,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Yalnızca aktör, eylem, `provider:google_places`, sonuç adedi, IP ve zaman metaverisi saklanır.
 - Arama metni, session token ve place ID loglanmaz.
 
-**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). CI doğrulaması bekleniyor.
+**PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). Merge edildi; [CI run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılı.
 
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
