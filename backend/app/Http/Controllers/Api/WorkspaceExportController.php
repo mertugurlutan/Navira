@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Job;
 use App\Services\Workbook;
+use App\Support\PersonalDataLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -17,6 +18,8 @@ class WorkspaceExportController extends Controller {
    foreach(['TRY','USD','EUR','GBP'] as $currency){$rows=$ledger->where('currency',$currency)->map(fn($e)=>[$e->occurred_on,$e->account_name,$e->driver_name,(float)$e->amount,$e->currency,$e->method,$e->note,$e->reference,$e->invoice_number])->values()->all();$sheets[]=['name'=>$currency.' Ödemeler','headers'=>['Tarih','Cari','Şoför','Tutar','Para birimi','Yöntem','Açıklama','Referans','Fatura'],'rows'=>$rows];}
    $due=[];foreach(\App\Services\AccountingSnapshot::make()['obligations'] as $o){if($o['type']!=='payable')continue;$due[]=[$o['account_name'],$o['driver_id'],$o['note'],(float)$o['amount'],$o['currency']];}$sheets[]=['name'=>'Güncel kalan borçlar','headers'=>['Cari','Şoför ID','Açıklama','Kalan','Para birimi'],'rows'=>$due];
   }
-  $exportedCount=array_sum(array_map(fn($sheet)=>count($sheet['rows']),$sheets));\n  PersonalDataLog::record($r, 'workspace_export', $exportedCount, 'kind:'.$kind.';from:'.$d['from'].';to:'.$d['to']);\n  $path=Workbook::create($sheets);return response()->download($path,$kind.'-'.$d['from'].'.xlsx',['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control'=>'no-store'])->deleteFileAfterSend(true);
+  $exportedCount=array_sum(array_map(fn($sheet)=>count($sheet['rows']),$sheets));
+  PersonalDataLog::record($r, 'workspace_export', $exportedCount, 'kind:'.$kind.';from:'.$d['from'].';to:'.$d['to']);
+  $path=Workbook::create($sheets);return response()->download($path,$kind.'-'.$d['from'].'.xlsx',['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control'=>'no-store'])->deleteFileAfterSend(true);
  }
 }
