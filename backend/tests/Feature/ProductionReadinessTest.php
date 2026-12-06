@@ -31,7 +31,24 @@ class ProductionReadinessTest extends TenantTestCase
         Cache::forever('scheduler:last_run', now()->toIso8601String());
         $marker = tempnam(sys_get_temp_dir(), 'bk');
         file_put_contents($marker, now()->utc()->format('Y-m-d\TH:i:s\Z'));
-        config(['backup.last_success_file' => $marker]);
+        $backupDir = sys_get_temp_dir().'/navira-backup-readiness-'.uniqid();
+        $latestBackup = $backupDir.'/20261207T000000Z';
+        $binDir = sys_get_temp_dir().'/navira-age-bin-'.uniqid();
+        mkdir($latestBackup, 0777, true);
+        mkdir($binDir, 0777, true);
+        file_put_contents($latestBackup.'/backup.tar.gz.age', 'encrypted fixture');
+        file_put_contents($latestBackup.'/ENCRYPTED', "age-encrypted-v1\n");
+        $ageBinary = $binDir.'/age';
+        file_put_contents($ageBinary, "#!/bin/sh\nexit 0\n");
+        chmod($ageBinary, 0755);
+        $oldPath = getenv('PATH') ?: '';
+        putenv('PATH='.$binDir.PATH_SEPARATOR.$oldPath);
+        config([
+            'backup.last_success_file' => $marker,
+            'backup.directory' => $backupDir,
+            'backup.encryption_required' => true,
+            'backup.age_recipient' => 'age1testrecipient',
+        ]);
 
         try {
             $this->artisan('app:production-readiness')
@@ -39,9 +56,20 @@ class ProductionReadinessTest extends TenantTestCase
                 ->expectsOutputToContain('PASS Central migrations are up to date')
                 ->expectsOutputToContain('PASS Scheduler ran in the last 5 minutes')
                 ->expectsOutputToContain('PASS Last successful backup is recent')
+                ->expectsOutputToContain('PASS Backup encryption is enforced')
+                ->expectsOutputToContain('PASS Encrypted backup recipient is configured')
+                ->expectsOutputToContain('PASS age encryption utility is installed')
+                ->expectsOutputToContain('PASS Latest backup set is encrypted')
                 ->expectsOutputToContain('PASS Content-Security-Policy is strict');
         } finally {
+            putenv('PATH='.$oldPath);
             unlink($marker);
+            unlink($latestBackup.'/backup.tar.gz.age');
+            unlink($latestBackup.'/ENCRYPTED');
+            unlink($ageBinary);
+            rmdir($latestBackup);
+            rmdir($backupDir);
+            rmdir($binDir);
         }
     }
 }

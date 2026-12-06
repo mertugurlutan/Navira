@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #48
+> Son tamamlanan değişiklik: PR #51
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil son erişim denetimi çalışmaları ana dala alınmış ve ilgili CI kontrollerinin tamamı başarılı olmuştur.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş; ilgili CI doğrulaması sürmektedir.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -44,6 +44,17 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Gitleaks tam geçmiş taraması: başarılı.
 - Backup hook başarı işaretçisi testi: başarılı.
 - Restore test geçici veritabanı temizliği: başarılı.
+
+### PR #51 — Şifreli yedek ve geri yükleme desteği
+
+- `scripts/backup.sh`, `BACKUP_AGE_RECIPIENT` tanımlandığında DB dump'ları ve tenant dosyalarını tek `backup.tar.gz.age` arşivinde şifreler; plaintext ara dosyaları yedek setinden kaldırır.
+- `BACKUP_ENCRYPTION_REQUIRED=true` eksik recipient ile yedek üretimini engeller.
+- `scripts/restore-test.sh`, şifreli arşiv checksum'unu doğrular, ayrı tutulan `BACKUP_AGE_IDENTITY_FILE` ile açar ve scratch DB restore karşılaştırmasını yapar; eski plaintext yedek formatı da desteklenir.
+- Production readiness; encryption flag, age kurulumu, recipient ve en son yedek setinin şifreli olmasını kontrol eder.
+- Cron'un Laravel `.env` dosyasını otomatik yüklememesi için `BACKUP_ENV_FILE` üzerinden root-owned `0600` shell ortam dosyası desteklenir.
+- Eski plaintext yedekler otomatik dönüştürülmez; güvenli geçiş/retention işlemi üretim öncesi yapılmalıdır.
+
+**PR:** [#50 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). CI doğrulaması bekleniyor.
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
@@ -87,7 +98,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 | Yüksek | Erişim denetimi tamlığı | PR #42–#44 kapsamı genişletti; gerçek route listesiyle uçtan uca karşılaştırma yapılmalı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
-| Yüksek | Yedek şifreleme | Yedek scripti DB dump'larını gzip ve storage arşivini tar.gz olarak üretir; depoda dosya seviyesinde şifreleme zorunlu değildir. Uzak hook tarafında şifreleme yapılması tek başına yerel yedekleri korumaz; üretim öncesi uçtan uca şifreli yedekleme ve geri yükleme desteği eklenmeli/doğrulanmalı |
+| Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore desteği ve production readiness zorunluluğu ekler; gerçek üretim anahtar kurulumu, eski plaintext yedek geçişi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
 | Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
