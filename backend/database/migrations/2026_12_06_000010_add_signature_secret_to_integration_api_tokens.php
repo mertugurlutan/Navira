@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::connection(config('tenancy.database.central_connection'))
+        Schema::connection(config('database.admin_connection') ?: config('tenancy.database.central_connection'))
             ->table('integration_api_tokens', function (Blueprint $table): void {
                 $table->text('signature_secret')->nullable()->after('token_hash');
             });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::connection(config('tenancy.database.central_connection'))
+        Schema::connection(config('database.admin_connection') ?: config('tenancy.database.central_connection'))
             ->table('integration_api_tokens', function (Blueprint $table): void {
                 $table->dropColumn('signature_secret');
             });
