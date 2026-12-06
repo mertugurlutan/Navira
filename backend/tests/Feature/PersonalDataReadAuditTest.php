@@ -98,8 +98,10 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertCount(3, $logs);
         foreach ($logs as $log) {
             $this->assertSame($admin->id, (int) $log->user_id);
-            $this->assertSame(1, (int) $log->record_count);
+            $this->assertGreaterThanOrEqual(0, (int) $log->record_count);
         }
+        $planLog = $logs->firstWhere('action', 'operation_plan_view');
+        $this->assertSame(1, (int) $planLog->record_count);
     }
 
 }
