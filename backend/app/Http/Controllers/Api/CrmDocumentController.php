@@ -14,7 +14,11 @@ class CrmDocumentController extends Controller {
   try{$id=DB::table('crm_documents')->insertGetId(['entity'=>$d['entity'],'entity_id'=>$d['entity_id'],'title'=>$d['title'],'expires_on'=>$d['expires_on']??null,'path'=>$path,'filename'=>mb_substr(basename($file->getClientOriginalName()),0,240),'mime'=>$file->getMimeType(),'size'=>$file->getSize(),'created_at'=>now(),'updated_at'=>now()]);}catch(\Throwable $e){Storage::disk('local')->delete($path);throw $e;}
   return response()->json(['data'=>['id'=>$id]],201);
  }
- public function download(Request $r,int $id){$this->admin($r);$d=DB::table('crm_documents')->where('id',$id)->first();abort_unless($d,404);abort_unless(Storage::disk('local')->exists($d->path),404);return Storage::disk('local')->download($d->path,$d->filename,['X-Content-Type-Options'=>'nosniff','Cache-Control'=>'no-store']);}
+ public function download(Request $r,int $id){
+  $this->admin($r);$d=DB::table('crm_documents')->where('id',$id)->first();abort_unless($d,404);abort_unless(Storage::disk('local')->exists($d->path),404);
+  DB::table('personal_data_access_logs')->insert(['user_id'=>$r->user()->id,'action'=>'crm_document_download','detail'=>'document_id:'.$id,'record_count'=>1,'ip'=>$r->ip(),'created_at'=>now()]);
+  return Storage::disk('local')->download($d->path,$d->filename,['X-Content-Type-Options'=>'nosniff','Cache-Control'=>'no-store']);
+ }
  public function destroy(Request $r,int $id){$this->admin($r);$d=DB::table('crm_documents')->where('id',$id)->first();abort_unless($d,404);Storage::disk('local')->delete($d->path);DB::table('crm_documents')->where('id',$id)->delete();return response()->json(['ok'=>true]);}
  public function alerts(Request $r){$this->admin($r);\App\Services\CrmExpiry::sync();return response()->json(['data'=>DB::table('crm_alerts')->whereNull('resolved_at')->orderBy('expires_on')->get()]);}
 }

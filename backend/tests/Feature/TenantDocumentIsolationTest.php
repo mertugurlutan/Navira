@@ -49,6 +49,13 @@ class TenantDocumentIsolationTest extends TenantTestCase
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff');
 
+        $this->inTenant(fn () => $this->assertDatabaseHas('personal_data_access_logs', [
+            'user_id' => $adminA->id,
+            'action' => 'crm_document_download',
+            'detail' => 'document_id:'.$documentId,
+            'record_count' => 1,
+        ]));
+
         $tenantA->run(fn () => Storage::disk('local')->delete($path));
     }
 }
