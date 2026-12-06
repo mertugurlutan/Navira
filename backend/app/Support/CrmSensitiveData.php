@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 class CrmSensitiveData
 {
@@ -16,7 +17,7 @@ class CrmSensitiveData
                 continue;
             }
             $value = (string) $data[$key];
-            if (!str_starts_with($value, self::PREFIX)) {
+            if (!self::isEncrypted($value)) {
                 $data[$key] = self::PREFIX . Crypt::encryptString($value);
             }
         }
@@ -27,11 +28,24 @@ class CrmSensitiveData
     {
         foreach (self::sensitiveKeys($section, $kind) as $key) {
             $value = $data[$key] ?? null;
-            if (is_string($value) && str_starts_with($value, self::PREFIX)) {
+            if (is_string($value) && self::isEncrypted($value)) {
                 $data[$key] = Crypt::decryptString(substr($value, strlen(self::PREFIX)));
             }
         }
         return $data;
+    }
+
+    private static function isEncrypted(string $value): bool
+    {
+        if (!str_starts_with($value, self::PREFIX)) {
+            return false;
+        }
+        try {
+            Crypt::decryptString(substr($value, strlen(self::PREFIX)));
+            return true;
+        } catch (DecryptException) {
+            return false;
+        }
     }
 
     public static function sensitiveKeys(string $section, string $kind): array
