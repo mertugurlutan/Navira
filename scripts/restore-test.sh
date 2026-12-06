@@ -21,7 +21,7 @@ cleanup() {
   trap - EXIT
   set +e
   for db in "${SCRATCH_DBS[@]}"; do
-    "$MYSQL" "${AUTH[@]}" -e "DROP DATABASE IF EXISTS `$db`" >/dev/null 2>&1
+    "$MYSQL" "${AUTH[@]}" -e "DROP DATABASE IF EXISTS \`$db\`" >/dev/null 2>&1
     if [ $? -ne 0 ]; then
       echo "HATA: Geçici veritabanı temizlenemedi: $db" >&2
       cleanup_failed=1
@@ -53,10 +53,10 @@ while read -r db; do
   [[ "$db" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Geçersiz veritabanı adı" >&2; exit 1; }
   scratch="restoretest_${db}_$$"
   SCRATCH_DBS+=("$scratch")
-  q "CREATE DATABASE `$scratch` CHARACTER SET utf8mb4"
+  q "CREATE DATABASE \`$scratch\` CHARACTER SET utf8mb4"
   # Dumps contain CREATE DATABASE/USE for the original name; rewrite them to the scratch DB.
   gunzip -c "$SET/$db.sql.gz" \
-    | sed -e '/^CREATE DATABASE /d' -e "s/^USE .*/USE `$scratch`;/" \
+    | sed -e '/^CREATE DATABASE /d' -e "s/^USE .*/USE \`$scratch\`;/" \
     | "$MYSQL" "${AUTH[@]}" "$scratch"
   restored=$(q "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$scratch'")
   live=$(q "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$db'")
