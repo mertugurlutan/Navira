@@ -17,7 +17,9 @@ class PrivacyTest extends TenantTestCase
             'pickup_address' => 'A', 'pickup_lat' => 1, 'pickup_lng' => 1,
             'dropoff_address' => 'B', 'dropoff_lat' => 1, 'dropoff_lng' => 1,
             'pickup_at' => now('UTC')->subMonths($monthsAgo), 'deadline_at' => now('UTC')->subMonths($monthsAgo)->addHour(),
-            'customer_name' => 'Ayşe Yılmaz', 'customer_phone' => '+905551112233', 'flight_no' => 'TK1', 'notes' => 'VIP', 'price' => 100,
+            'customer_name' => 'Ayşe Yılmaz', 'customer_phone' => '+905551112233', 'flight_no' => 'TK1', 'notes' => 'VIP',
+            'meeting_point' => 'Terminal 2 kapı 5', 'greeter_note' => 'Ayşe adına karşılama tabelası',
+            'price' => 100,
         ]));
     }
 
@@ -61,6 +63,10 @@ class PrivacyTest extends TenantTestCase
         $this->assertEquals(0.0, (float) $rows[$old->id]->pickup_lat);
         $this->assertEquals(0.0, (float) $rows[$old->id]->dropoff_lat);
         $this->assertNull($rows[$old->id]->notes);
+        $this->assertNull($rows[$old->id]->meeting_point);
+        $this->assertNull($rows[$old->id]->greeter_note);
+        $this->assertSame('Terminal 2 kapı 5', $rows[$recent->id]->meeting_point);
+        $this->assertSame('Ayşe adına karşılama tabelası', $rows[$recent->id]->greeter_note);
         $this->assertNotNull($rows[$old->id]->anonymized_at);
         $this->assertEquals(100.0, (float) $rows[$old->id]->price, 'financial data is kept');
         $this->assertSame('Ayşe Yılmaz', $rows[$recent->id]->customer_name);
@@ -146,8 +152,8 @@ class PrivacyTest extends TenantTestCase
                 'notes' => ['from' => 'VIP müşteri', 'to' => 'Karşılama tabelası'],
                 'status' => ['from' => 'created', 'to' => 'completed'],
                 'operation' => [
-                    'from' => ['flight_no' => 'TK1', 'operation_group' => 'Sabah'],
-                    'to' => ['flight_no' => 'TK2', 'operation_group' => 'Akşam'],
+                    'from' => ['flight_no' => 'TK1', 'operation_group' => 'Sabah', 'meeting_point' => 'Terminal 2 kapı 5'],
+                    'to' => ['flight_no' => 'TK2', 'operation_group' => 'Akşam', 'greeter_note' => 'Ayşe adına karşılama'],
                 ],
                 'price' => ['from' => 90, 'to' => 100],
             ], JSON_THROW_ON_ERROR),
@@ -181,6 +187,8 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame(['from' => 'created', 'to' => 'completed'], $oldChanges['status']);
         $this->assertNull($oldChanges['operation']['from']['flight_no']);
         $this->assertNull($oldChanges['operation']['to']['flight_no']);
+        $this->assertNull($oldChanges['operation']['from']['meeting_point']);
+        $this->assertNull($oldChanges['operation']['to']['greeter_note']);
         $this->assertSame('Sabah', $oldChanges['operation']['from']['operation_group']);
         $this->assertSame('Akşam', $oldChanges['operation']['to']['operation_group']);
         $this->assertSame(['from' => 90, 'to' => 100], $oldChanges['price']);

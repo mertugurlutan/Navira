@@ -36,6 +36,8 @@ class AnonymizeExpiredPersonalDataCommand extends Command
         'flight_no',
         'notes',
         'uetds_note',
+        'meeting_point',
+        'greeter_note',
     ];
 
     public function handle(): int
@@ -78,6 +80,8 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                                     'flight_no' => null,
                                     'notes' => null,
                                     'uetds_note' => null,
+                                    'meeting_point' => null,
+                                    'greeter_note' => null,
                                     'anonymized_at' => $now,
                                     'updated_at' => $now,
                                 ]);
