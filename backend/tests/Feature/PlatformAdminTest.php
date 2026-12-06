@@ -156,4 +156,25 @@ class PlatformAdminTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/greeter/jobs')->assertUnauthorized();
     }
+    public function test_platform_login_is_limited_per_account_across_different_ips(): void
+    {
+        $this->createAdmin();
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.'.$i])
+                ->postJson('/api/platform/v1/auth/login', [
+                    'username' => 'root',
+                    'password' => 'wrong-password',
+                    'otp' => '000000',
+                ])->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->postJson('/api/platform/v1/auth/login', [
+                'username' => 'ROOT',
+                'password' => 'wrong-password',
+                'otp' => '000000',
+            ])->assertTooManyRequests();
+    }
+
 }
