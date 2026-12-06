@@ -29,7 +29,7 @@ SET="$BACKUP_DIR/$STAMP"
 WORK="$SET.partial"
 BUNDLE="$BACKUP_DIR/.${STAMP}.bundle.tar.gz"
 mkdir -p "$WORK"
-trap 'rm -rf "$WORK"; rm -f "$BUNDLE"' ERR
+trap 'rm -rf "$WORK"; rm -f "$BUNDLE"' EXIT
 
 TENANTS=()
 while IFS= read -r tenant_db; do
@@ -80,7 +80,7 @@ if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
 fi
 
 mv "$WORK" "$SET"
-trap - ERR
+trap - EXIT
 
 # The backup is not considered successful until the optional off-site copy has completed.
 # With set -e, a failing hook exits here and leaves the previous success marker untouched.
