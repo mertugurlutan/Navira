@@ -42,6 +42,7 @@ class RecordCrmActivity
                     'api/v1/finance/jobs' => 'finance_job_list',
                     'api/v1/vehicles' => 'vehicle_list',
                     'api/v1/places' => 'saved_place_list',
+                    'api/v1/places/autocomplete' => 'google_places_autocomplete_lookup',
                     'api/v1/workspace/plan' => 'operation_plan_view',
                     'api/v1/workspace/accounting' => 'workspace_accounting_view',
                     'api/v1/workspace/greeters' => 'greeter_user_list',
@@ -62,7 +63,10 @@ class RecordCrmActivity
                     if ($path === $route) {
                         $payload = $this->jsonPayload($response);
                         $count = $this->recordCount($payload, $action);
-                        $access = [$action, 'scope:'.$route, $count];
+                        $detail = $action === 'google_places_autocomplete_lookup'
+                            ? 'provider:google_places'
+                            : 'scope:'.$route;
+                        $access = [$action, $detail, $count];
                         break;
                     }
                 }
@@ -76,6 +80,9 @@ class RecordCrmActivity
                 } elseif (!$access && preg_match('#^api/v1/company/users/(\d+)/login-ips$#', $path, $matches)) {
                     $payload = $this->jsonPayload($response);
                     $access = ['company_user_login_ip_list', 'user_id:'.$matches[1], $this->payloadCount($payload)];
+                } elseif (!$access && preg_match('#^api/v1/places/details/[A-Za-z0-9_-]{5,200}$#', $path)) {
+                    $payload = $this->jsonPayload($response);
+                    $access = ['google_places_details_lookup', 'provider:google_places', $this->payloadCount($payload)];
                 } elseif (!$access && preg_match('#^api/v1/jobs/(\d+)/history$#', $path, $matches)) {
                     $payload = $this->jsonPayload($response);
                     $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
