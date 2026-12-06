@@ -34,7 +34,7 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 
 ### CI doğrulaması
 
-PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 CI doğrulaması sürmektedir.
+PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 için [GitHub Actions run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılıdır. PR #53 CI doğrulaması sürmektedir.
 
 [GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
 
@@ -55,6 +55,14 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Eski plaintext yedekler otomatik dönüştürülmez; güvenli geçiş/retention işlemi üretim öncesi yapılmalıdır.
 
 **PR:** [#51 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). Merge edildi; [CI run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) tüm kontrollerde başarılı.
+
+### PR #53 — Tarihsel yedekleri şifreleme aracı
+
+- `scripts/encrypt-existing-backup.sh` mevcut plaintext backup setinin SHA256 manifestini ve gzip bütünlüğünü doğrular.
+- age ile tek şifreli arşiv üretir; ancak başarılı şifreleme sonrasında plaintext SQL dump, storage arşivi ve DB listesi kaldırılır.
+- age işlemi başarısızsa plaintext kaynak dosyalar korunur; zaten şifreli setlerde checksum doğrulaması yaparak idempotent çalışır.
+
+**PR:** [#53 — Encrypt historical plaintext backup sets](https://github.com/mertugurlutan/Navira/pull/53). CI doğrulaması bekleniyor.
 
 ### PR #52 — Google Places adres arama denetimi
 
