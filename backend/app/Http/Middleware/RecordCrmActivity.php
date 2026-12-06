@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class RecordCrmActivity
 {
@@ -18,11 +18,11 @@ class RecordCrmActivity
         if ($actor && $request->isMethod('GET') && $response->isSuccessful()) {
             $path = $request->path();
 
-            if ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/drivers/(\\d+)$#', $path, $matches)) {
+            if ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/drivers/(\d+)$#', $path, $matches)) {
                 $access = ['crm_driver_profile_view', 'driver_id:'.$matches[1], 1];
-            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/vehicles/(\\d+)$#', $path, $matches)) {
+            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/vehicles/(\d+)$#', $path, $matches)) {
                 $access = ['crm_vehicle_profile_view', 'vehicle_id:'.$matches[1], 1];
-            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/([a-z_-]+)/(\\d+)$#', $path, $matches)) {
+            } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/profiles/([a-z_-]+)/(\d+)$#', $path, $matches)) {
                 $access = ['crm_profile_view', 'entity:'.$matches[1].';entity_id:'.$matches[2], 1];
             } elseif ($actor->isStaff() && preg_match('#^api/v1/crm/records/([a-z0-9-]+)$#', $path, $matches)) {
                 $kind = $matches[1];
@@ -51,11 +51,11 @@ class RecordCrmActivity
                     }
                 }
 
-                if (!$access && preg_match('#^api/v1/jobs/(\\d+)/history$#', $path, $matches)) {
+                if (!$access && preg_match('#^api/v1/jobs/(\d+)/history$#', $path, $matches)) {
                     $payload = $this->jsonPayload($response);
                     $count = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
                     $access = ['transfer_job_history', 'job_id:'.$matches[1], $count];
-                } elseif (!$access && preg_match('#^api/v1/workspace/jobs/(\\d+)/greeter$#', $path, $matches)) {
+                } elseif (!$access && preg_match('#^api/v1/workspace/jobs/(\d+)/greeter$#', $path, $matches)) {
                     $access = ['workspace_greeter_detail', 'job_id:'.$matches[1], 1];
                 }
             }
