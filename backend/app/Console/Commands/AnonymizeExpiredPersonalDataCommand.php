@@ -82,6 +82,13 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                                     'updated_at' => $now,
                                 ]);
 
+                            // GPS coordinates in status events are personal location data too.
+                            // Preserve the event/audit metadata while removing precise coordinates.
+                            DB::table('job_events')->whereIn('job_id', $jobIds)->update([
+                                'lat' => null,
+                                'lng' => null,
+                            ]);
+
                             $this->anonymizeEditHistory($jobIds);
                             $anonymized += $updated;
                         });
