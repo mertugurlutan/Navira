@@ -128,6 +128,19 @@ class DriverController extends Controller
                 if (!$vehicle->is_active) throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
             }
 
+            // An open transfer retains its assigned vehicle; changing the driver's
+            // current vehicle would make that assignment inconsistent.
+            if (($data['is_active'] ?? true)
+                && array_key_exists('vehicle_id', $data)
+                && (int) ($data['vehicle_id'] ?? 0) !== (int) ($lockedDriver->current_vehicle_id ?? 0)
+                && Job::where('driver_id', $lockedDriver->id)
+                    ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'vehicle_id' => 'Açık işi olan şoförün aracı değiştirilemez.',
+                ]);
+            }
+
             if (array_key_exists('is_active', $data) && !$data['is_active']
                 && Job::where('driver_id', $lockedDriver->id)
                     ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
