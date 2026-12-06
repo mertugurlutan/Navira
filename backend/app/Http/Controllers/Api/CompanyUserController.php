@@ -155,7 +155,7 @@ class CompanyUserController extends Controller
             $lockedUser->update(['is_active' => false]);
             $lockedUser->tokens()->delete();
             if ($lockedDriver) {
-                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             }
         });
         return response()->json(['ok' => true]);
