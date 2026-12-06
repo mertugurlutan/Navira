@@ -54,7 +54,7 @@ class VehicleExpenseController extends Controller
             $entry->occurred_at = Carbon::parse($entry->occurred_at, 'UTC')->toIso8601String();
             return $entry;
         });
-        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');\n        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');
+        PersonalDataLog::record($request, 'vehicle_expense_list', (int) $page->total(), 'scope:vehicle_expenses');
         return response()->json(['data' => $entries, 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
@@ -176,7 +176,7 @@ class VehicleExpenseController extends Controller
         $this->adminOnly($request);
         $entry = DB::table('vehicle_expenses')->where('id', $id)->first(['receipt_path', 'receipt_name']);
         abort_unless($entry && $entry->receipt_path && Storage::disk('local')->exists($entry->receipt_path), 404);
-        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);\n        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);
+        PersonalDataLog::record($request, 'vehicle_expense_receipt_download', 1, 'expense_id:'.$id);
         return Storage::disk('local')->download($entry->receipt_path, $entry->receipt_name ?: 'fis', [
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'no-store, private',
