@@ -125,4 +125,20 @@ class PersonalDataReadAuditTest extends TenantTestCase
             $this->assertStringNotContainsString('password', (string) $log->detail);
         }
     }
+    public function test_company_settings_read_is_audited(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $this->actingAsTenantUser($admin);
+
+        $this->getJson('/api/v1/company/settings')->assertOk();
+
+        $log = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->where('action', 'company_settings_view')
+            ->first());
+
+        $this->assertNotNull($log);
+        $this->assertSame($admin->id, (int) $log->user_id);
+        $this->assertSame('scope:api/v1/company/settings', $log->detail);
+        $this->assertSame(1, (int) $log->record_count);
+    }
 }
