@@ -10,7 +10,7 @@ class CrmDocumentController extends Controller {
  public function index(Request $r){$this->admin($r);$v=$r->validate(['entity'=>'required|in:drivers,vehicles,crm_records','entity_id'=>'required|integer']);$this->entity($v['entity'],$v['entity_id']);return response()->json(['data'=>DB::table('crm_documents')->where('entity',$v['entity'])->where('entity_id',$v['entity_id'])->orderByDesc('id')->get(['id','title','filename','mime','size','expires_on','created_at'])]);}
  public function store(Request $r){
   $this->admin($r);$d=$r->validate(['entity'=>'required|in:drivers,vehicles,crm_records','entity_id'=>'required|integer','title'=>'required|string|max:120','expires_on'=>'nullable|date_format:Y-m-d','file'=>'required|file|mimes:pdf,jpg,jpeg,png,webp|max:8192']);$this->entity($d['entity'],$d['entity_id']);
-  $file=$r->file('file');$path=$file->store('crm/documents','local');abort_unless($path,500,'Dosya kaydedilemedi.');
+  $file=$r->file('file');$path=$file->store('crm/documents','local');abort_unless($path,500,'Dosya güvenli depolamaya kaydedilemedi.');
   try{$id=DB::table('crm_documents')->insertGetId(['entity'=>$d['entity'],'entity_id'=>$d['entity_id'],'title'=>$d['title'],'expires_on'=>$d['expires_on']??null,'path'=>$path,'filename'=>mb_substr(basename($file->getClientOriginalName()),0,240),'mime'=>$file->getMimeType(),'size'=>$file->getSize(),'created_at'=>now(),'updated_at'=>now()]);}catch(\Throwable $e){Storage::disk('local')->delete($path);throw $e;}
   return response()->json(['data'=>['id'=>$id]],201);
  }

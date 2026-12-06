@@ -76,6 +76,7 @@ class VehicleExpenseController extends Controller
         if ($request->hasFile('receipt')) {
             $tenantId = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) (tenant('id') ?? 'tenant'));
             $path = $request->file('receipt')->store("tenant/{$tenantId}/vehicle-expenses", 'local');
+            abort_unless($path, 500, 'Fiş dosyası güvenli depolamaya kaydedilemedi.');
             $receiptName = preg_replace('/[^A-Za-z0-9._ -]/u', '_', basename($request->file('receipt')->getClientOriginalName()));
         }
 
@@ -125,6 +126,7 @@ class VehicleExpenseController extends Controller
         if ($request->hasFile('receipt')) {
             $tenantId = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) (tenant('id') ?? 'tenant'));
             $newPath = $request->file('receipt')->store("tenant/{$tenantId}/vehicle-expenses", 'local');
+            abort_unless($newPath, 500, 'Fiş dosyası güvenli depolamaya kaydedilemedi.');
             $newName = preg_replace('/[^A-Za-z0-9._ -]/u', '_', basename($request->file('receipt')->getClientOriginalName()));
         }
         $oldPath = $entry->receipt_path;
@@ -172,7 +174,11 @@ class VehicleExpenseController extends Controller
         $this->adminOnly($request);
         $entry = DB::table('vehicle_expenses')->where('id', $id)->first(['receipt_path', 'receipt_name']);
         abort_unless($entry && $entry->receipt_path && Storage::disk('local')->exists($entry->receipt_path), 404);
-        return Storage::disk('local')->download($entry->receipt_path, $entry->receipt_name ?: 'fis');
+        return Storage::disk('local')->download($entry->receipt_path, $entry->receipt_name ?: 'fis', [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     private function recalculateFuelMetrics(int $vehicleId): void
