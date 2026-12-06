@@ -5,6 +5,7 @@
 #
 # MYSQL_DEFAULTS_FILE  my.cnf with [client] user/password of artius_backup (deploy/db-users.sql);
 #                      keeps the password out of the process list. Unset = current user's defaults.
+# BACKUP_ENV_FILE      optional root-owned shell env file for cron (loaded before other settings)
 # BACKUP_DIR           target directory (default /var/backups/artius)
 # RETENTION_DAYS       delete backup sets older than this (default 14)
 # BACKUP_POST_HOOK     optional command run with the new set's path, e.g. to copy it off-site
