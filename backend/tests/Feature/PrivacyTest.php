@@ -93,6 +93,40 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame('completed', $events[$oldEvent]->status, 'event audit metadata remains available');
     }
 
+    public function test_anonymized_jobs_cannot_be_reopened_or_given_new_personal_details(): void
+    {
+        $this->tenant->update(['data_retention_months' => 12]);
+        $admin = $this->makeUser('company_admin');
+        $old = $this->job('completed', 13);
+
+        $this->inTenant(function () use ($old): void {
+            DB::table('job_events')->insert([
+                ['job_id' => $old->id, 'status' => 'created', 'source' => 'api', 'created_at' => now()->subMonths(13)],
+                ['job_id' => $old->id, 'status' => 'completed', 'source' => 'api', 'created_at' => now()->subMonths(13)],
+            ]);
+        });
+
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+        $this->assertNotNull($this->inTenant(fn () => Job::findOrFail($old->id)->anonymized_at));
+
+        $this->actingAsTenantUser($admin)
+            ->postJson("/api/v1/jobs/{$old->id}/revert-status", [])
+            ->assertStatus(409);
+        $this->putJson("/api/v1/workspace/jobs/{$old->id}", [
+            'flight_no' => 'TK123',
+            'operation_group' => 'Yeni bilgi',
+        ])->assertStatus(409);
+        $this->putJson("/api/v1/jobs/{$old->id}/uetds", [
+            'status' => 'pending',
+            'note' => 'Yeni kişisel bilgi',
+        ])->assertStatus(409);
+
+        $job = $this->inTenant(fn () => Job::findOrFail($old->id));
+        $this->assertSame('Anonim', $job->customer_name);
+        $this->assertNull($job->flight_no);
+        $this->assertNull($job->uetds_note);
+    }
+
     public function test_expired_job_edit_history_redacts_personal_values_but_preserves_audit_metadata(): void
     {
         $this->tenant->update(['data_retention_months' => 12]);
@@ -111,6 +145,10 @@ class PrivacyTest extends TenantTestCase
                 'flight_no' => ['from' => 'TK1', 'to' => 'TK2'],
                 'notes' => ['from' => 'VIP müşteri', 'to' => 'Karşılama tabelası'],
                 'status' => ['from' => 'created', 'to' => 'completed'],
+                'operation' => [
+                    'from' => ['flight_no' => 'TK1', 'operation_group' => 'Sabah'],
+                    'to' => ['flight_no' => 'TK2', 'operation_group' => 'Akşam'],
+                ],
                 'price' => ['from' => 90, 'to' => 100],
             ], JSON_THROW_ON_ERROR),
             'created_at' => now()->subYear(),
@@ -141,6 +179,10 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame(['from' => null, 'to' => null], $oldChanges['flight_no']);
         $this->assertSame(['from' => null, 'to' => null], $oldChanges['notes']);
         $this->assertSame(['from' => 'created', 'to' => 'completed'], $oldChanges['status']);
+        $this->assertNull($oldChanges['operation']['from']['flight_no']);
+        $this->assertNull($oldChanges['operation']['to']['flight_no']);
+        $this->assertSame('Sabah', $oldChanges['operation']['from']['operation_group']);
+        $this->assertSame('Akşam', $oldChanges['operation']['to']['operation_group']);
         $this->assertSame(['from' => 90, 'to' => 100], $oldChanges['price']);
         $this->assertSame($actor->id, (int) $events[$oldEventId]->actor_id);
         $this->assertSame('Ayşe Yılmaz', $recentChanges['customer_name']['from']);
