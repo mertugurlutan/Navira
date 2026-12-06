@@ -126,7 +126,7 @@ class CompanyUserController extends Controller
                 $lockedUser->tokens()->delete();
             }
             if (array_key_exists('is_active', $data) && !$data['is_active'] && $lockedDriver) {
-                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null]);
+                $lockedDriver->update(['status' => 'off_shift', 'current_vehicle_id' => null, 'last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
             }
         });
 
