@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\ValidationException;\nuse App\Support\CrmSensitiveData;
 
 /** Web-only management surface. Every query uses the authenticated tenant connection. */
 class CrmController extends Controller
