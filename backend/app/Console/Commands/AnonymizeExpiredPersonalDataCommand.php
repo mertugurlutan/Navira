@@ -59,9 +59,9 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                     }
 
                     $anonymized = 0;
-                    $query->select('id')->orderBy('id')->chunkById(500, function ($jobs) use (&$anonymized) {
+                    $query->select('id')->orderBy('id')->chunkById(500, function ($jobs) use (&$anonymized, $months) {
                         $jobIds = $jobs->pluck('id')->all();
-                        DB::transaction(function () use ($jobIds, &$anonymized) {
+                        DB::transaction(function () use ($jobIds, &$anonymized, $months) {
                             $now = now('UTC');
                             $updated = DB::table('jobs')->whereIn('id', $jobIds)
                                 ->whereNull('anonymized_at')
@@ -94,21 +94,44 @@ class AnonymizeExpiredPersonalDataCommand extends Command
                             ]);
 
                             $this->anonymizeEditHistory($jobIds);
+                            if ($updated > 0) {
+                                DB::table('personal_data_access_logs')->insert([
+                                    'user_id' => null,
+                                    'action' => 'privacy_anonymize_jobs',
+                                    'detail' => "retention_months:{$months}",
+                                    'record_count' => $updated,
+                                    'ip' => null,
+                                    'created_at' => $now,
+                                ]);
+                            }
                             $anonymized += $updated;
                         });
                     });
 
                     $locationCutoff = now('UTC')->subMonths($months);
-                    DB::table('drivers')
-                        ->where(function ($query) use ($locationCutoff) {
-                            $query->whereNull('last_seen_at')->orWhere('last_seen_at', '<', $locationCutoff);
-                        })
-                        ->where(function ($query) {
-                            $query->whereNotNull('last_lat')
-                                ->orWhereNotNull('last_lng')
-                                ->orWhereNotNull('last_seen_at');
-                        })
-                        ->update(['last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
+                    DB::transaction(function () use ($locationCutoff, $months): void {
+                        $cleared = DB::table('drivers')
+                            ->where(function ($query) use ($locationCutoff) {
+                                $query->whereNull('last_seen_at')->orWhere('last_seen_at', '<', $locationCutoff);
+                            })
+                            ->where(function ($query) {
+                                $query->whereNotNull('last_lat')
+                                    ->orWhereNotNull('last_lng')
+                                    ->orWhereNotNull('last_seen_at');
+                            })
+                            ->update(['last_lat' => null, 'last_lng' => null, 'last_seen_at' => null]);
+
+                        if ($cleared > 0) {
+                            DB::table('personal_data_access_logs')->insert([
+                                'user_id' => null,
+                                'action' => 'privacy_anonymize_driver_locations',
+                                'detail' => "retention_months:{$months}",
+                                'record_count' => $cleared,
+                                'ip' => null,
+                                'created_at' => now('UTC'),
+                            ]);
+                        }
+                    });
 
                     return $anonymized;
                 });
