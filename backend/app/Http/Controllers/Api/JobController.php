@@ -34,6 +34,11 @@ class JobController extends Controller
         }
     }
 
+    private function assertNotAnonymized(Job $job): void
+    {
+        abort_if($job->anonymized_at, 409, 'Saklama süresi nedeniyle anonimleştirilmiş transfer değiştirilemez.');
+    }
+
     private function requireMobileDriverPush(Request $request): void
     {
         $user = $request->user();
@@ -359,6 +364,7 @@ class JobController extends Controller
 
         $job = DB::transaction(function () use ($request, $id, $data) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $this->assertNotAnonymized($job);
             if (!in_array($job->status, ['created', 'assigned', 'rejected'], true)) {
                 $this->fail('job_conflict', 'Şoför işi kabul ettikten sonra transfer bilgileri düzenlenemez.', 409);
             }
@@ -402,6 +408,7 @@ class JobController extends Controller
 
         $job = DB::transaction(function () use ($request, $id, $data) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $this->assertNotAnonymized($job);
             if (!in_array($job->status, ['created', 'assigned', 'rejected', 'accepted'], true)) {
                 $this->fail('job_conflict', 'Bu iş artık yeniden atanamaz.', 409);
             }
@@ -508,6 +515,7 @@ class JobController extends Controller
 
         $job = DB::transaction(function () use ($request, $id, $data) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $this->assertNotAnonymized($job);
             $user = $request->user();
 
             if ($user->role === 'driver') {
@@ -553,6 +561,7 @@ class JobController extends Controller
         $this->staffOnly($request);
         $job = DB::transaction(function () use ($request, $id) {
             $job = Job::query()->lockForUpdate()->findOrFail($id);
+            $this->assertNotAnonymized($job);
             $events = $job->events()->reorder('id', 'desc')->limit(2)->get();
             if ($events->count() < 2 || $events[0]->status !== $job->status) {
                 abort(response()->json(['code' => 'nothing_to_revert', 'message' => 'Bu iş için geri alınabilecek bir durum değişikliği yok.'], 409));
@@ -592,8 +601,9 @@ class JobController extends Controller
             throw ValidationException::withMessages(['reference' => 'Bildirildi durumu için U-ETDS referans numarası girin.']);
         }
         $job = Job::findOrFail($id);
+        $this->assertNotAnonymized($job);
         $job->update([
-            'uetds_status' => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
+            'uetds_status => $data['status'], 'uetds_reference' => $data['reference'] ?? null,
             'uetds_note' => $data['note'] ?? null,
             'uetds_reported_at' => $data['status'] === 'reported' ? ($job->uetds_reported_at ?? now()) : null,
             'uetds_updated_by' => $request->user()->id,
