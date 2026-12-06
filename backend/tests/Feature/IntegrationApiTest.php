@@ -96,6 +96,12 @@ class IntegrationApiTest extends TenantTestCase
             'Idempotency-Key' => 'booking-2026-1',
         ])->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('data.id', $jobId);
 
+        $changedPayload = $payload;
+        $changedPayload['customer_name'] = 'Farklı müşteri';
+        $this->withToken($token)->postJson('/api/v1/integrations/jobs', $changedPayload, [
+            'Idempotency-Key' => 'booking-2026-1',
+        ])->assertStatus(409)->assertJsonPath('code', 'idempotency_key_conflict');
+
         $this->inTenant(function () use ($jobId): void {
             $this->assertSame(1, Job::count());
             $this->assertSame('integration', Job::findOrFail($jobId)->events()->firstOrFail()->source);
@@ -179,6 +185,13 @@ class IntegrationApiTest extends TenantTestCase
 
         $this->sendSignedIntegrationRequest($token, $payload, 'tampered-idempotency-key', $timestamp, $signature)
             ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $changedPayload = $payload;
+        $changedPayload['customer_name'] = 'Farklı müşteri';
+        $changedBody = json_encode($changedPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $changedSignature = $this->integrationSignature($secret, $timestamp, $key, $changedBody);
+        $this->sendSignedIntegrationRequest($token, $changedPayload, $key, $timestamp, $changedSignature)
+            ->assertStatus(409)->assertJsonPath('code', 'idempotency_key_conflict');
 
         $this->inTenant(function (): void {
             $this->assertSame(1, Job::count());
