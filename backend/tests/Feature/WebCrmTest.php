@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TenantTestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\TenantTestCase;
 
 class WebCrmTest extends TenantTestCase
 {
