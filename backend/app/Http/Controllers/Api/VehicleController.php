@@ -47,9 +47,8 @@ class VehicleController extends Controller
     public function update(Request $request, int $id)
     {
         $this->staffOnly($request);
-        $vehicle = Vehicle::findOrFail($id);
         $data = $request->validate([
-            'plate' => ['sometimes', 'required', 'string', 'max:30', Rule::unique('vehicles', 'plate')->ignore($vehicle->id)],
+            'plate' => ['sometimes', 'required', 'string', 'max:30', Rule::unique('vehicles', 'plate')->ignore($id)],
             'brand' => 'sometimes|nullable|string|max:80',
             'model' => 'sometimes|required|string|max:100',
             'type' => 'sometimes|nullable|string|max:60',
@@ -59,16 +58,35 @@ class VehicleController extends Controller
         if (isset($data['plate'])) {
             $data['plate'] = mb_strtoupper(trim($data['plate']));
         }
-        if (array_key_exists('is_active', $data) && !$data['is_active'] && Job::where('vehicle_id', $vehicle->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-            throw ValidationException::withMessages(['is_active' => 'Açık işlerde kullanılan araç devre dışı bırakılamaz.']);
-        }
-        if (isset($data['capacity']) && Job::where('vehicle_id', $vehicle->id)->whereNotIn('status', ['completed', 'cancelled', 'rejected', 'no_show'])->where('pax_count', '>', $data['capacity'])->exists()) {
-            throw ValidationException::withMessages(['capacity' => 'Kapasite, bu araçla atanmış açık işler için yetersiz kalır.']);
+
+        // Serialize vehicle changes with job assignment. Assignment locks driver -> user -> vehicle.
+        $vehicle = DB::transaction(function () use ($id, $data) {
+            $vehicle = Vehicle::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            if (array_key_exists('is_active', $data) && !$data['is_active']
+                && Job::where('vehicle_id', $vehicle->id)
+                    ->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])
+                    ->exists()) {
+                throw ValidationException::withMessages(['is_active' => 'Açık işlerde kullanılan araç devre dışı bırakılamaz.']);
+            }
+            if (isset($data['capacity']) && Job::where('vehicle_id', $vehicle->id)
+                ->whereNotIn('status', ['completed', 'cancelled', 'rejected', 'no_show'])
+                ->where('pax_count', '>', $data['capacity'])->exists()) {
+                throw ValidationException::withMessages(['capacity' => 'Kapasite, bu araçla atanmış açık işler için yetersiz kalır.']);
+            }
+            $vehicle->update($data);
+            return $vehicle->fresh();
+        });
+
+        if (array_key_exists('is_active', $data) && !$data['is_active']) {
+            Driver::where('current_vehicle_id', $vehicle->id)->update([
+                'current_vehicle_id' => null,
+                'status' => 'off_shift',
+            ]);
         }
 
-        $vehicle->update($data);
-        $vehicle = $vehicle->fresh();
-        $result = $request->user()->role === 'company_admin' ? $vehicle : $vehicle->only(['id', 'plate', 'brand', 'model', 'type', 'capacity', 'is_active']);
+        $result = $request->user()->role === 'company_admin'
+            ? $vehicle
+            : $vehicle->only(['id', 'plate', 'brand', 'model', 'type', 'capacity', 'is_active']);
         return response()->json(['data' => $result]);
     }
 
@@ -76,14 +94,17 @@ class VehicleController extends Controller
     public function destroy(Request $request, int $id)
     {
         $this->staffOnly($request);
-        $vehicle = Vehicle::findOrFail($id);
-        if (Job::where('vehicle_id', $vehicle->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
-            abort(response()->json(['code' => 'vehicle_has_open_jobs', 'message' => 'Açık işlerde kullanılan araç devre dışı bırakılamaz.'], 409));
-        }
-        DB::transaction(function () use ($vehicle) {
-            Driver::where('current_vehicle_id', $vehicle->id)->update(['current_vehicle_id' => null]);
+        $vehicle = DB::transaction(function () use ($id) {
+            $vehicle = Vehicle::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            if (Job::where('vehicle_id', $vehicle->id)->whereIn('status', ['assigned', 'accepted', 'on_the_way', 'arrived', 'picked_up'])->exists()) {
+                abort(response()->json(['code' => 'vehicle_has_open_jobs', 'message' => 'Açık işlerde kullanılan araç devre dışı bırakılamaz.'], 409));
+            }
             $vehicle->update(['is_active' => false]);
+            return $vehicle;
         });
+        Driver::where('current_vehicle_id', $vehicle->id)->update([
+            'current_vehicle_id' => null,
+            'status' => 'off_shift',
+        ]);
         return response()->json(['ok' => true]);
-    }
-}
+    }}
