@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Crypt;
 
 class CrmSensitiveData
 {
-    private const PREFIX = 'enc:v1:';\n    private static ?array $schema = null;
+    private const PREFIX = 'enc:v1:';
+    private static ?array $schema = null;
 
     public static function encrypt(string $section, string $kind, array $data): array
     {
@@ -35,8 +36,8 @@ class CrmSensitiveData
 
     public static function sensitiveKeys(string $section, string $kind): array
     {
-        $schema = json_decode(file_get_contents(config_path('crm-schema.json')), true, 512, JSON_THROW_ON_ERROR);
-        $fields = $schema[$section][$kind]['fields'] ?? [];
+        self::$schema ??= json_decode(file_get_contents(config_path('crm-schema.json')), true, 512, JSON_THROW_ON_ERROR);
+        $fields = self::$schema[$section][$kind]['fields'] ?? [];
         return array_values(array_map(
             static fn (array $field): string => $field['key'],
             array_filter($fields, static fn (array $field): bool => ($field['encrypted'] ?? false) === true)
