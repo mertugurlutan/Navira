@@ -155,7 +155,9 @@ class ProductionReadinessCommand extends Command
         $latestBackup = $backupSets ? end($backupSets) : null;
         $encryptedLatest = $latestBackup && is_file($latestBackup.'/backup.tar.gz.age')
             && is_file($latestBackup.'/ENCRYPTED')
-            && !glob($latestBackup.'/*.sql.gz');
+            && !glob($latestBackup.'/*.sql.gz')
+            && !is_file($latestBackup.'/storage-app.tar.gz')
+            && !is_file($latestBackup.'/databases.txt');
         $this->check('Latest backup set is encrypted and contains no plaintext dumps', (bool) $encryptedLatest, 'fail', 'BACKUP_AGE_RECIPIENT ayarlayıp yeni şifreli yedek alın');
 
         $this->info('Dış servisler');
