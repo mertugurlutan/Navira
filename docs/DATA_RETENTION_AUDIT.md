@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 6 Aralık 2026  
+> Son inceleme: 6 Aralık 2026 (PR #40 dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -44,11 +44,11 @@ Bu süreler, Navira'daki her cari karta, her sürücü belgesine veya her CRM do
 |---|---|---|---|
 | Transfer/yolcu operasyon verisi | Yolcu adı/telefonu, alış-varış adresi/koordinatı, uçuş, notlar | Tenant bazlı data_retention_months; kapalı transferlerde pickup_at tarihine göre anonimleştirme | 12 ay varsayılan ürün politikasıdır; kanuni genel süre değildir |
 | Transfer düzenleme geçmişi | Değişen alanlar, eski/yeni değerler, aktör ve zaman | Kişisel alan değerleri anonimleştirilir; olay/aktör/zaman ve kişisel olmayan değişiklikler korunur | Anonimleştirme kayıtları ayrıca denetlenir |
-| Şoför profili | Kimlik no, doğum tarihi, e-posta, ehliyet no, IBAN, notlar | Laravel Crypt ile alan bazlı şifreleme | Saklama süresi ve hukuki dayanak kategori bazında belirlenmedi |
+| Şoför profili | Kimlik no, doğum tarihi, e-posta, ehliyet no, IBAN, notlar | CRM profil hassas alanları Laravel Crypt ile şifrelenir; ayrıca eski `drivers.license_no` alanı da PR #40 ile şifrelenir | Saklama süresi ve hukuki dayanak kategori bazında belirlenmedi |
 | Araç profili | Şasi no, ruhsat no, notlar | Laravel Crypt ile alan bazlı şifreleme | Araç sahipliği/iş ilişkisi ve belge niteliğine göre süre belirlenmeli |
 | Cari kartlar | Telefon, e-posta, vergi/kimlik no, adres, IBAN, notlar | Laravel Crypt ile alan bazlı şifreleme | Ticari kayıt ile iletişim/CRM verisi ayrıştırılmalı |
 | CRM belgeleri | Kimlik, ehliyet, ruhsat, sigorta, SRC ve benzeri dosyalar | Tenant'a özel özel depolama; expires_on yalnızca uyarı üretir | Otomatik silme yok; belge türü bazlı politika bekliyor |
-| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | İndirme, anonimleştirme ve belirli CRM erişimleri kaydedilir; repoda otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; silme politikası ayrıca tanımlanmalı |
+| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | CRM belge listeleme/indirme/silme, şoför/cari/araç profili erişimleri, anonimleştirme ve rapor e-postası gibi olaylar kaydedilir; repoda otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
 | Entegrasyon ve uygulama kayıtları | Token/istek referansı, teknik olaylar | Tenant izolasyonu ve mevcut teknik loglar | Loglarda kişisel veri bulunup bulunmadığı ayrıca izlenmeli |
 
 ## 4. Mevcut otomatik anonimleştirme
@@ -95,13 +95,15 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 ## 6. Teknik güvenlik ve anahtar yönetimi
 
 - Hassas CRM alanları Laravel Crypt ile şifrelenir; mevcut tenant kayıtları migration ile gruplar halinde dönüştürülür.
+- PR #40 ile `users.phone` ve legacy `drivers.license_no` alanları da Laravel encrypted cast ile uygulama katmanında şifrelenir. İlgili sütunlar şifreli değerleri taşıyabilmek için `TEXT` tipine genişletilir; mevcut düz metin kayıtları tenant migration ile dönüştürülür.
+- `users.username` ve `users.name` şifrelenmez: username kimlik doğrulama/benzersizlik, name ise ekranlarda gösterim ve sıralama için kullanılmaktadır. Bunların şifrelenmesi ayrı arama/sıralama tasarımı gerektirir.
 - Şifreli değerler enc:v1: sürüm işareti taşır. Yetkili CRM API yanıtları veriyi uygulama katmanında çözer.
 - Şifreleme APP_KEY değerine bağlıdır. Bu anahtar güvenli secret yönetiminde tutulmalı, yedeklenmeli ve erişimi sınırlandırılmalıdır.
 - APP_KEY kaybı veya plansız rotasyonu, mevcut şifreli verilerin çözülememesine neden olabilir. Anahtar rotasyonu, eski anahtarla çözme ve yeni anahtarla yeniden şifreleme planıyla yapılmalıdır.
 - Bu kod değişikliği veritabanı sunucusunun disk/TDE şifrelemesini veya yedek dosyalarının şifrelenmesini kanıtlamaz. Bunlar hosting ve yedekleme altyapısında ayrıca doğrulanmalıdır.
 - Cari ad/unvan ve operasyonel arama için kullanılan bazı tanımlayıcı alanlar bu PR kapsamındaki alan bazlı şifrelemeye dahil değildir; erişim kontrolü ve veri minimizasyonu ayrıca uygulanmalıdır.
-- PR #36 kapsamı, kullanıcı hesap tablosundaki name, phone ve username alanlarını şifrelemez. Bunlar normal sütunlarda kalır; username kimlik doğrulama için, name/phone ise kullanıcı ve sürücü ekranları için kullanılır. Bunlar ayrı bir erişim/arama etki analiziyle değerlendirilmelidir.
-- Tenant şemasında ayrıca legacy drivers.license_no sütunu vardır. CRM profili içindeki ehliyet numarası PR #36 ile şifrelenir; bu ayrı legacy sütun için veri bulunup bulunmadığı ve kullanım noktaları henüz doğrulanmamıştır. Şifreli olduğu varsayılmamalıdır.
+- `users.name` ve `users.username` normal sütunlarda kalır; ekranlarda gösterim/sıralama ve kimlik doğrulama/benzersizlik için gereklidir. Bu alanlar için ayrı arama/sıralama tasarımı olmadan şifreleme yapılmamalıdır.
+- `users.phone` ve `drivers.license_no` PR #40 ile şifrelenir; migration eski düz metin değerlerini dönüştürür. Şifreli cast kullanımı nedeniyle doğrudan SQL filtreleri/raporları bu alanları çözemez; yeni sorgu gereksinimleri model katmanı üzerinden tasarlanmalıdır.
 
 ## 7. Açık işler
 
@@ -111,6 +113,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 - [ ] CRM belge türleri için ayrı saklama sınıfları ve yasal bekletme (legal hold) akışı belirlensin.
 - [ ] İlgili kişi başvuruları için 30 günlük cevap süresi, doğrulama, karar, imha ve üçüncü taraflara bildirim akışı tanımlansın.
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
+- [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
 - [ ] Uygulama yedekleri, veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
