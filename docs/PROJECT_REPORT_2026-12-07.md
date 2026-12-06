@@ -1,0 +1,102 @@
+# Navira — Proje Teknik Raporu
+
+> Rapor tarihi: 7 Aralık 2026  
+> Repository: mertugurlutan/Navira  
+> İncelenen ana dal: main  
+> Son tamamlanan değişiklik: PR #44
+
+## 1. Yönetici özeti
+
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #44 dahil son erişim denetimi çalışması ana dala alınmış ve ilgili CI kontrollerinin tamamı başarılı olmuştur.
+
+Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
+
+## 2. Bu rapor döneminde tamamlanan iş
+
+### PR #44 — Hassas okuma uçlarının denetlenmesi
+
+- Araçlar, kayıtlı yerler, operasyon planı, workspace muhasebe/karşılamacı listeleri.
+- CRM ticari işler, defter, uçuş verisi, belge uyarıları ve servis ayarları.
+- Entegrasyon token metadata listesi ve kendi profilini görüntüleme.
+- Finans iş geçmişi, workspace iş ortakları ve şirket kullanıcısının giriş IP geçmişi.
+- Yanıt verisini veya kişisel alan değerlerini loglamadan kayıt sayısını ve gerekli kapsam bilgisini tutan sayaç yaklaşımı.
+
+**Merge:** [PR #44](https://github.com/mertugurlutan/Navira/pull/44)  
+**Merge commit:** 290d717bfecc2eacd9cd24ed8df8cd468fcedf4b
+
+### CI doğrulaması
+
+[GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
+
+- Laravel feature testleri — SQLite: başarılı.
+- Laravel feature testleri — MariaDB: başarılı.
+- Mobil bağımlılık denetimi, TypeScript tip kontrolü ve birim testleri: başarılı.
+- Gitleaks tam geçmiş taraması: başarılı.
+- Backup hook başarı işaretçisi testi: başarılı.
+- Restore test geçici veritabanı temizliği: başarılı.
+
+## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
+
+Önceki PR'larla ana dala alınmış temel kontroller:
+
+- Şoför atama/pasifleştirme akışlarında transaction ve kilit sırası ile yarış koşulunun azaltılması.
+- Entegrasyon idempotency anahtarlarının token bazında ayrıştırılması.
+- Transfer geçmişi ve iç içe JSON düzenleme kayıtlarında kişisel verilerin anonimleştirilmesi.
+- Yedekleme sonrası hook başarısızlığında yanlış başarı işaretçisi yazılmasının engellenmesi.
+- Restore testlerinde hata halinde geçici veritabanlarının temizlenmesi.
+- Operasyonel yolcu verisi için 12 aylık varsayılan anonimleştirme politikası (genel kanuni süre değildir).
+- Ana dal koruması ve PR/CI akışı.
+- Entegrasyon API v2 için HMAC imza doğrulaması ve idempotency.
+- Bildirim token sahipliğinin başka kullanıcı tarafından ele geçirilmesinin engellenmesi.
+- CRM belge erişimleri, profil okumaları, raporlar ve dışa aktarımlar için denetim izleri.
+- CRM hassas alanları, kullanıcı telefonu ve legacy sürücü ehliyet alanının uygulama katmanında şifrelenmesi.
+- Giriş denemeleri için hesap/IP bazlı hız sınırlaması ve platform yöneticisi için 2FA.
+
+## 4. KVKK ve kişisel veri durumu
+
+### Uygulanmış teknik kontroller
+
+- Kapalı transferlerde süresi dolan yolcu verilerinin tenant ayarıyla anonimleştirilmesi.
+- Düzenleme geçmişindeki eski/yeni kişisel değerlerin de redakte edilmesi.
+- Başarılı anonimleştirme gruplarının denetim kaydıyla tutulması.
+- CRM hassas alanları, users.phone ve legacy drivers.license_no alanlarının şifrelenmesi.
+- Başarılı hassas okuma, belge indirme/silme, rapor ve dışa aktarma işlemlerinin metaveri bazlı loglanmasının genişletilmesi.
+
+### Önemli hukuki/ürün ayrımları
+
+- Operasyonel yolcu verisi için 12 ay, sistem varsayılanıdır; KVKK'nın her veri için belirlediği genel bir süre değildir.
+- Yönetmelik Madde 7/3'teki en az 3 yıl, silme/yok etme/anonimleştirme işlem kayıtları içindir. Her erişim loguna otomatik olarak uygulanacak genel bir süre değildir.
+- VUK 5 yıl ve TTK 10 yıl süreleri yalnızca ilgili mevzuat kapsamındaki defter/belgeler için uygulanır; her CRM alanına veya dosyasına genellenemez.
+- CRM belge expires_on alanı uyarı üretir; tek başına otomatik silme tarihi değildir.
+- CRM belge ve erişim logları için otomatik prune/silme şu an etkin değildir. Hukuki ve veri sorumlusu onayı olmadan açılmamalıdır.
+
+## 5. Açık riskler ve tamamlanması gerekenler
+
+| Öncelik | Konu | Mevcut durum / gereken karar |
+|---|---|---|
+| Yüksek | Erişim denetimi tamlığı | PR #42–#44 kapsamı genişletti; gerçek route listesiyle uçtan uca karşılaştırma yapılmalı |
+| Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
+| Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
+| Yüksek | Yedek şifreleme | Repo kontrolleri yedek akışını test ediyor; uzak depolama ve yedek dosyası şifrelemesi hosting tarafında doğrulanmalı |
+| Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
+| Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
+| Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
+| Orta | Canlı servis doğrulaması | Alan adı/hosting kararı sonrası API, entegrasyon ve gerçek servis anahtarı testleri yapılmalı |
+| Orta | Üretim/mağaza dağıtımı | DNS, SSL, hosting, mobil mağaza ve gerçek cihaz adımları henüz canlı doğrulanmış değil |
+
+## 6. Önerilen sonraki çalışma sırası
+
+1. Route envanteri ile hassas GET endpoint audit eşleştirmelerini karşılaştır; eksikleri testle kapat.
+2. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
+3. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
+4. APP_KEY, DB at-rest ve yedek şifreleme kontrollerini üretim altyapısı üzerinde doğrula.
+5. NAV-001 endpoint eşzamanlılık testini ekle.
+6. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
+
+## 7. Sonuç
+
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #44 ile erişim denetimi kapsamı bir adım daha genişletilmiş, tüm ilgili CI kontrolleri başarılı sonuçlanmıştır.
+
+Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, route bazlı audit tamlığı ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
+
+Ayrıntılı kayıtlar: [Proje durumu](PROJECT_STATUS.md) · [KVKK envanteri ve saklama değerlendirmesi](DATA_RETENTION_AUDIT.md) · [Kurulum](../KURULUM.md) · [Üretim kontrol listesi](../deploy/PRODUCTION_CHECKLIST.md)
