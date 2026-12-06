@@ -92,7 +92,7 @@ class JobController extends Controller
     }
 
     /** Reject overlapping work for either assigned resource. Caller must hold a transaction. */
-    private function assertNoAssignmentConflict(?int $driverId, ?int $vehicleId, Carbon $pickupAt, Carbon $deadlineAt, ?int $exceptJobId = null): void
+    private function assertNoAssignmentConflict(?int $driverId, ?int $vehicleId, Carbon $pickupAt, Carbon $deadlineAt, ?int $exceptJobId = null, int $passengers = 1): void
     {
         if ($driverId) {
             // Lock order is shared with every driver-deactivation endpoint.
@@ -108,6 +108,9 @@ class JobController extends Controller
         $vehicle = $vehicleId ? Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->first() : null;
         if ($vehicleId && (!$vehicle || !$vehicle->is_active)) {
             throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+        }
+        if ($vehicleId && (int) $vehicle->capacity < $passengers) {
+            throw ValidationException::withMessages(['vehicle_id' => 'Araç kapasitesi yolcu sayısı için yetersiz.']);
         }
 
         $overlap = Job::query()
@@ -283,6 +286,7 @@ class JobController extends Controller
             $data['vehicle_id'] ? (int) $data['vehicle_id'] : null,
             $data['pickup_at'],
             $data['deadline_at'],
+            passengers: (int) ($data['pax_count'] ?? 1),
         );
         $data = \App\Services\CommercialMoney::normalize($data);
         $job = Job::create($data + [
@@ -371,6 +375,7 @@ class JobController extends Controller
                 $data['pickup_at'],
                 $data['deadline_at'],
                 $job->id,
+                (int) $data['pax_count'],
             );
             $changes = $this->changedFields($job, $data);
             $job->update($data);
@@ -409,7 +414,7 @@ class JobController extends Controller
                 isset($data['vehicle_id']) ? (int) $data['vehicle_id'] : null,
                 (int) $job->pax_count,
             );
-            $this->assertNoAssignmentConflict($driverId, $vehicleId, $job->pickup_at, $job->deadline_at, $job->id);
+            $this->assertNoAssignmentConflict($driverId, $vehicleId, $job->pickup_at, $job->deadline_at, $job->id, (int) $job->pax_count);
             $job->update(['driver_id' => $driverId, 'vehicle_id' => $vehicleId]);
             $job->moveTo($driverId ? 'assigned' : 'created', $request->user());
             return $job->fresh(['driver.user', 'events']);
@@ -562,6 +567,7 @@ class JobController extends Controller
                     $job->pickup_at,
                     $job->deadline_at,
                     $job->id,
+                    (int) $job->pax_count,
                 );
             }
             $job->moveTo($target, $request->user(), source: 'reverted');

@@ -208,4 +208,27 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         \Illuminate\Support\Facades\File::deleteDirectory(base_path('storage/tenant'.$this->tenant->id));
         $this->inTenant(fn () => $this->assertDatabaseMissing('vehicle_expenses', ['id' => $created]));
     }
+
+    public function test_vehicle_cannot_be_deactivated_or_reduced_below_capacity_while_open_jobs_use_it(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        [$driverUser, $driver, $vehicle] = $this->makeReadyDriver();
+        $this->actingAsTenantUser($admin);
+        $this->postJson('/api/v1/jobs', $this->jobPayload([
+            'driver_id' => $driver->id,
+            'vehicle_id' => $vehicle->id,
+            'pax_count' => 3,
+        ]))->assertCreated();
+
+        $this->putJson("/api/v1/vehicles/{$vehicle->id}", ['is_active' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->deleteJson("/api/v1/vehicles/{$vehicle->id}")
+            ->assertStatus(409);
+        $this->putJson("/api/v1/vehicles/{$vehicle->id}", ['capacity' => 2])
+            ->assertUnprocessable()->assertJsonValidationErrors('capacity');
+        $this->assertTrue((bool) $this->inTenant(fn () => $vehicle->fresh()->is_active));
+        $this->assertSame(4, (int) $this->inTenant(fn () => $vehicle->fresh()->capacity));
+    }
+
+
 }

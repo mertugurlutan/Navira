@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\Job;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\AccountRules;
@@ -78,6 +79,10 @@ class DriverController extends Controller
 
         $driver = DB::transaction(function () use ($data) {
             $this->lockQuotaRow();
+            if (!empty($data['vehicle_id'])) {
+                $vehicle = Vehicle::query()->whereKey($data['vehicle_id'])->lockForUpdate()->firstOrFail();
+                if (!$vehicle->is_active) throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+            }
             $this->enforceDriverLimit();
             $this->enforceUserLimit();
             $user = User::create([
@@ -118,6 +123,10 @@ class DriverController extends Controller
             // Assignment and deactivation always lock driver first, then user.
             $lockedDriver = Driver::query()->whereKey($driver->id)->lockForUpdate()->firstOrFail();
             $lockedUser = User::query()->whereKey($lockedDriver->user_id)->lockForUpdate()->firstOrFail();
+            if (!empty($data['vehicle_id'])) {
+                $vehicle = Vehicle::query()->whereKey($data['vehicle_id'])->lockForUpdate()->firstOrFail();
+                if (!$vehicle->is_active) throw ValidationException::withMessages(['vehicle_id' => 'Aktif bir araç seçin.']);
+            }
 
             if (array_key_exists('is_active', $data) && !$data['is_active']
                 && Job::where('driver_id', $lockedDriver->id)
