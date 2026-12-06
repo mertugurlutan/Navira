@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class RecordCrmActivity
 {
@@ -17,7 +17,7 @@ class RecordCrmActivity
         // Driver CRM profiles contain identity, licence and banking details.
         // Record successful reads without copying any personal values.
         if ($actor?->isStaff() && $request->isMethod('GET') && $response->isSuccessful()
-            && preg_match('#^api/v1/crm/profiles/drivers/(\\d+)$#', $request->path(), $matches)
+            && preg_match('#^api/v1/crm/profiles/drivers/(\d+)$#', $request->path(), $matches)
             && Schema::hasTable('personal_data_access_logs')) {
             DB::table('personal_data_access_logs')->insert([
                 'user_id' => $actor->id,
