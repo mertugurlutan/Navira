@@ -93,6 +93,40 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame('completed', $events[$oldEvent]->status, 'event audit metadata remains available');
     }
 
+    public function test_anonymized_jobs_cannot_be_reopened_or_given_new_personal_details(): void
+    {
+        $this->tenant->update(['data_retention_months' => 12]);
+        $admin = $this->makeUser('company_admin');
+        $old = $this->job('completed', 13);
+
+        $this->inTenant(function () use ($old): void {
+            DB::table('job_events')->insert([
+                ['job_id' => $old->id, 'status' => 'created', 'source' => 'api', 'created_at' => now()->subMonths(13)],
+                ['job_id' => $old->id, 'status' => 'completed', 'source' => 'api', 'created_at' => now()->subMonths(13)],
+            ]);
+        });
+
+        $this->artisan('privacy:anonymize')->assertSuccessful();
+        $this->assertNotNull($this->inTenant(fn () => Job::findOrFail($old->id)->anonymized_at));
+
+        $this->actingAsTenantUser($admin)
+            ->postJson("/api/v1/jobs/{$old->id}/revert-status", [])
+            ->assertStatus(409);
+        $this->putJson("/api/v1/workspace/jobs/{$old->id}", [
+            'flight_no' => 'TK123',
+            'operation_group' => 'Yeni bilgi',
+        ])->assertStatus(409);
+        $this->putJson("/api/v1/jobs/{$old->id}/uetds", [
+            'status' => 'pending',
+            'note' => 'Yeni kişisel bilgi',
+        ])->assertStatus(409);
+
+        $job = $this->inTenant(fn () => Job::findOrFail($old->id));
+        $this->assertSame('Anonim', $job->customer_name);
+        $this->assertNull($job->flight_no);
+        $this->assertNull($job->uetds_note);
+    }
+
     public function test_expired_job_edit_history_redacts_personal_values_but_preserves_audit_metadata(): void
     {
         $this->tenant->update(['data_retention_months' => 12]);
