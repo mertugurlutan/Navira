@@ -7,7 +7,7 @@
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması eklenmektedir.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -123,7 +123,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 | Yüksek | Erişim denetimi tamlığı | PR #42–#48 ve #52 kapsamı genişletti; kalan route listesiyle uçtan uca karşılaştırma yapılmalı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
-| Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore desteği ve production readiness zorunluluğu ekler; gerçek üretim anahtar kurulumu, eski plaintext yedek geçişi ve restore denemesi açık |
+| Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
 | Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
@@ -141,7 +141,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini eklemektedir.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, route bazlı audit tamlığı ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
