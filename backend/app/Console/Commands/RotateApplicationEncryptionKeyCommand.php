@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Models\\Tenant;
-use App\\Support\\AdminDatabase;
-use App\\Support\\CrmSensitiveData;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Log;
-use Illuminate\\Support\\Facades\\Schema;
+use App\Models\Tenant;
+use App\Support\AdminDatabase;
+use App\Support\CrmSensitiveData;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class RotateApplicationEncryptionKeyCommand extends Command
