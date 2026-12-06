@@ -16,13 +16,23 @@ Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve 
 |---|---|
 | CRM belge listeleme/indirme/silme erişim kayıtları (PR #35) | Ana dala alındı; tüm kontroller başarılı |
 | CRM hassas alanlarının alan bazlı şifrelenmesi ve mevcut kayıt dönüşümü (PR #36) | Ana dala alındı; SQLite/MariaDB ve tüm kontroller başarılı |
+| Kullanıcı telefonu ve legacy şoför ehliyet numarasının şifrelenmesi (PR #40) | Ana dala alındı; SQLite/MariaDB ve tüm kontroller başarılı |
 | Restore-test SQL tanımlayıcı kaçış hatası (PR #39) | Ana dala alındı; SQLite/MariaDB ve tüm kontroller başarılı |
 | Cari liste ve araç profili görüntüleme erişim kayıtları (PR #37) | Ana dala alındı; tüm kontroller başarılı |
-| KVKK veri envanteri ve saklama/imha değerlendirmesi | DATA_RETENTION_AUDIT.md taslağı hazırlandı; müşteri/veri sorumlusu onayı bekliyor |
+| KVKK veri envanteri ve saklama/imha değerlendirmesi (PR #38) | Ana dala alındı; teknik taslak, veri sorumlusu onayı bekliyor |
 
-PR #36 ile cari kartlardaki telefon, e-posta, vergi/kimlik numarası, adres, IBAN ve notlar; şoför profillerindeki kimlik, doğum tarihi, e-posta, ehliyet, IBAN ve notlar; araç profillerindeki şasi/ruhsat numarası ve notlar Laravel Crypt ile alan bazında şifrelenir. Tenant migration mevcut kayıtları da dönüştürür. APP_KEY güvenli saklanmalı ve anahtar rotasyonu planlı yapılmalıdır. Veritabanı disk/TDE ve yedek şifrelemesi canlı altyapıda ayrıca doğrulanmalıdır.
+PR #36 ile CRM cari/şoför/araç profillerindeki hassas alanlar Laravel Crypt ile şifrelenir. PR #40 ayrıca `users.phone` ve legacy `drivers.license_no` alanlarını şifreler; mevcut düz metin değerleri tenant migration ile dönüştürülür. `users.name` ve `users.username` mevcut ekran/sıralama ve kimlik doğrulama gereksinimleri nedeniyle şimdilik şifrelenmez. APP_KEY güvenli saklanmalı ve anahtar rotasyonu planlı yapılmalıdır. Veritabanı disk/TDE ve yedek şifrelemesi canlı altyapıda ayrıca doğrulanmalıdır.
 
-CRM belge son kullanma tarihi yalnızca uyarı üretir; otomatik silme yapmaz. Belge türlerine göre hukuki saklama süreleri belirlenmeden otomatik silme açılmayacaktır. Operasyonel transfer verisi için mevcut 12 aylık varsayılan, genel kanuni süre değil ürün politikasıdır; muhasebe ve ticari kayıtlar ayrı sınıflandırılmalıdır.
+CRM belge son kullanma tarihi yalnızca uyarı üretir; otomatik silme yapmaz. `personal_data_access_logs` için de otomatik prune görevi yoktur: imha/anonimleştirme işlem kayıtları en az 3 yıl korunmalı, diğer erişim logları için ayrı amaç ve süre kararı verilmelidir. Belge türlerine göre hukuki saklama süreleri belirlenmeden otomatik silme açılmayacaktır. Operasyonel transfer verisi için mevcut 12 aylık varsayılan, genel kanuni süre değil ürün politikasıdır; muhasebe ve ticari kayıtlar ayrı sınıflandırılmalıdır.
+
+## 2026-12-06 — PR #40 tamamlandı
+
+- `users.phone` ve legacy `drivers.license_no` Laravel encrypted cast ile şifrelenir.
+- Sütunlar şifreli metin boyutunu karşılamak üzere `TEXT` olarak genişletildi.
+- Tenant migration mevcut düz metin değerlerini gruplar halinde şifreler; tekrar çalıştırmada şifreli değerleri korur.
+- Testler hem şifreli-at-rest durumu hem model üzerinden şeffaf okuma hem de eski düz metin verinin backfill edilmesini doğrular.
+- SQLite: 136 geçti, 1 atlandı; 887 assertion. MariaDB, mobil, Gitleaks, backup ve restore kontrolleri başarılı.
+- [PR #40](https://github.com/mertugurlutan/Navira/pull/40)
 
 ## Genel durum
 
