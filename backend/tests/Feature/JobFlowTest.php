@@ -60,7 +60,7 @@ class JobFlowTest extends TenantTestCase
         $this->actingAsTenantUser($operator);
         $this->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $a->id]))->assertCreated();
         $this->postJson('/api/v1/jobs', $this->jobPayload(['driver_id' => $b->id]))->assertCreated();
-        $date = now('Europe/Istanbul')->addDay()->toDateString();
+        $date = now('UTC')->addDay()->setTime(9, 0)->timezone('Europe/Istanbul')->toDateString();
 
         $this->actingAsTenantUser($driverA, 'mobile')->getJson("/api/v1/jobs?date={$date}")
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.driver_id', $a->id);

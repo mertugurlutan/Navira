@@ -45,7 +45,7 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $priced = $this->postJson('/api/v1/jobs', $this->jobPayload(['price' => 1250]))->assertCreated()->json('data');
         $this->assertEquals(1250, $this->inTenant(fn () => DB::table('jobs')->where('id', $priced['id'])->value('price')));
         $this->inTenant(fn () => $this->assertDatabaseHas('job_finance_events', ['job_id' => $priced['id'], 'actor_id' => $admin->id]));
-        $date = now('Europe/Istanbul')->addDay()->toDateString();
+        $date = now('UTC')->addDay()->setTime(9, 0)->timezone('Europe/Istanbul')->toDateString();
         $this->getJson("/api/v1/finance/jobs?date={$date}&per_page=1")
             ->assertOk()->assertJsonPath('data.jobs_meta.total', 2)->assertJsonPath('data.revenue', 1250);
     }
