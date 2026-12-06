@@ -30,8 +30,10 @@ class EncryptionKeyRotationTest extends TenantTestCase
         $user = $this->makeUser('company_admin', ['phone' => '+905551112233']);
         $driverUser = $this->makeUser('driver');
         $driver = $this->inTenant(fn () => Driver::where('user_id', $driverUser->id)->firstOrFail());
-        $driver->license_no = 'LIC-ROTATE-123';
-        $driver->save();
+        $this->inTenant(function () use ($driver): void {
+            $driver->license_no = 'LIC-ROTATE-123';
+            $driver->save();
+        });
 
         $recordDetails = CrmSensitiveData::encrypt('resources', 'accounts', ['phone' => '+905551234567']);
         $profileDetails = CrmSensitiveData::encrypt('profiles', 'drivers', ['identity_number' => 'ID-ROTATE-123']);
@@ -54,7 +56,7 @@ class EncryptionKeyRotationTest extends TenantTestCase
             ]);
         });
 
-        $central = (string) config('tenancy.database.central_connection');
+        $central = \\App\\Support\\AdminDatabase::connection() ?: (string) config('tenancy.database.central_connection');
         $totpCipher = Crypt::encryptString('TOTP-ROTATION-SECRET');
         $signatureCipher = Crypt::encryptString('INTEGRATION-ROTATION-SECRET');
         DB::connection($central)->table('platform_users')->insert([
