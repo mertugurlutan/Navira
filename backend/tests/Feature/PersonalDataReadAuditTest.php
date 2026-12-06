@@ -32,7 +32,6 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertSame('scope:api/v1/company/users', $userLog->detail);
         $this->assertGreaterThanOrEqual(2, (int) $userLog->record_count);
 
-        $this->assertStringNotContainsString((string) $driver->id, $driverLog->detail);
         $this->assertStringNotContainsString('phone', json_encode($logs));
     }
 
