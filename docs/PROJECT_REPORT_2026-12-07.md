@@ -51,6 +51,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - `BACKUP_ENCRYPTION_REQUIRED=true` eksik recipient ile yedek üretimini engeller.
 - `scripts/restore-test.sh`, şifreli arşiv checksum'unu doğrular, ayrı tutulan `BACKUP_AGE_IDENTITY_FILE` ile açar ve scratch DB restore karşılaştırmasını yapar; eski plaintext yedek formatı da desteklenir.
 - Production readiness; encryption flag, age kurulumu, recipient ve en son yedek setinin şifreli olmasını kontrol eder.
+- Cron'un Laravel `.env` dosyasını otomatik yüklememesi için `BACKUP_ENV_FILE` üzerinden root-owned `0600` shell ortam dosyası desteklenir.
 - Eski plaintext yedekler otomatik dönüştürülmez; güvenli geçiş/retention işlemi üretim öncesi yapılmalıdır.
 
 **PR:** [#50 — Encrypt backup archives and verify encrypted restores](https://github.com/mertugurlutan/Navira/pull/51). CI doğrulaması bekleniyor.
