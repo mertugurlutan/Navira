@@ -31,7 +31,7 @@ class AccessLogRetentionReportCommand extends Command
             $tenants->whereKey($tenantFilter);
         }
 
-        foreach ($tenants->cursor() as $tenant) {
+        foreach ($tenants->get() as $tenant) {
             $tenantFound = true;
 
             try {
