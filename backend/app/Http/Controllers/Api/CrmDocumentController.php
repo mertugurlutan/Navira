@@ -213,7 +213,9 @@ class CrmDocumentController extends Controller
         $document = DB::table('crm_documents')->where('id', $id)->first();
         abort_unless($document, 404);
 
-        abort_unless($document->legal_hold !== null && (int) $document->legal_hold === 0, 409, 'Belge silinmeden önce hukuki bekletme durumu gözden geçirilip açıkça onaylanmalıdır.');
+        abort_unless($document->retention_reviewed_at !== null, 409, 'Belge saklama incelemesi tamamlanmadan silinemez.');
+        abort_unless($document->document_type !== 'unclassified' && trim((string) $document->purpose) !== '' && trim((string) $document->legal_basis) !== '', 409, 'Belge türü, işleme amacı ve hukuki dayanak tamamlanmalıdır.');
+        abort_unless($document->legal_hold !== null && (int) $document->legal_hold === 0, 409, 'Hukuki bekletme durumu açıkça gözden geçirilip onaylanmalıdır.');
         abort_if($document->retention_until && $document->retention_until > now()->toDateString(), 409, 'Belgenin belirlenen asgari saklama tarihi henüz dolmadı.');
         DB::transaction(function () use ($request, $document, $id): void {
             DB::table('crm_documents')->where('id', $id)->delete();
