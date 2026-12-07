@@ -10,6 +10,16 @@
 
 Bu belge GitHub üzerinde yapılan değişiklikleri, test doğrulamalarını ve açık işleri takip eder. NAV-001–NAV-005 düzeltmeleri `main` dalına merge edilmiştir.
 
+## 2026-12-07 — Teknik ve KVKK çalışma paketi kapanış değerlendirmesi
+
+PR #73 (KVKK belge saklama matrisi taslağı), PR #74 (firma yöneticisi/operatör TOTP güvenliği) ve PR #75 (güncel durum, kurulum ve üretim öncesi dokümantasyon) ana dala alınmıştır. PR #75'in SQLite, MariaDB, mobil, Expo export, Gitleaks, backup hook ve restore cleanup kontrollerinin tamamı başarılıdır.
+
+**Kod ve test kapsamındaki teknik işler tamamlandı:** hassas veri şifreleme, erişim denetimi ve route-inventory guard, kapalı transfer verisi anonimleştirme, CRM belge sınıflandırma/legal hold, salt-okunur saklama raporları, imha kayıtlarının sınıflandırılması, şifreli yedek/restore kontrolleri ve personel TOTP güvenliği uygulanmıştır.
+
+**KVKK sınırı:** Bu depo teknik kontrolleri ve karar vermeyi destekleyen envanter/matris taslağını sağlar; Navira müşterilerinin veri sorumlusu sıfatı, işleme şartları ve belge bazlı nihai saklama süreleri hukuk/İK/muhasebe tarafından onaylanmalıdır. Bu onay olmadan CRM belge otomatik silme ve genel erişim logu prune kapalı kalır. İmha işlem kayıtları için en az 3 yıllık koruma sınıfı uygulanır. Operasyonel transfer verisindeki 12 ay, genel kanuni süre değil ürün varsayılanıdır.
+
+**Canlı ortam dışında kalan işler:** GitHub deposunun Private yapılması depo sahibi ayarı gerektirir; üretim DB/TDE ve gerçek anahtar/uzak yedek, domain/SSL, TOTP'nin gerçek personelle doğrulanması, iki-IP kısıtının sonradan kaldırılması ve imzalı mobil mağaza yayınları gerçek ortam/hesap gerektirir. Bunlar kod tamamlanma durumu ile karıştırılmamalıdır.
+
 ## 2026-12-06 — Güvenlik ve KVKK çalışmaları
 
 | İş | Durum |
