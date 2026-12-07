@@ -38,7 +38,7 @@ make_plain_set "$TMP/encrypted-source"
 tar -C "$TMP/encrypted-source" -czf "$TMP/backup.tar.gz" .
 mkdir -p "$TMP/encrypted-set"
 age -r "$RECIPIENT" -o "$TMP/encrypted-set/backup.tar.gz.age" "$TMP/backup.tar.gz"
-sha256sum -- "$TMP/encrypted-set/backup.tar.gz.age" > "$TMP/encrypted-set/SHA256SUMS"
+(cd "$TMP/encrypted-set" && sha256sum -- backup.tar.gz.age > SHA256SUMS)
 printf '%s\n' 'age-encrypted-v1' > "$TMP/encrypted-set/ENCRYPTED"
 
 printf 'tenant_demo\n' | PATH="$TMP/bin:$PATH" MYSQL="$TMP/bin/mysql" BACKUP_AGE_IDENTITY_FILE="$TMP/identity" \
