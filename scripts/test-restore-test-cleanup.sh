@@ -30,6 +30,8 @@ if [[ "$args" == *"information_schema.tables"* ]]; then
   exit 0
 fi
 if [[ "$args" == *"restoretest_tenant_demo_"* ]]; then
+  # Consume the SQL stream so sed/gunzip do not receive SIGPIPE under pipefail.
+  cat >/dev/null
   echo "IMPORT $args" >> "$MYSQL_LOG"
   [ "${FAIL_IMPORT:-0}" != 1 ]
   exit
