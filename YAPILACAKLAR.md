@@ -4,7 +4,7 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-PR #54 APP_KEY rotasyon aracı, PR #58 route-inventory guard, PR #59 endpoint lock-order testi, PR #61 gerçek eşzamanlı HTTP yarışı, PR #63 readiness false-positive düzeltmeleri, PR #65 APP_KEY/APP_URL/age recipient doğrulamaları, PR #68–#70 KVKK log/belge kontrolleri, PR #71 şifreli manuel/otomatik restore testi ve PR #72 mobil offline/Expo bundle CI doğrulaması tamamlandı. Kalanlar hukuki onay veya canlı ortam/harici hesap bağımlılığıdır.
+PR #54 APP_KEY rotasyonu, PR #58 route-inventory guard, PR #59/61 eşzamanlılık, PR #63/65 readiness doğrulamaları, PR #68–#70 KVKK log/belge kontrolleri, PR #71 şifreli restore, PR #72 mobil offline/Expo CI, PR #73 saklama matrisi taslağı ve PR #74 personel TOTP güvenliği tamamlandı. Kalanlar hukuki onay, GitHub depo görünürlüğü ayarı veya canlı ortam/harici hesap bağımlılığıdır.
 
 - [x] PR #56 ile authenticated hassas GET route envanteri middleware/controller loglarıyla karşılaştırıldı; mevcut açık uç bulunmadı ve CRM belge listesi, workspace export, araç makbuzu için test eklendi.
 - [x] PR #58 ile authenticated tenant/platform GET route-inventory guard eklendi; yeni route'lar açık envanter ve audit stratejisi incelemesi olmadan CI'dan geçemiyor.
@@ -15,6 +15,9 @@ PR #54 APP_KEY rotasyon aracı, PR #58 route-inventory guard, PR #59 endpoint lo
 - [x] PR #71 ile age şifreli ve plaintext yedek setlerinden manuel DB restore ve otomatik restore-test.sh CI'da gerçek geçici age anahtarlarıyla doğrulandı; yanlış identity yıkıcı MySQL komutuna ulaşmadan reddediliyor. [ ] Üretim age identity/recipient ve off-site depolama kurulumu canlı ortamda yapılacak.
 - [x] PR #54 APP_KEY rotasyon komutu ve testleri tamamlandı. [ ] Gerçek anahtarlarla rotasyon, APP_PREVIOUS_KEYS penceresi ve eski yedek restore provası canlı/izole üretim ortamında yapılacak; DB disk/TDE canlı altyapıda teyit edilecek.
 - [x] PR #61 ile iki bağımsız PHP/Laravel süreci üzerinden eşzamanlı atama/pasifleştirme yarışı doğrulandı; aynı şoförün hem atanıp hem devre dışı kalması mümkün değil.
+- [x] PR #74 ile firma yöneticisi ve operatör girişlerinde web/mobil TOTP zorunlu; gizli anahtar şifreli, kod tekrarı engelli, kurtarma kodları tek kullanımlık ve hash'li, reset mevcut oturumları kapatıyor. Tenant izolasyonu ve APP_KEY rotasyonu test edildi. Platform yöneticilerindeki mevcut TOTP koruması korundu; şoför/karşılama rolleri ayrı politika değerlendirmesine bırakıldı.
+- [ ] Canlı geçiş öncesi `db:migrate-all --force` sonrası her mevcut firma yöneticisi/operatörü için `tenant:2fa:setup <firma-kodu> <kullanıcı-adı>` çalıştır; web ve mobil giriş ile kurtarma/reset akışını doğrula. IP bağlama, TOTP canlı geçişte doğrulanana kadar korunacak.
+- [ ] GitHub deposu hâlâ public. Gitleaks tam geçmiş taraması başarılı; ancak depo görünürlüğünü Private yapmak için GitHub Settings → General → Danger Zone → Change visibility → Private adımı depo sahibi tarafından tamamlanmalı (bağlı GitHub işlemleri görünürlük ayarını değiştiremiyor).
 - [x] PR #72 ile mobil zayıf bağlantı/offline cache güvenliği, 24 saat cache temizliği, Android/iOS Expo JS export ve web JS syntax CI kontrolleri eklendi. [ ] EAS project ID/credentials ile imzalı Android/iOS build, gerçek cihaz/push ve mağaza testleri harici hesaplar/gerçek API hazır olduğunda yapılacak.
 - [ ] Alan adı ve hosting kararı sonrası canlı API/entegrasyon, yedekleme ve geri yükleme testlerini yapmak.
 
