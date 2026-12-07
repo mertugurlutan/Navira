@@ -310,6 +310,71 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         $this->assertNull($fresh->last_seen_at);
     }
 
+    public function test_assignment_and_deactivation_endpoints_preserve_driver_then_user_lock_order(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Endpoint row-lock ordering is verified on MySQL/MariaDB.');
+        }
 
+        $admin = $this->makeUser('company_admin');
+        [$assignmentUser, $assignmentDriver, $assignmentVehicle] = $this->makeReadyDriver();
+        [, $driverEndpoint] = $this->makeReadyDriver();
+        [$companyUserEndpoint] = $this->makeReadyDriver();
+
+        $this->actingAsTenantUser($assignmentUser, 'mobile')
+            ->postJson('/api/v1/device-tokens', [
+                'token' => 'ExpoPushToken[endpoint-lock-order-assignment]',
+                'platform' => 'android',
+            ])->assertOk();
+
+        $this->actingAsTenantUser($admin);
+        $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
+
+        $this->assertEndpointUsesDriverThenUserLocks(
+            fn () => $this->postJson("/api/v1/jobs/{$job['id']}/assign", [
+                'driver_id' => $assignmentDriver->id,
+                'vehicle_id' => $assignmentVehicle->id,
+            ])->assertOk(),
+            'job assignment',
+        );
+
+        $this->assertEndpointUsesDriverThenUserLocks(
+            fn () => $this->putJson("/api/v1/drivers/{$driverEndpoint->id}", ['is_active' => false])->assertOk(),
+            'driver endpoint deactivation',
+        );
+
+        $this->assertEndpointUsesDriverThenUserLocks(
+            fn () => $this->putJson("/api/v1/company/users/{$companyUserEndpoint->id}", ['is_active' => false])->assertOk(),
+            'company user endpoint deactivation',
+        );
+    }
+
+    private function assertEndpointUsesDriverThenUserLocks(callable $request, string $operation): void
+    {
+        $connection = DB::connection();
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+
+        $request();
+
+        $queries = collect($connection->getQueryLog())
+            ->pluck('query')
+            ->map(fn (string $query): string => strtolower($query))
+            ->values();
+
+        $driverLockIndex = $queries->search(
+            fn (string $query): bool => str_contains($query, 'from `drivers`') && str_contains($query, 'for update')
+        );
+        $userLockIndex = $queries->search(
+            fn (string $query): bool => str_contains($query, 'from `users`') && str_contains($query, 'for update')
+        );
+
+        $this->assertNotFalse($driverLockIndex, "{$operation} must lock the driver row.");
+        $this->assertNotFalse($userLockIndex, "{$operation} must lock the user row.");
+        $this->assertTrue(
+            $driverLockIndex < $userLockIndex,
+            "{$operation} must acquire the driver lock before the user lock. Queries: ".json_encode($queries->all()),
+        );
+    }
 
 }
