@@ -237,6 +237,12 @@ PR #61 ile iki ayrı PHP/Laravel süreci üzerinden gerçek API kernel istekleri
 
 PR #61 CI run [47777445490](https://github.com/mertugurlutan/Navira/actions/runs/47777445490) tüm kontrollerde başarılı: MariaDB 151 test geçti (1078 assertion); SQLite 148 geçti/3 atlandı (1047 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Test SQLite'ta bağımsız DB bağlantısı gerektirdiği için atlanır; MariaDB'de gerçek eşzamanlı isteklerle çalışır. Aynı PR, restore-test cleanup testindeki sahte MySQL istemcisinin SQL pipe'ını tüketmemesi nedeniyle oluşan `sed: Broken pipe` flakiness'ini de giderdi. Merge commit: `e176d96f0da923431ecb3eae4d9de2902b53520d`.
 
+## 2026-12-07 — Production readiness kuyruk ve yedek kontrolleri (PR #63)
+
+PR #63 ile `app:production-readiness` kontrolü güçlendirildi. Kuyruk gecikmesi hesabı aktif worker tarafından rezerve edilmiş işleri artık yanlışlıkla gecikmiş saymaz; yalnızca 10 dakikadan eski ve rezerve edilmemiş işler FAIL üretir. Queue tablosu yoksa/okunamıyorsa sistem sağlıklı PASS vermez. `failed_jobs` tablosu bulunamazsa sıfır başarısız iş varsayılmaz, WARN verilir. Bozuk veya okunamayan backup success marker ve bozuk scheduler heartbeat komutu çökertmek yerine ilgili readiness kontrolünü FAIL yapar.
+
+PR #63 CI run [47778834952](https://github.com/mertugurlutan/Navira/actions/runs/47778834952) tüm kontrollerde başarılı: MariaDB 156 test geçti (1090 assertion); SQLite 153 geçti/3 atlandı (1060 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Merge commit: `949e0faa4f9605932f225b9f9709f223c30172a4`.
+
 ## Güncel teknik öncelikler
 
 1. `personal_data_access_logs` için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
