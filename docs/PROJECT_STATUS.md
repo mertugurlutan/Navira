@@ -225,13 +225,19 @@ Başarılı `places/autocomplete` ve `places/details/{placeId}` çağrıları te
 
 `backend/routes/api.php` içindeki authenticated GET uçları, `RecordCrmActivity`, `PlatformAuthenticate` ve controller içi `PersonalDataLog` kayıtlarıyla karşılaştırıldı. CRM belge listeleme/indirme, workspace dışa aktarma, araç gider listesi/makbuz indirme yolları ayrı ayrı incelendi. PR #56 ile CRM belge listeleme, workspace export ve araç gider makbuzu indirme olaylarının aktör, kapsam/ilgili kayıt kimliği ve kayıt adediyle loglandığını; içerik veya dosya verisinin loga girmediğini doğrulayan test eklendi. Mevcut route envanterinde denetimsiz authenticated hassas GET bulunmadı. CI run [47773896366](https://github.com/mertugurlutan/Navira/actions/runs/47773896366) başarılı: SQLite 147 geçti/1 atlandı (993 assertion), MariaDB 148 geçti (995 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. PR #56 merge commit: `861e73bcac88ecc6178a374d21937a736ebd47be`.
 
+## 2026-12-07 — Audit route guard ve NAV-001 endpoint lock order (PR #58–#59)
+
+PR #58 ile 39 tenant ve 3 platform authenticated GET route için CI route-inventory guard eklendi. Yeni veya değişen GET route, açık envanter incelemesi yapılmadan CI'dan geçemez; tenant uçlarının `RecordCrmActivity`, platform uçlarının `PlatformAuthenticate` middleware'inden geçtiği ve controller-level audit route action'larının beklenen controller'larda kaldığı doğrulanır. PR #58 CI run [47774738529](https://github.com/mertugurlutan/Navira/actions/runs/47774738529) tüm kontrollerde başarılı; MariaDB 149 test geçti (1049 assertion). Merge commit: `3ebb6d19ee8464039f50052bbaddf2d5d1e851ca`.
+
+PR #59 ile gerçek API istekleri üzerinden job assignment, driver deactivation ve company-user deactivation endpoint'lerinin SQL kilit sırası doğrulandı: önce `drivers`, ardından `users`. Mevcut iki bağlantılı row-lock blocking testi de korunuyor. Bu test eşzamanlı iki HTTP isteğini henüz çalıştırmıyor; paralel HTTP yarış testi ayrı açık iş olarak tutuluyor. PR #59 CI run [47775502261](https://github.com/mertugurlutan/Navira/actions/runs/47775502261) başarılı: SQLite 148 geçti/2 atlandı (1047 assertion), MariaDB 150 geçti (1062 assertion); mobil, Gitleaks, backup hook ve restore cleanup kontrolleri de başarılı. Merge commit: `20a991f0abb68d96b249348f51ad787ce21e29f0`.
+
 ## Güncel teknik öncelikler
 
-1. Yeni GET route eklemelerinde audit kapsamı unutulmasını önleyecek otomatik route-inventory guard/regresyon kontrolü eklemek.
+1. NAV-001 için iki bağımsız HTTP isteğiyle gerçek eşzamanlı atama/devre dışı bırakma yarış testi eklemek; PR #59 endpoint query lock order doğrulamasını tamamladı, paralel HTTP testi açık.
 2. personal_data_access_logs için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
 3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
 4. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
-5. NAV-001 için endpoint seviyesinde iki HTTP isteğiyle eşzamanlılık regresyon testi eklemek.
+5. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
 6. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
