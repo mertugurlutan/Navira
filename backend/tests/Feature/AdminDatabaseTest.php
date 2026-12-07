@@ -68,7 +68,7 @@ class AdminDatabaseTest extends TenantTestCase
         ])->assertCreated();
 
         try {
-            Tenant::findOrFail('yenifirma')->run(function () use ($this): void {
+            Tenant::findOrFail('yenifirma')->run(function (): void {
                 User::where('username', 'patron')->firstOrFail()->forceFill([
                     'totp_secret' => Crypt::encryptString($this->staffTotpSecret),
                     'totp_enabled_at' => now(),
