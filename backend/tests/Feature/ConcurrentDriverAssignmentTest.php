@@ -211,7 +211,8 @@ require $input['base_path'].'/vendor/autoload.php';
 $app = require $input['base_path'].'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-$tenant = \App\Models\Tenant::findOrFail($input['tenant_id']);
+$tenant = new \App\Models\Tenant();
+$tenant->setAttribute('id', $input['tenant_id']);
 tenancy()->initialize($tenant);
 \DB::connection()->beforeExecuting(function (string $query) use ($input): void {
     $sql = strtolower($query);
