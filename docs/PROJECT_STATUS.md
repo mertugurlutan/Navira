@@ -67,7 +67,7 @@ Doğrulama:
 - MariaDB gerçek satır kilidi entegrasyon testi başarılı.
 - [PR #1](https://github.com/mertugurlutan/Navira/pull/1)
 
-Endpoint seviyesinde iki ayrı HTTP isteğiyle uçtan uca eşzamanlılık testi ayrıca eklenmedi; bu sonraki test kapsamı iyileştirmesidir.
+PR #61 ile bu eksik kapatıldı: iki bağımsız PHP/Laravel süreci üzerinden gerçek eşzamanlı assignment/deactivation HTTP istekleri test edilir; MariaDB ve SQLite CI sonuçları PR #61 kaydında yer alır.
 
 ## NAV-002 — Entegrasyon idempotency kapsamı
 
