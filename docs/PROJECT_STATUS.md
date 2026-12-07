@@ -231,13 +231,18 @@ PR #58 ile 39 tenant ve 3 platform authenticated GET route için CI route-invent
 
 PR #59 ile gerçek API istekleri üzerinden job assignment, driver deactivation ve company-user deactivation endpoint'lerinin SQL kilit sırası doğrulandı: önce `drivers`, ardından `users`. Mevcut iki bağlantılı row-lock blocking testi de korunuyor. Bu test eşzamanlı iki HTTP isteğini henüz çalıştırmıyor; paralel HTTP yarış testi ayrı açık iş olarak tutuluyor. PR #59 CI run [47775502261](https://github.com/mertugurlutan/Navira/actions/runs/47775502261) başarılı: SQLite 148 geçti/2 atlandı (1047 assertion), MariaDB 150 geçti (1062 assertion); mobil, Gitleaks, backup hook ve restore cleanup kontrolleri de başarılı. Merge commit: `20a991f0abb68d96b249348f51ad787ce21e29f0`.
 
+## 2026-12-07 — NAV-001 gerçek eşzamanlı HTTP yarışı (PR #61)
+
+PR #61 ile iki ayrı PHP/Laravel süreci üzerinden gerçek API kernel istekleri aynı anda çalıştırıldı. Test, parent bağlantıda şoför satırını kilitleyip hem atama hem pasifleştirme isteklerinin aynı kilide ulaştığını doğruladıktan sonra kilidi serbest bırakır. Her iki olası yarış sonucu da kontrol edilir: atama kazanırsa pasifleştirme açık iş nedeniyle reddedilir; pasifleştirme kazanırsa atama pasif şoför nedeniyle reddedilir. Böylece aynı şoförün aynı anda atanıp devre dışı kalması engellenir.
+
+PR #61 CI run [47777445490](https://github.com/mertugurlutan/Navira/actions/runs/47777445490) tüm kontrollerde başarılı: MariaDB 151 test geçti (1078 assertion); SQLite 148 geçti/3 atlandı (1047 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Test SQLite'ta bağımsız DB bağlantısı gerektirdiği için atlanır; MariaDB'de gerçek eşzamanlı isteklerle çalışır. Aynı PR, restore-test cleanup testindeki sahte MySQL istemcisinin SQL pipe'ını tüketmemesi nedeniyle oluşan `sed: Broken pipe` flakiness'ini de giderdi. Merge commit: `e176d96f0da923431ecb3eae4d9de2902b53520d`.
+
 ## Güncel teknik öncelikler
 
-1. NAV-001 için iki bağımsız HTTP isteğiyle gerçek eşzamanlı atama/devre dışı bırakma yarış testi eklemek; PR #59 endpoint query lock order doğrulamasını tamamladı, paralel HTTP testi açık.
-2. personal_data_access_logs için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
-3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
-4. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
-5. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
-6. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
+1. `personal_data_access_logs` için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
+2. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
+3. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
+4. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
+5. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
