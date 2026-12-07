@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #52 dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #54 dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -110,7 +110,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 
 PR #42–#48 ve PR #52 ile başarılı hassas okuma, dışa aktarma ve Google Places adres arama işlemlerinin denetim kapsamı genişletilmiştir. Olay sınıfları CRM belge listeleme/indirme/silme; cari, sürücü ve araç profilleri; transfer ve iş geçmişi; workspace, karşılamacı ve kullanıcı/şoför listeleri; rapor ve finans verileri; araç gideri/makbuz; araçlar ve kayıtlı yerler; CRM ticari işler/defter/uçuş/belge uyarıları/servis ayarları; entegrasyon token metadata ve kendi profil görüntülemesini; Google Places autocomplete ve place details çağrılarında yalnızca sağlayıcı/eylem/adet/aktör/IP/zaman metaverisini (arama metni veya place ID olmadan); ayrıca platform yöneticisi kendi profilini, tenant listesini ve tenant yöneticisi listesini görüntülediğinde merkezi platform denetim kaydını içerir.
 
-Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdesini içermez. Olay türü, gerekli kayıt kapsamı/kimliği, kayıt adedi, aktör, IP ve zaman gibi metaverilerle sınırlıdır. PR #44 CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594), PR #48 CI run [47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313) ve PR #51 CI run [47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılıdır. PR #46 CRM duyuru/aktivite/şema okumalarını, PR #47 şirket ayarları okumasını; PR #48 ise `platform_data_access_logs` merkezi tablosu üzerinden `platform_own_profile_view`, `platform_tenant_list` ve `platform_tenant_admin_list` olaylarını eklemiştir. Platform denetim tablosundaki platform kullanıcı FK'si kullanıcı silinse de geçmiş kayıtları korumak için `nullOnDelete` davranışındadır. PR #52, Google Places autocomplete/details çağrılarında yalnızca `provider:google_places` kapsamı ve sonuç sayısını loglar; arama metni, session token ve place ID kaydedilmez.
+Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdesini içermez. Olay türü, gerekli kayıt kapsamı/kimliği, kayıt adedi, aktör, IP ve zaman gibi metaverilerle sınırlıdır. PR #44 CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594), PR #48 CI run [47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 CI run [47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) ve PR #52 CI run [47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) SQLite, MariaDB, mobil, Gitleaks, backup hook ve restore cleanup kontrollerinde başarılıdır. PR #46 CRM duyuru/aktivite/şema okumalarını, PR #47 şirket ayarları okumasını; PR #48 ise `platform_data_access_logs` merkezi tablosu üzerinden `platform_own_profile_view`, `platform_tenant_list` ve `platform_tenant_admin_list` olaylarını eklemiştir. Platform denetim tablosundaki platform kullanıcı FK'si kullanıcı silinse de geçmiş kayıtları korumak için `nullOnDelete` davranışındadır. PR #52, Google Places autocomplete/details çağrılarında yalnızca `provider:google_places` kapsamı ve sonuç sayısını loglar; arama metni, session token ve place ID kaydedilmez.
 
 Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamına gelmez. Route listesiyle middleware eşleştirmelerinin karşılaştırılması ve hassas GET uçları için periyodik regresyon testi açık iştir.
 
@@ -124,6 +124,7 @@ Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamı
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
 - [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
 - [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile güvenli şekilde dönüştürülüp/retention'a göre imha edilsin.
+- [ ] APP_KEY rotasyonu gerekiyorsa PR #54 `app:rotate-encryption-key` komutunu gerçek yedek/restore testi ve `APP_PREVIOUS_KEYS` saklama penceresiyle üretimde uygula.
 - [ ] Şifreli yedek gerçek üretim benzeri ortamda geri yüklensin; veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 

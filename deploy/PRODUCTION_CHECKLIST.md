@@ -7,6 +7,7 @@ Bu depo üretim sağlayıcısına henüz bağlanmadı. Aşağıdaki değerler be
 - Linux sunucu, DNS alan adı ve HTTPS sertifikası; `APP_URL=https://...`.
 - Üretim MariaDB, `artius_app` DML ve `artius_admin` migration/onboarding hesapları; ayrı, uzun parolalar.
 - `.env.production.example` üzerinden gerçek `backend/.env`; `APP_DEBUG=false`, güçlü `APP_KEY`, gerçek DB parolaları ve `DB_ADMIN_CONNECTION=mysql_admin`.
+- APP_KEY rotasyonu gerekiyorsa [ENCRYPTION_KEY_ROTATION.md](../docs/ENCRYPTION_KEY_ROTATION.md) prosedürünü uygula; `APP_PREVIOUS_KEYS` eski şifreli yedekler sona ermeden kaldırılmamalı.
 - `age` kurulu olmalı; `BACKUP_ENCRYPTION_REQUIRED=true` ve `BACKUP_AGE_RECIPIENT` ile public recipient tanımlanmalı. Private identity uygulama sunucusunda tutulmamalı; ayrı ve güvenli restore ortamında saklanmalı. Anahtar çifti güvenli bir makinede `age-keygen -o navira-backup-identity.txt` ile oluşturulur; public recipient `age-keygen -y navira-backup-identity.txt` çıktısıdır.
 - Cron, Laravel `.env` dosyasını kendiliğinden okumaz. `/etc/artius/backup.env` adlı ayrı shell ortam dosyasına `BACKUP_DIR`, `BACKUP_ENCRYPTION_REQUIRED=true`, `BACKUP_AGE_RECIPIENT`, `MYSQL_DEFAULTS_FILE` ve gerekiyorsa `BACKUP_POST_HOOK` yaz; root sahipliği ve `chmod 600` uygula. Cron komutunda `BACKUP_ENV_FILE=/etc/artius/backup.env scripts/backup.sh` kullan.
 - Uygulama sunucusundan ayrı bir yedek hedefi. `BACKUP_POST_HOOK` yalnızca şifrelenmiş yedek setini kopyalamalı; `last_success` işaret dosyasının da readiness tarafından görüldüğünü doğrula.
