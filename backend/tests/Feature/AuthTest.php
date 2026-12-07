@@ -12,7 +12,7 @@ class AuthTest extends TenantTestCase
         $user = $this->makeUser('operator', ['username' => 'ayse']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'username' => 'Ayse@'.strtoupper($this->tenant->id), 'password' => 'secret-pass-1', 'client' => 'web',\n            'otp' => Totp::codeAt(self::STAFF_TOTP_SECRET, now()->timestamp),
+            'username' => 'Ayse@'.strtoupper($this->tenant->id), 'password' => 'secret-pass-1', 'client' => 'web',\n            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),\n            'otp' => Totp::codeAt(self::STAFF_TOTP_SECRET, now()->timestamp),
         ]);
 
         $response->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonPath('tenant.code', $this->tenant->id);
@@ -125,6 +125,57 @@ class AuthTest extends TenantTestCase
                 'password' => 'wrong-password',
                 'client' => 'web',
             ])->assertTooManyRequests();
+    }
+
+
+    public function test_staff_login_requires_a_valid_totp_code(): void
+    {
+        $this->makeUser('operator', ['username' => 'ayse']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'ayse@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+        ])->assertStatus(422)->assertJsonPath('code', 'two_factor_required');
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'ayse@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
+        ])->assertOk();
+    }
+
+    public function test_staff_totp_code_cannot_be_replayed(): void
+    {
+        $this->makeUser('operator', ['username' => 'ayse']);
+        $payload = [
+            'username' => 'ayse@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
+        ];
+
+        $this->postJson('/api/v1/auth/login', $payload)->assertOk();
+        $this->postJson('/api/v1/auth/login', $payload)->assertUnauthorized();
+        $this->assertSame(1, $this->inTenant(fn () => DB::table('personal_access_tokens')->count()));
+    }
+
+    public function test_staff_recovery_code_is_consumed_once(): void
+    {
+        $user = $this->makeUser('operator', ['username' => 'ayse']);
+        $this->inTenant(function () use ($user): void {
+            $user->forceFill(['totp_recovery_codes' => [Hash::make('ABCDE-12345')]])->save();
+        });
+
+        $payload = [
+            'username' => 'ayse@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'recovery_code' => 'abcde-12345',
+        ];
+        $this->postJson('/api/v1/auth/login', $payload)->assertOk();
+        $this->postJson('/api/v1/auth/login', $payload)->assertUnauthorized();
     }
 
 }
