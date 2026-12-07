@@ -29,6 +29,7 @@ class ProductionReadinessTest extends TenantTestCase
     public function test_up_to_date_dbs_and_fresh_scheduler_and_backup_pass(): void
     {
         Cache::forever('scheduler:last_run', now()->toIso8601String());
+        config(['app.url' => 'https://api.navira.com']);
         $marker = tempnam(sys_get_temp_dir(), 'bk');
         file_put_contents($marker, now()->utc()->format('Y-m-d\TH:i:s\Z'));
         $backupDir = sys_get_temp_dir().'/navira-backup-readiness-'.uniqid();
@@ -47,11 +48,14 @@ class ProductionReadinessTest extends TenantTestCase
             'backup.last_success_file' => $marker,
             'backup.directory' => $backupDir,
             'backup.encryption_required' => true,
-            'backup.age_recipient' => 'age1testrecipient',
+            'backup.age_recipient' => 'age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z',
         ]);
 
         try {
             $this->artisan('app:production-readiness')
+                ->expectsOutputToContain('PASS APP_URL uses HTTPS and a real domain')
+                ->expectsOutputToContain('PASS APP_KEY is configured')
+                ->expectsOutputToContain('PASS Encrypted backup recipient is configured')
                 ->expectsOutputToContain('PASS Every firm DB is migrated')
                 ->expectsOutputToContain('PASS Central migrations are up to date')
                 ->expectsOutputToContain('PASS Scheduler ran in the last 5 minutes')
@@ -165,6 +169,33 @@ class ProductionReadinessTest extends TenantTestCase
 
         $this->artisan('app:production-readiness')
             ->expectsOutputToContain('FAIL Scheduler ran in the last 5 minutes (cron schedule:run)')
+            ->assertFailed();
+    }
+
+    public function test_app_key_must_decode_to_the_configured_cipher_key_length(): void
+    {
+        config(['app.key' => 'base64:'.str_repeat('!', 48)]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL APP_KEY is configured')
+            ->assertFailed();
+    }
+
+    public function test_https_localhost_is_not_accepted_as_a_production_domain(): void
+    {
+        config(['app.url' => 'https://localhost']);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL APP_URL uses HTTPS and a real domain')
+            ->assertFailed();
+    }
+
+    public function test_age_recipient_must_have_a_valid_bech32_public_key_shape(): void
+    {
+        config(['backup.age_recipient' => 'age1'.str_repeat('a', 58)]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)')
             ->assertFailed();
     }
 
