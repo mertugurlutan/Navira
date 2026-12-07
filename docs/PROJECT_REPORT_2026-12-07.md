@@ -151,7 +151,7 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 
 | Öncelik | Konu | Mevcut durum / gereken karar |
 |---|---|---|
-| Yüksek | Erişim denetimi tamlığı | PR #58 route-inventory guard eklendi; controller-level audit testleri PR #56 ile tamamlandı |
+| Yüksek | Erişim denetimi tamlığı | PR #56 controller-level audit regresyonları ve PR #58 route-inventory guard tamamlandı; bilinen denetimsiz authenticated GET kalmadı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
 | Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
@@ -173,6 +173,6 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 
 Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
-Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, KVKK saklama kararları, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
+Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
 Ayrıntılı kayıtlar: [Proje durumu](PROJECT_STATUS.md) · [KVKK envanteri ve saklama değerlendirmesi](DATA_RETENTION_AUDIT.md) · [Kurulum](../KURULUM.md) · [Üretim kontrol listesi](../deploy/PRODUCTION_CHECKLIST.md)
