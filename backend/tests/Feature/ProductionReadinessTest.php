@@ -50,6 +50,10 @@ class ProductionReadinessTest extends TenantTestCase
             'backup.encryption_required' => true,
             'backup.age_recipient' => 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj',
         ]);
+        $configuredRecipient = trim((string) config('backup.age_recipient'));
+        $this->assertSame('age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', $configuredRecipient);
+        $validator = new \ReflectionMethod(\App\Console\Commands\ProductionReadinessCommand::class, 'ageRecipientIsValid');
+        $this->assertTrue($validator->invoke(new \App\Console\Commands\ProductionReadinessCommand(), $configuredRecipient));
 
         try {
             $this->artisan('app:production-readiness')
