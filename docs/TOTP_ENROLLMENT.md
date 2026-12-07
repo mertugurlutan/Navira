@@ -18,6 +18,8 @@ Komut:
 5. Tek kullanımlık kurtarma kodları üretir; yalnızca hash'lerini saklar ve düz kodları terminalde bir kez gösterir.
 6. Kullanıcının mevcut oturumlarını iptal eder.
 
+Şifreleme anahtarı döndürülürken tenant `users.totp_secret` alanı da `app:rotate-encryption-key` komutuyla yeniden şifrelenir.
+
 Örnek demo hesapları:
 
 ```bash
