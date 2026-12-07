@@ -240,9 +240,9 @@ PR #61 CI run [47777445490](https://github.com/mertugurlutan/Navira/actions/runs
 ## Güncel teknik öncelikler
 
 1. `personal_data_access_logs` için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
-3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
-4. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
-5. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
-6. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
+2. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
+3. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
+4. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
+5. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
