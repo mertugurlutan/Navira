@@ -137,13 +137,20 @@ class CrmDocumentController extends Controller
             'purpose' => 'sometimes|nullable|string|max:2000',
             'legal_basis' => 'sometimes|nullable|string|max:160',
             'retention_started_on' => 'sometimes|nullable|date_format:Y-m-d',
-            'retention_until' => 'sometimes|nullable|date_format:Y-m-d|after_or_equal:retention_started_on',
+            'retention_until' => 'sometimes|nullable|date_format:Y-m-d',
             'legal_hold' => 'sometimes|required|boolean',
             'legal_hold_reason' => 'sometimes|nullable|string|max:2000',
         ]);
 
-        if (($validated['legal_hold'] ?? null) === true && empty($validated['legal_hold_reason'] ?? $document->legal_hold_reason)) {
+        $holdRequested = in_array($validated['legal_hold'] ?? null, [true, 1, '1'], true);
+        if ($holdRequested && empty($validated['legal_hold_reason'] ?? $document->legal_hold_reason)) {
             abort(422, 'Hukuki bekletme için gerekçe zorunludur.');
+        }
+
+        $retentionStart = $validated['retention_started_on'] ?? $document->retention_started_on;
+        $retentionEnd = $validated['retention_until'] ?? $document->retention_until;
+        if ($retentionStart && $retentionEnd && $retentionEnd < $retentionStart) {
+            abort(422, 'Saklama bitiş tarihi başlangıç tarihinden önce olamaz.');
         }
 
         $updates = $validated;
@@ -201,7 +208,8 @@ class CrmDocumentController extends Controller
         $document = DB::table('crm_documents')->where('id', $id)->first();
         abort_unless($document, 404);
 
-        abort_if($document->legal_hold === true, 409, 'Hukuki bekletmedeki belge silinemez.');
+        abort_unless($document->legal_hold !== null && (int) $document->legal_hold === 0, 409, 'Belge silinmeden önce hukuki bekletme durumu gözden geçirilip açıkça onaylanmalıdır.');
+        abort_if($document->retention_until && $document->retention_until > now()->toDateString(), 409, 'Belgenin belirlenen asgari saklama tarihi henüz dolmadı.');
         DB::transaction(function () use ($request, $document, $id): void {
             DB::table('crm_documents')->where('id', $id)->delete();
             DB::table('personal_data_access_logs')->insert([
