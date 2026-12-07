@@ -304,7 +304,8 @@ class PrivacyTest extends TenantTestCase
         $this->assertStringContainsString('destruction_record', $output);
         $this->assertStringContainsString('En az 3 yıl', $output);
         $this->assertStringContainsString('access_event_policy_pending', $output);
-        $this->assertStringContainsString('Yaş bantları yalnızca envanter amaçlıdır', $output);
+        $this->assertStringContainsString('İmha kayıtları en az 3 yıl korunur', $output);
+        $this->assertStringContainsString('Bu rapor hiçbir kaydı silmez', $output);
         $this->assertStringNotContainsString('PRIVATE_DETAIL_SHOULD_NOT_APPEAR', $output);
         $this->assertStringNotContainsString('203.0.113.77', $output);
         $this->assertStringNotContainsString('203.0.113.78', $output);
