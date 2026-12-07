@@ -5,10 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Totp;
+use App\Support\TenantStaffTotpEnrollment;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class SetupTenantStaffTwoFactorCommand extends Command
 {
@@ -48,24 +46,11 @@ class SetupTenantStaffTwoFactorCommand extends Command
             $this->newLine();
 
             $code = trim((string) $this->ask('Authenticator uygulamasındaki 6 haneli kod'));
-            $step = Totp::verify($secret, $code, now()->timestamp);
-            if ($step === null) {
-                $this->error('Kod doğrulanamadı. Hesap ayarları değiştirilmedi.');
+            $recoveryCodes = Totp::generateRecoveryCodes();
+            if (!app(TenantStaffTotpEnrollment::class)->enroll($user, $secret, $code, $recoveryCodes)) {
+                $this->error('Kod doğrulanamadı veya hesap değişti. Hiçbir ayar değiştirilmedi.');
                 return self::FAILURE;
             }
-
-            $recoveryCodes = Totp::generateRecoveryCodes();
-            DB::transaction(function () use ($user, $secret, $step, $recoveryCodes): void {
-                $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-                $locked->forceFill([
-                    'totp_secret' => Crypt::encryptString($secret),
-                    'totp_enabled_at' => now(),
-                    'totp_last_used_step' => $step,
-                    'totp_recovery_codes' => array_map(static fn (string $code): string => Hash::make($code), $recoveryCodes),
-                ])->save();
-
-                $locked->tokens()->delete();
-            });
 
             $this->newLine();
             $this->info('İki aşamalı doğrulama etkinleştirildi. Kullanıcının mevcut oturumları kapatıldı.');
