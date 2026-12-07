@@ -158,6 +158,7 @@ class RotateApplicationEncryptionKeyCommand extends Command
         } catch (Throwable $exception) {
             report($exception);
             $this->error('Merkezi veritabanı anahtar geçişi başarısız; APP_PREVIOUS_KEYS değerlerini kaldırmayın.');
+            $this->line('Tanı: '.class_basename($exception).' @ '.basename($exception->getFile()).':'.$exception->getLine());
             return self::FAILURE;
         }
 
@@ -198,6 +199,7 @@ class RotateApplicationEncryptionKeyCommand extends Command
                 $failed = true;
                 report($exception);
                 $this->error("{$tenant->id}: anahtar geçişi başarısız; eski anahtarları APP_PREVIOUS_KEYS içinde tutun.");
+                $this->line("Tanı: ".class_basename($exception)." @ ".basename($exception->getFile()).":".$exception->getLine());
             }
         }
 
