@@ -181,4 +181,31 @@ class AuthTest extends TenantTestCase
         $this->postJson('/api/v1/auth/login', $payload)->assertUnauthorized();
     }
 
+
+    public function test_staff_without_enrollment_is_required_to_set_up_totp(): void
+    {
+        $user = $this->makeUser('company_admin', ['username' => 'patron']);
+        $this->inTenant(function () use ($user): void {
+            $user->forceFill(['totp_secret' => null, 'totp_enabled_at' => null])->save();
+        });
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'patron@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'otp' => '123456',
+        ])->assertForbidden()->assertJsonPath('code', 'two_factor_setup_required');
+    }
+
+    public function test_driver_login_does_not_require_totp(): void
+    {
+        $this->makeUser('driver', ['username' => 'sofor']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'sofor@'.$this->tenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'mobile',
+        ])->assertOk();
+    }
+
 }
