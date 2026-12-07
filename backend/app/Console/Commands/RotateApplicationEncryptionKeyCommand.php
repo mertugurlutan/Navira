@@ -163,45 +163,49 @@ class RotateApplicationEncryptionKeyCommand extends Command
         }
 
         $failed = false;
-        foreach (Tenant::query()->cursor() as $tenant) {
-            try {
-                $counts = $tenant->run(function () use ($dryRun): array {
-                    $connection = DB::getDefaultConnection();
+        // Load tenant batches before switching connections; do not keep a central DB cursor open
+        // while tenancy swaps the active database connection for each tenant.
+        Tenant::query()->orderBy('id')->chunkById(50, function ($tenants) use ($dryRun, &$failed): void {
+            foreach ($tenants as $tenant) {
+                try {
+                    $counts = $tenant->run(function () use ($dryRun): array {
+                        $connection = DB::getDefaultConnection();
 
-                    if ($dryRun) {
+                        if ($dryRun) {
+                            return [
+                                'users.phone' => $this->countColumn($connection, 'users', 'phone'),
+                                'drivers.license_no' => $this->countColumn($connection, 'drivers', 'license_no'),
+                                'crm_records.details' => $this->countCrmRows($connection, 'crm_records'),
+                                'crm_profiles.details' => $this->countCrmRows($connection, 'crm_profiles'),
+                            ];
+                        }
+
                         return [
-                            'users.phone' => $this->countColumn($connection, 'users', 'phone'),
-                            'drivers.license_no' => $this->countColumn($connection, 'drivers', 'license_no'),
-                            'crm_records.details' => $this->countCrmRows($connection, 'crm_records'),
-                            'crm_profiles.details' => $this->countCrmRows($connection, 'crm_profiles'),
+                            'users.phone' => $this->rotateEncryptedColumn($connection, 'users', 'phone'),
+                            'drivers.license_no' => $this->rotateEncryptedColumn($connection, 'drivers', 'license_no'),
+                            'crm_records.details' => $this->rotateCrmTable($connection, 'crm_records', 'kind', 'resources'),
+                            'crm_profiles.details' => $this->rotateCrmTable($connection, 'crm_profiles', 'entity', 'profiles'),
                         ];
-                    }
+                    });
 
-                    return [
-                        'users.phone' => $this->rotateEncryptedColumn($connection, 'users', 'phone'),
-                        'drivers.license_no' => $this->rotateEncryptedColumn($connection, 'drivers', 'license_no'),
-                        'crm_records.details' => $this->rotateCrmTable($connection, 'crm_records', 'kind', 'resources'),
-                        'crm_profiles.details' => $this->rotateCrmTable($connection, 'crm_profiles', 'entity', 'profiles'),
-                    ];
-                });
-
-                foreach ($counts as $scope => $count) {
-                    $this->line("{$tenant->id} — ".($dryRun ? 'Aday' : 'Yenilenen')." {$scope}: {$count}");
-                    if (!$dryRun && $count > 0) {
-                        Log::info('Tenant encryption key rotation completed', [
-                            'tenant_id' => $tenant->id,
-                            'scope' => $scope,
-                            'record_count' => $count,
-                        ]);
+                    foreach ($counts as $scope => $count) {
+                        $this->line("{$tenant->id} — ".($dryRun ? 'Aday' : 'Yenilenen')." {$scope}: {$count}");
+                        if (!$dryRun && $count > 0) {
+                            Log::info('Tenant encryption key rotation completed', [
+                                'tenant_id' => $tenant->id,
+                                'scope' => $scope,
+                                'record_count' => $count,
+                            ]);
+                        }
                     }
+                } catch (Throwable $exception) {
+                    $failed = true;
+                    report($exception);
+                    $this->error("{$tenant->id}: anahtar geçişi başarısız; eski anahtarları APP_PREVIOUS_KEYS içinde tutun.");
+                    $this->line("Tanı: ".class_basename($exception)." @ ".basename($exception->getFile()).":".$exception->getLine());
                 }
-            } catch (Throwable $exception) {
-                $failed = true;
-                report($exception);
-                $this->error("{$tenant->id}: anahtar geçişi başarısız; eski anahtarları APP_PREVIOUS_KEYS içinde tutun.");
-                $this->line("Tanı: ".class_basename($exception)." @ ".basename($exception->getFile()).":".$exception->getLine());
             }
-        }
+        });
 
         if ($failed) {
             return self::FAILURE;
