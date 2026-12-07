@@ -167,6 +167,8 @@ class ProductionReadinessCommand extends Command
 
     public function handle(): int
     {
+        // Capture global backup configuration before tenant bootstrappers switch connections.
+        $configuredAgeRecipient = trim((string) config('backup.age_recipient'));
         $default = (string) config('database.default');
         $db = 'database.connections.'.$default;
 
@@ -287,7 +289,7 @@ class ProductionReadinessCommand extends Command
         }, false);
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
         $this->check('Backup encryption is enforced (BACKUP_ENCRYPTION_REQUIRED=true)', (bool) config('backup.encryption_required'));
-        $recipient = trim((string) config('backup.age_recipient'));
+        $recipient = $configuredAgeRecipient;
         $recipientValid = $this->ageRecipientIsValid($recipient);
         $this->check(
             'Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)',
