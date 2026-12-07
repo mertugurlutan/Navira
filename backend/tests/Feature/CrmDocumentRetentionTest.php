@@ -131,7 +131,7 @@ class CrmDocumentRetentionTest extends TenantTestCase
         $this->assertStringContainsString('insurance', $output);
         $this->assertStringContainsString('Hold unreviewed', $output);
         $this->assertStringContainsString('Hold active', $output);
-        $this->assertStringContainsString('PRIVATE_TITLE', $output, false);
+        $this->assertStringNotContainsString('PRIVATE_TITLE', $output);
         $this->assertStringNotContainsString('PRIVATE_FILENAME', $output);
         $this->assertStringContainsString('Hiçbir dosyayı silmez', $output);
         $this->assertSame(2, $this->inTenant(fn () => DB::table('crm_documents')->count()));
