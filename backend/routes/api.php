@@ -27,6 +27,7 @@ Route::prefix('v1')->group(function () {
             Route::get('flight', [\App\Http\Controllers\Api\CrmServiceController::class, 'flight'])->middleware('throttle:6,1');
             Route::get('documents', [\App\Http\Controllers\Api\CrmDocumentController::class, 'index']);
             Route::post('documents', [\App\Http\Controllers\Api\CrmDocumentController::class, 'store']);
+            Route::put('documents/{id}/retention', [\App\Http\Controllers\Api\CrmDocumentController::class, 'updateRetention']);
             Route::get('documents/{id}', [\App\Http\Controllers\Api\CrmDocumentController::class, 'download']);
             Route::delete('documents/{id}', [\App\Http\Controllers\Api\CrmDocumentController::class, 'destroy']);
             Route::get('alerts', [\App\Http\Controllers\Api\CrmDocumentController::class, 'alerts']);
