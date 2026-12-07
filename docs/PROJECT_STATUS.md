@@ -255,11 +255,18 @@ PR #65 CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs
 - PR #69: CRM belgelerine tür, amaç, hukuki dayanak, saklama başlangıç/bitişi, legal hold/gerekçe ve inceleme zamanı eklendi. İncelenmemiş veya hukuki bekletmedeki belgeler silinemez; asgari saklama tarihi dolmadan manuel silme engellenir. Web belge arşivine inceleme formu eklendi.
 - PR #70: İmha kayıtları (`privacy_anonymize_jobs`, `privacy_anonymize_driver_locations`, `crm_document_delete`) ayrı sınıfa alındı ve en az 3 yıl korunması gerektiği raporda belirtilir. Diğer erişim olayları ve belge yönetim olayları politika kararı bekleyen sınıflarda gösterilir. Otomatik prune kapalıdır.
 
-## Güncel teknik öncelikler
+## 2026-12-07 — Şifreli restore ve mobil zayıf bağlantı doğrulaması (PR #71–#72)
 
-1. Veri sorumlusu/hukuk/İK/muhasebe tarafından belge türü bazlı amaç, hukuki dayanak ve saklama sürelerini onaylamak.
-2. Diğer erişim logları ve operasyonel audit olayları için saklama sürelerini amaç bazında onaylamak; otomatik prune ancak onaydan sonra tasarlanacak.
-3. APP_KEY saklama/rotasyon ve age şifreli yedek/restore prosedürünü üretim benzeri ortamda prova etmek (gerçek anahtarlar/uzak altyapı kurulumu canlı ortam aşamasına aittir).
-4. DB disk/TDE şifrelemesini, hosting, DNS/SSL, gerçek servis anahtarları ve gerçek cihaz dağıtımını canlı ortam hazır olduğunda doğrulamak.
+- PR #71: scripts/restore.sh age şifreli yedek paketini checksum doğrulamasıyla açıp tek veritabanını geri yükleyebilir; şifresiz eski setlerle uyumludur. Etkileşimli DB adı onayı, geçerli DB adı kontrolü ve ayrı age identity gerektirir. CI testi gerçek age anahtar çifti üretir; şifreli/şifresiz manuel restore ve restore-test.sh akışlarını çalıştırır, yanlış identity'nin DB komutuna ulaşmadan reddedildiğini doğrular. Dosya arşivi manuel DB restore komutuyla otomatik açılmaz.
+- PR #71 CI run [47787571790](https://github.com/mertugurlutan/Navira/actions/runs/47787571790) tüm kontrollerde başarılı.
+- PR #72: Mobil zayıf bağlantıda iş listesi başarılı güncellendiyse yardımcı şoför/araç/kayıtlı yer isteklerinin başarısızlığı bu listeyi kaybettirmez; son eşitleme zamanı görünür. Tenant/kullanıcı/tarih kapsamlı SecureStore önbelleği 24 saat sonra temizlenir. Çevrimdışı yazma kuyruğu ve otomatik mutation retry yoktur.
+- PR #72 CI run [47788160164](https://github.com/mertugurlutan/Navira/actions/runs/47788160164): SQLite 161 geçti/3 atlandı (1129 assertion), MariaDB 164 geçti (1160 assertion); mobil typecheck ve runtime testleri, Android+iOS Expo JS export, web JavaScript syntax, Gitleaks, backup/restore kontrolleri başarılı.
+
+## Güncel açık kararlar ve canlı ortam bağımlılıkları
+
+1. Veri sorumlusu/hukuk/İK/muhasebe tarafından belge türü bazlı amaç, hukuki dayanak ve saklama sürelerini onaylamak; diğer erişim logları ve operasyonel audit olaylarının sürelerini amaç bazında belirlemek. Otomatik prune kapalı kalacak.
+2. Üretim APP_KEY, APP_PREVIOUS_KEYS, age recipient/identity ve off-site yedek depolamasını gerçek güvenli ortamlarda yapılandırmak; gerçek anahtarlarla kontrollü rotasyon/restore provası yapmak.
+3. DB disk/TDE şifrelemesini, hosting, DNS/SSL, gerçek API servis anahtarları ve push kimlik bilgilerini canlı ortam hazır olduğunda doğrulamak.
+4. EAS proje UUID'si ve Expo/Apple/Google hesap erişimi sağlandığında imzalı Android/iOS build, gerçek cihaz/push testleri ve mağaza dağıtımını yapmak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
