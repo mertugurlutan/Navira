@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #54, #56, #58 ve #59 CI doğrulaması ve merge dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #68–#70 teknik raporlama ve belge saklama kontrolleri dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -47,8 +47,8 @@ Bu süreler, Navira'daki her cari karta, her sürücü belgesine veya her CRM do
 | Şoför profili | Kimlik no, doğum tarihi, e-posta, ehliyet no, IBAN, notlar | CRM profil hassas alanları Laravel Crypt ile şifrelenir; ayrıca eski `drivers.license_no` alanı da PR #40 ile şifrelenir | Saklama süresi ve hukuki dayanak kategori bazında belirlenmedi |
 | Araç profili | Şasi no, ruhsat no, notlar | Laravel Crypt ile alan bazlı şifreleme | Araç sahipliği/iş ilişkisi ve belge niteliğine göre süre belirlenmeli |
 | Cari kartlar | Telefon, e-posta, vergi/kimlik no, adres, IBAN, notlar | Laravel Crypt ile alan bazlı şifreleme | Ticari kayıt ile iletişim/CRM verisi ayrıştırılmalı |
-| CRM belgeleri | Kimlik, ehliyet, ruhsat, sigorta, SRC ve benzeri dosyalar | Tenant'a özel özel depolama; expires_on yalnızca uyarı üretir | Otomatik silme yok; belge türü bazlı politika bekliyor |
-| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | PR #42–#48 ile CRM, kullanıcı/şoför, transfer, workspace, finans, rapor, araç, kayıtlı yer, entegrasyon, dışa aktarım, Google Places adres arama istekleri ve platform yöneticisi merkezi okumalarının kapsamı genişletildi; otomatik prune/retention komutu yok | İmha işlem kayıtları en az 3 yıl korunmalı; diğer erişim logları için ayrı süre ve amaç belirlenmeli |
+| CRM belgeleri | Kimlik, ehliyet, ruhsat, sigorta, SRC ve benzeri dosyalar | Tenant'a özel özel depolama; `document_type`, `purpose`, `legal_basis`, `retention_started_on`, `retention_until`, nullable `legal_hold`, gerekçe ve `retention_reviewed_at` alanları; `expires_on` yalnızca uyarı üretir | PR #69 ile teknik sınıflandırma/inceleme ve hukuki bekletme akışı eklendi; hukuki süre kararı veri sorumlusuna ait, otomatik silme kapalı |
+| Kişisel veri erişim kayıtları | Aktör, eylem, kayıt kapsamı, IP, zaman, adet | PR #68 ile tenant/platform bazında aggregate yaş raporu; PR #70 ile imha, operasyonel audit ve erişim olayı sınıfları; otomatik prune yok | İmha işlem kayıtları en az 3 yıl; diğer sınıfların süreleri veri sorumlusu onayı bekliyor |
 | Entegrasyon ve uygulama kayıtları | Token/istek referansı, teknik olaylar | Tenant izolasyonu ve mevcut teknik loglar | Loglarda kişisel veri bulunup bulunmadığı ayrıca izlenmeli |
 
 ## 4. Mevcut otomatik anonimleştirme
@@ -90,7 +90,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 
 **Önemli:** Kimlik, pasaport, ehliyet, ruhsat, sigorta veya SRC dosyaları için genel ve tek bir saklama süresi varsayılmamalıdır. Belge türü, veri sorumlusunun rolü, işleme amacı, ilgili özel mevzuat ve hukuki uyuşmazlık/ibraz ihtiyacı doğrulanmadan otomatik silme yapılmamalıdır.
 
-**Mevcut log saklama boşluğu:** Kod tabanında personal_data_access_logs kayıtlarını süresine göre temizleyen bir görev bulunmuyor. Bu nedenle şu an otomatik süre sonlandırma uygulanmıyor. En az 3 yıllık imha kayıtları korunacak şekilde tüm log sınıfları için ayrı saklama süresi belirlenmeden prune işi eklenmemelidir.
+**Mevcut log saklama durumu:** `privacy:access-log-retention-report` tenant ve platform kayıtlarını yalnızca toplu sayım/yaş bantlarıyla raporlar; detay, IP veya aktör kimliği göstermez. PR #70 `privacy.destruction_actions` içinde `privacy_anonymize_jobs`, `privacy_anonymize_driver_locations` ve `crm_document_delete` olaylarını en az 3 yıl korunacak imha kayıtları olarak sınıflandırır. Diğer erişim olayları `access_event_policy_pending`, belge yükleme/saklama metaverisi güncellemeleri `operational_audit_review` olarak raporlanır. Diğer loglar için süre henüz belirlenmemiştir; `automatic_pruning_enabled=false` ve hiçbir otomatik silme görevi yoktur. Hukuki süreler ve veri sorumlusu onayı olmadan prune açılmamalıdır.
 
 ## 6. Teknik güvenlik ve anahtar yönetimi
 
@@ -114,21 +114,35 @@ Denetim kaydı yanıt içeriğini, kişisel alan değerlerini veya istek gövdes
 
 7 Aralık 2026 route envanteri karşılaştırmasında mevcut authenticated hassas GET uçlarının tamamı middleware veya controller-level log mekanizmasına eşleşti. Bu sonuç gelecekte yeni route eklenmesiyle oluşabilecek boşlukları önlemez; PR #58 ile route-inventory guard eklendi; yeni authenticated GET route'ların açık envantere eklenmesi ve middleware/controller audit stratejisinin incelenmesi CI tarafından zorunlu tutulur. Guard'ın yeni route'ların gerçek log üretimini otomatik doğrulamadığı durumlar için endpoint-level audit regresyonları korunmalıdır.
 
-## 8. Açık işler
+## 8. Teknik uygulama durumu ve açık hukuki kararlar
+
+### PR #68 — Erişim logu yaş envanteri
+
+`privacy:access-log-retention-report [--tenant=ID]` tenant ve merkezi platform erişim loglarını eylem bazında toplu olarak listeler. Sadece adet, en eski/en yeni zaman ve 12 ay/3 yıl yaş bantlarını gösterir; IP, aktör, detay veya satır içeriklerini seçmez ve kayıt silmez.
+
+### PR #69 — CRM belge sınıflandırma ve legal hold
+
+Yeni belge alanları: `document_type`, `purpose`, `legal_basis`, `retention_started_on`, `retention_until`, nullable `legal_hold`, `legal_hold_reason`, `retention_reviewed_at`. Eski dosyalar `unclassified` ve bekletme durumu `unreviewed` olarak kalır. Firma yöneticisi belge arşivinden sınıflandırmayı ve incelemeyi tamamlayabilir. Belge silme; inceleme zamanı, tür, amaç, hukuki dayanak, açıkça `legal_hold=false` ve varsa asgari saklama tarihinin dolmasını gerektirir. Hukuki bekletmedeki veya incelenmemiş belge silinemez. Otomatik belge silme yoktur.
+
+### PR #70 — Erişim logu sınıfları
+
+`privacy.destruction_actions`: `privacy_anonymize_jobs`, `privacy_anonymize_driver_locations`, `crm_document_delete`; en az 3 yıllık koruma. `operational_audit_review` ve `access_event_policy_pending` sınıflarının saklama süreleri onay bekler. Hiçbir log için otomatik prune etkin değildir.
+
+## 9. Açık hukuki ve operasyonel kararlar
 
 - [ ] Veri sorumlusu/veri işleyen rolleri ve müşteri sözleşmeleri teyit edilsin.
 - [ ] Sürücü, araç, cari ve CRM belge türleri için amaç, hukuki sebep, veri sahibi grubu ve alıcı gruplarını içeren ayrıntılı işleme envanteri hazırlansın.
 - [ ] Sürücü kimlik/ehliyet/SRC/psikoteknik, araç ruhsat/sigorta ve cari vergi/IBAN alanları için muhasebe, İK ve hukuk görüşüyle süreler kararlaştırılsın.
-- [ ] CRM belge türleri için ayrı saklama sınıfları ve yasal bekletme (legal hold) akışı belirlensin.
+- [ ] Belge türü bazında saklama süreleri, hukuki dayanak ve amaçlar hukuk/İK/muhasebe ile teyit edilerek veri sorumlusu tarafından onaylansın; teknik alanlar ve legal hold akışı PR #69 ile hazır.
 - [ ] İlgili kişi başvuruları için 30 günlük cevap süresi, doğrulama, karar, imha ve üçüncü taraflara bildirim akışı tanımlansın.
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
-- [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
+- [ ] `access_event_policy_pending` ve `operational_audit_review` sınıfları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı veri sorumlusu tarafından kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
 - [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile güvenli şekilde dönüştürülüp/retention'a göre imha edilsin.
 - [ ] APP_KEY rotasyon prosedürünü gerçek üretim benzeri ortamda prova et: `APP_PREVIOUS_KEYS` tanımla, dry-run yap, şifreli yedek alıp restore et, rotasyonu çalıştır ve yeni anahtar tek başına iken kritik verileri doğrula; eski anahtarı yalnızca bağlı yedeklerin saklama süresi dolduktan sonra kaldır.
 - [ ] Şifreli yedek gerçek üretim benzeri ortamda geri yüklensin; veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
-## 9. Kaynaklar
+## 10. Kaynaklar
 
 - KVKK — [Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK)
 - KVKK — [Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi](https://www.kvkk.gov.tr/Icerik/2038/kisisel-verilerin-silinmesi-yok-edilmesi-veya-anonim-hale-getirilmesi)
