@@ -208,4 +208,36 @@ class AuthTest extends TenantTestCase
         ])->assertOk();
     }
 
+
+    public function test_totp_secret_and_code_are_isolated_between_tenants(): void
+    {
+        $this->makeUser('operator', ['username' => 'shared']);
+        $otherTenant = $this->createTenant(['name' => 'Other Firm']);
+        $otherUser = $this->makeUser('operator', ['username' => 'shared'], $otherTenant);
+        $otherSecret = Totp::generateSecret();
+
+        $otherTenant->run(function () use ($otherUser, $otherSecret): void {
+            $otherUser->forceFill([
+                'totp_secret' => \Illuminate\Support\Facades\Crypt::encryptString($otherSecret),
+                'totp_enabled_at' => now(),
+                'totp_last_used_step' => null,
+                'totp_recovery_codes' => [],
+            ])->save();
+        });
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'shared@'.$otherTenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
+        ])->assertUnauthorized()->assertJsonPath('code', 'invalid_two_factor');
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'shared@'.$otherTenant->id,
+            'password' => 'secret-pass-1',
+            'client' => 'web',
+            'otp' => Totp::codeAt($otherSecret, now()->timestamp),
+        ])->assertOk();
+    }
+
 }
