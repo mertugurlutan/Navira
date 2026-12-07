@@ -162,7 +162,7 @@ class ConcurrentDriverAssignmentTest extends TenantTestCase
 
     private function concurrentRequestEnvironment(): array
     {
-        $connectionName = config('database.default');
+        $connectionName = config('tenancy.database.central_connection');
         $connection = config('database.connections.'.$connectionName);
         $adminConnection = config('database.connections.mysql_admin', []);
 
