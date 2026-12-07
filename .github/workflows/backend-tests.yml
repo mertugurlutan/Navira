@@ -59,7 +59,7 @@ jobs:
       - name: Run mobile unit tests
         run: npm --prefix mobile test
       - name: Bundle Expo application for Android and iOS
-        run: npx --prefix mobile expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/navira-mobile-export"
+        run: cd mobile && npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/navira-mobile-export"
       - name: Syntax-check web JavaScript
         run: find web -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
