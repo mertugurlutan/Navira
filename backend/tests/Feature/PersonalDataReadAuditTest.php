@@ -183,4 +183,76 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertStringNotContainsString('ChIJabcde12345', $serialized);
     }
 
+    public function test_document_listing_workspace_exports_and_receipt_downloads_are_audited(): void
+    {
+        $admin = $this->makeUser('company_admin');
+        $vehicle = $this->makeVehicle();
+        $this->actingAsTenantUser($admin);
+
+        $documentId = $this->inTenant(fn () => DB::table('crm_documents')->insertGetId([
+            'entity' => 'vehicles',
+            'entity_id' => $vehicle->id,
+            'title' => 'Audit ruhsat',
+            'path' => 'crm/documents/audit-proof.pdf',
+            'filename' => 'audit-proof.pdf',
+            'mime' => 'application/pdf',
+            'size' => 12,
+            'expires_on' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]));
+        $this->getJson('/api/v1/crm/documents?entity=vehicles&entity_id='.$vehicle->id)->assertOk();
+
+        $receiptPath = 'tenant/'.$this->tenant->id.'/vehicle-expenses/audit-receipt.pdf';
+        $expenseId = $this->inTenant(function () use ($receiptPath, $vehicle, $admin): int {
+            \\Illuminate\\Support\\Facades\\Storage::disk('local')->put($receiptPath, 'audit receipt');
+
+            return DB::table('vehicle_expenses')->insertGetId([
+                'vehicle_id' => $vehicle->id,
+                'created_by' => $admin->id,
+                'type' => 'maintenance',
+                'category' => 'audit',
+                'description' => null,
+                'amount' => 100,
+                'liters' => null,
+                'odometer_km' => null,
+                'distance_since_previous_km' => null,
+                'consumption_l_per_100km' => null,
+                'occurred_at' => now(),
+                'receipt_path' => $receiptPath,
+                'receipt_name' => 'audit-receipt.pdf',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+        $this->get('/api/v1/vehicle-expenses/'.$expenseId.'/receipt')->assertOk();
+
+        $date = now('Europe/Istanbul')->toDateString();
+        $this->get('/api/v1/workspace/export/operations?from='.$date.'&to='.$date)->assertOk();
+
+        $logs = $this->inTenant(fn () => DB::table('personal_data_access_logs')
+            ->whereIn('action', ['crm_document_list', 'vehicle_expense_receipt_download', 'workspace_export'])
+            ->orderBy('action')
+            ->get());
+
+        $this->assertCount(3, $logs);
+        $documentLog = $logs->firstWhere('action', 'crm_document_list');
+        $this->assertSame($admin->id, (int) $documentLog->user_id);
+        $this->assertSame('entity:vehicles;entity_id:'.$vehicle->id, $documentLog->detail);
+        $this->assertSame(1, (int) $documentLog->record_count);
+
+        $receiptLog = $logs->firstWhere('action', 'vehicle_expense_receipt_download');
+        $this->assertSame($admin->id, (int) $receiptLog->user_id);
+        $this->assertSame('expense_id:'.$expenseId, $receiptLog->detail);
+        $this->assertSame(1, (int) $receiptLog->record_count);
+
+        $exportLog = $logs->firstWhere('action', 'workspace_export');
+        $this->assertSame($admin->id, (int) $exportLog->user_id);
+        $this->assertStringStartsWith('kind:operations;from:'.$date.';to:'.$date, $exportLog->detail);
+        $this->assertSame(0, (int) $exportLog->record_count);
+        $this->assertStringNotContainsString('audit receipt', json_encode($logs));
+
+        $this->inTenant(fn () => \\Illuminate\\Support\\Facades\\Storage::disk('local')->delete($receiptPath));
+    }
+
 }
