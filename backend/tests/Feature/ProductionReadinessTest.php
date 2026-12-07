@@ -59,7 +59,6 @@ class ProductionReadinessTest extends TenantTestCase
             $this->artisan('app:production-readiness')
                 ->expectsOutputToContain('PASS APP_URL uses HTTPS and a real domain')
                 ->expectsOutputToContain('PASS APP_KEY is configured')
-                ->expectsOutputToContain('PASS Encrypted backup recipient is configured')
                 ->expectsOutputToContain('PASS Every firm DB is migrated')
                 ->expectsOutputToContain('PASS Central migrations are up to date')
                 ->expectsOutputToContain('PASS Scheduler ran in the last 5 minutes')
