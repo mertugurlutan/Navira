@@ -57,22 +57,22 @@ class CrmDocumentRetentionTest extends TenantTestCase
         ])->assertOk();
 
         $this->deleteJson('/api/v1/crm/documents/'.$id)->assertOk();
-        $this->assertDatabaseMissing('crm_documents', ['id' => $id]);
-        $this->assertDatabaseHas('personal_data_access_logs', [
+        $this->assertSame(0, $this->inTenant(fn () => DB::table('crm_documents')->where('id', $id)->count()));
+        $this->assertTrue($this->inTenant(fn () => DB::table('personal_data_access_logs')->where([
             'action' => 'crm_document_upload',
             'detail' => 'document_id:'.$id,
             'user_id' => $admin->id,
-        ]);
-        $this->assertDatabaseHas('personal_data_access_logs', [
+        ])->exists()));
+        $this->assertTrue($this->inTenant(fn () => DB::table('personal_data_access_logs')->where([
             'action' => 'crm_document_retention_update',
             'user_id' => $admin->id,
             'record_count' => 1,
-        ]);
-        $this->assertDatabaseHas('personal_data_access_logs', [
+        ])->exists()));
+        $this->assertTrue($this->inTenant(fn () => DB::table('personal_data_access_logs')->where([
             'action' => 'crm_document_delete',
             'detail' => 'document_id:'.$id,
             'user_id' => $admin->id,
-        ]);
+        ])->exists()));
     }
 
     public function test_legal_hold_requires_a_reason_and_invalid_document_types_are_rejected(): void
