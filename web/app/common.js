@@ -68,10 +68,14 @@ async function apiFile(path, formData, method = 'POST') {
   return data;
 }
 
-async function login(username, password, client = 'web') {
+async function login(username, password, client = 'web', secondFactor = '') {
+  const body = { username: username.trim().toLowerCase(), password, client };
+  const factor = String(secondFactor || '').trim();
+  if (/^[0-9]{6}$/.test(factor)) body.otp = factor;
+  else if (factor) body.recovery_code = factor;
   const result = await api('/auth/login', {
     method: 'POST', auth: false,
-    body: { username: username.trim().toLowerCase(), password, client }
+    body
   });
   const value = {
     token: result.token,
