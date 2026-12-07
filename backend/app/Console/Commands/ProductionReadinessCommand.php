@@ -131,18 +131,75 @@ class ProductionReadinessCommand extends Command
         if ($queue === 'database' && $connected) {
             $qc = config('queue.connections.database.connection');
             $qt = (string) config('queue.connections.database.table');
-            $this->check('Queue table is on the central DB and not named "jobs"', $qt !== 'jobs' && $this->safely(fn () => Schema::connection($qc)->hasTable($qt)));
-            $stuck = $this->safely(fn () => DB::connection($qc)->table($qt)->where('available_at', '<', now()->subMinutes(10)->getTimestamp())->count(), 0);
-            $this->check('No queued work older than 10 minutes (queue:work running)', $stuck === 0, 'fail', "{$stuck} bekleyen iş");
-            $failedJobs = $this->safely(fn () => DB::connection(config('queue.failed.database'))->table((string) config('queue.failed.table'))->count(), 0);
-            $this->check('No failed queue jobs', $failedJobs === 0, 'warn', "{$failedJobs} başarısız iş: php artisan queue:failed");
+            $queueTableReady = $qt !== 'jobs'
+                && $this->safely(fn () => Schema::connection($qc)->hasTable($qt), false);
+            $this->check('Queue table is on the central DB and not named "jobs"', $queueTableReady);
+
+            if ($queueTableReady) {
+                // Reserved rows may be actively processed by a worker; only unreserved,
+                // overdue rows indicate a queue worker that is not keeping up.
+                $stuck = $this->safely(
+                    fn () => DB::connection($qc)->table($qt)
+                        ->whereNull('reserved_at')
+                        ->where('available_at', '<', now()->subMinutes(10)->getTimestamp())
+                        ->count(),
+                    null,
+                );
+                $this->check(
+                    'No queued work older than 10 minutes (queue:work running)',
+                    $stuck === 0,
+                    'fail',
+                    $stuck === null ? 'Queue tablosu okunamadı' : "{$stuck} bekleyen iş",
+                );
+            } else {
+                $this->check('No queued work older than 10 minutes (queue:work running)', false, 'warn', 'Queue tablosu bulunamadı veya okunamadı');
+            }
+
+            $failedDriver = (string) config('queue.failed.driver');
+            if (in_array($failedDriver, ['database', 'database-uuids'], true)) {
+                $failedConnection = config('queue.failed.database') ?: $default;
+                $failedTable = (string) config('queue.failed.table');
+                $failedJobs = $this->safely(function () use ($failedConnection, $failedTable): ?int {
+                    if (!Schema::connection($failedConnection)->hasTable($failedTable)) {
+                        return null;
+                    }
+
+                    return DB::connection($failedConnection)->table($failedTable)->count();
+                }, null);
+                $this->check(
+                    'Failed queue jobs table is readable',
+                    $failedJobs !== null,
+                    'warn',
+                    $failedJobs === null ? "failed_jobs tablosu bulunamadı: {$failedTable}" : null,
+                );
+                $this->check(
+                    'No failed queue jobs',
+                    $failedJobs === 0,
+                    'warn',
+                    $failedJobs === null ? 'Başarısız işler denetlenemedi' : "{$failedJobs} başarısız iş: php artisan queue:failed",
+                );
+            } else {
+                $this->check('Failed queue jobs are inspectable', false, 'warn', "QUEUE_FAILED_DRIVER={$failedDriver}; sağlayıcı panelinden kontrol edin");
+            }
         }
         $heartbeat = $this->safely(fn () => Cache::get('scheduler:last_run'), null);
-        $this->check('Scheduler ran in the last 5 minutes (cron schedule:run)', $heartbeat && Carbon::parse($heartbeat)->gt(now()->subMinutes(5)));
+        $schedulerFresh = $this->safely(
+            fn () => $heartbeat && Carbon::parse($heartbeat)->gt(now()->subMinutes(5)),
+            false,
+        );
+        $this->check('Scheduler ran in the last 5 minutes (cron schedule:run)', $schedulerFresh);
 
         $this->info('Yedekleme');
         $marker = (string) config('backup.last_success_file');
-        $fresh = $marker && is_readable($marker) && Carbon::parse(trim((string) file_get_contents($marker)))->gt(now()->subHours((int) config('backup.max_age_hours')));
+        $fresh = $this->safely(function () use ($marker): bool {
+            if ($marker === '' || !is_readable($marker)) {
+                return false;
+            }
+
+            $timestamp = trim((string) file_get_contents($marker));
+            return $timestamp !== ''
+                && Carbon::parse($timestamp)->gt(now()->subHours((int) config('backup.max_age_hours')));
+        }, false);
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
         $this->check('Backup encryption is enforced (BACKUP_ENCRYPTION_REQUIRED=true)', (bool) config('backup.encryption_required'));
         $recipient = (string) config('backup.age_recipient');

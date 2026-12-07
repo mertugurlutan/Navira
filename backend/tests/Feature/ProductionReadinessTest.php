@@ -72,4 +72,100 @@ class ProductionReadinessTest extends TenantTestCase
             rmdir($binDir);
         }
     }
+    public function test_queue_readiness_ignores_reserved_jobs_and_flags_overdue_unreserved_jobs(): void
+    {
+        $central = config('tenancy.database.central_connection') ?: config('database.default');
+        config([
+            'queue.default' => 'database',
+            'queue.connections.database.connection' => $central,
+            'queue.connections.database.table' => 'queue_jobs',
+            'queue.failed.driver' => 'database-uuids',
+            'queue.failed.database' => $central,
+            'queue.failed.table' => 'failed_jobs',
+        ]);
+
+        $old = now()->subMinutes(20)->getTimestamp();
+        DB::connection($central)->table('queue_jobs')->insert([
+            'queue' => 'default',
+            'payload' => '{}',
+            'attempts' => 1,
+            'reserved_at' => $old,
+            'available_at' => $old,
+            'created_at' => $old,
+        ]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('PASS Queue table is on the central DB and not named "jobs"')
+            ->expectsOutputToContain('PASS No queued work older than 10 minutes (queue:work running)');
+
+        DB::connection($central)->table('queue_jobs')->insert([
+            'queue' => 'default',
+            'payload' => '{}',
+            'attempts' => 0,
+            'reserved_at' => null,
+            'available_at' => $old,
+            'created_at' => $old,
+        ]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL No queued work older than 10 minutes (queue:work running) — 1 bekleyen iş')
+            ->assertFailed();
+    }
+
+    public function test_readiness_warns_when_failed_queue_table_is_missing(): void
+    {
+        $central = config('tenancy.database.central_connection') ?: config('database.default');
+        config([
+            'queue.default' => 'database',
+            'queue.connections.database.connection' => $central,
+            'queue.connections.database.table' => 'queue_jobs',
+            'queue.failed.driver' => 'database-uuids',
+            'queue.failed.database' => $central,
+            'queue.failed.table' => 'missing_failed_jobs',
+        ]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('WARN Failed queue jobs table is readable — failed_jobs tablosu bulunamadı: missing_failed_jobs')
+            ->expectsOutputToContain('WARN No failed queue jobs — Başarısız işler denetlenemedi');
+    }
+
+    public function test_invalid_backup_success_marker_is_reported_instead_of_crashing_readiness(): void
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'navira-invalid-backup-marker-');
+        file_put_contents($marker, 'not-a-valid-timestamp');
+        config(['backup.last_success_file' => $marker]);
+
+        try {
+            $this->artisan('app:production-readiness')
+                ->expectsOutputToContain('FAIL Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)')
+                ->assertFailed();
+        } finally {
+            @unlink($marker);
+        }
+    }
+
+    public function test_missing_queue_table_is_not_reported_as_healthy(): void
+    {
+        $central = config('tenancy.database.central_connection') ?: config('database.default');
+        config([
+            'queue.default' => 'database',
+            'queue.connections.database.connection' => $central,
+            'queue.connections.database.table' => 'missing_queue_jobs',
+        ]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL Queue table is on the central DB and not named "jobs"')
+            ->expectsOutputToContain('WARN No queued work older than 10 minutes (queue:work running) — Queue tablosu bulunamadı veya okunamadı')
+            ->assertFailed();
+    }
+
+    public function test_invalid_scheduler_heartbeat_is_reported_instead_of_crashing_readiness(): void
+    {
+        Cache::forever('scheduler:last_run', 'not-a-valid-timestamp');
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL Scheduler ran in the last 5 minutes (cron schedule:run)')
+            ->assertFailed();
+    }
+
 }
