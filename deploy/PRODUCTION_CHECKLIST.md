@@ -18,7 +18,7 @@ Bu depo üretim sağlayıcısına henüz bağlanmadı. Aşağıdaki değerler be
 
 1. DNS, TLS, sunucu güvenlik duvarı, DB ağı ve dosya izinlerini yapılandır.
 2. `scripts/deploy.sh` çalıştır; merkezi ve tenant migration'ları, cache ve readiness adımlarının başarılı olmasını sağla.
-3. `php artisan app:production-readiness` çıktısındaki her FAIL'i gider. WARN'ları kullanılan özelliklere ve kabul edilen operasyona göre kapat.
+3. `php artisan app:production-readiness` çıktısındaki her FAIL'i gider. WARN'ları kullanılan özelliklere ve kabul edilen operasyona göre kapat. Queue backlog kontrolü yalnızca rezerve edilmemiş eski işleri sayar; `failed_jobs` tablosu okunamıyorsa bunu sıfır kabul etmez. Backup success marker ve scheduler heartbeat bozuksa readiness başarısız olur.
 4. Queue worker'ı etkinleştir (`systemctl enable --now artius-queue`) ve cron'a `* * * * * cd /srv/artius/backend && php artisan schedule:run` ekle.
 5. Uygulamayı gerçek bir demo tenant ile doğrula: giriş, transfer oluşturma/düzenleme, şoför atama ve durum geçişleri, e-posta raporu, dosya yükleme ve dış API idempotency.
 6. Yedek cron'unu `BACKUP_ENV_FILE=/etc/artius/backup.env scripts/backup.sh` ile kur; bu dosyada `BACKUP_ENCRYPTION_REQUIRED=true` ve `BACKUP_AGE_RECIPIENT` tanımlı olmalı. `BACKUP_AGE_IDENTITY_FILE` ile ayrı güvenli restore ortamında `scripts/restore-test.sh` çalıştır; şifreli yedeği açıp DB tablolarını karşılaştır. Yedeklerden birini uygulama sunucusu dışından erişilebilir depoda kontrol et.

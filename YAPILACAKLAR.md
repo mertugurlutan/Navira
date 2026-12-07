@@ -4,10 +4,11 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. PR #58 route-inventory guard, PR #59 endpoint lock-order testi ve PR #61 gerçek eşzamanlı HTTP yarışı da tamamlandı. Üretim ortamında gerçek anahtarlarla kontrollü prova hâlâ açık iştir.
+PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. PR #58 route-inventory guard, PR #59 endpoint lock-order testi, PR #61 gerçek eşzamanlı HTTP yarışı ve PR #63 production-readiness false-positive düzeltmeleri tamamlandı. Üretim ortamında gerçek anahtarlarla kontrollü prova hâlâ açık iştir.
 
 - [x] PR #56 ile authenticated hassas GET route envanteri middleware/controller loglarıyla karşılaştırıldı; mevcut açık uç bulunmadı ve CRM belge listesi, workspace export, araç makbuzu için test eklendi.
 - [x] PR #58 ile authenticated tenant/platform GET route-inventory guard eklendi; yeni route'lar açık envanter ve audit stratejisi incelemesi olmadan CI'dan geçemiyor.
+- [x] PR #63 ile aktif rezerve queue işleri backlog sayımından çıkarıldı; queue/failed_jobs tablosu ve bozuk backup/scheduler marker kontrolleri false PASS üretmeyecek şekilde düzeltildi.
 - [ ] Erişim logları için amaç bazlı saklama sınıflarını tasarlamak; imha/anonimleştirme işlem kayıtlarını en az 3 yıl korumak. Onay olmadan otomatik silme eklememek.
 - [ ] CRM belge türleri için hukuki dayanak, saklama süresi, başlangıç/bitiş ve legal hold matrisini karara bağlamak.
 - [ ] PR #51 age tabanlı şifreli yedek/restore desteğini üretim ortamında yapılandırmak; private identity'yi ayrı saklamak, eski plaintext yedekleri güvenli şekilde ele almak ve gerçek restore testi yapmak.
