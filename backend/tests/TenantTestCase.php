@@ -27,7 +27,7 @@ abstract class TenantTestCase extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        parent::setUp();\n        $this->staffTotpSecret = Totp::generateSecret();
         // Never call real external services from tests.
         Http::preventStrayRequests();
         Http::fake(['exp.host/*' => Http::response(['data' => [['status' => 'ok']]])]);
@@ -79,7 +79,7 @@ abstract class TenantTestCase extends TestCase
                 'role' => $role,
                 'is_active' => true,
             ]);
-            if (in_array($role, ['operator', 'company_admin'], true)) {\n                $user->forceFill([\n                    'totp_secret' => Crypt::encryptString(self::STAFF_TOTP_SECRET),\n                    'totp_enabled_at' => now(),\n                    'totp_last_used_step' => null,\n                    'totp_recovery_codes' => [],\n                ])->save();\n            }\n            if ($role === 'driver') {
+            if (in_array($role, ['operator', 'company_admin'], true)) {\n                $user->forceFill([\n                    'totp_secret' => Crypt::encryptString(self::STAFF_TOTP_SECRET),\n                    'totp_enabled_at' => now(),\n                    'totp_last_used_step' => null,\n                    'totp_recovery_codes' => [],\n                ])->save();\n            }\n            if (in_array($role, ['operator', 'company_admin'], true)) {\n                $user->forceFill([\n                    'totp_secret' => Crypt::encryptString($this->staffTotpSecret),\n                    'totp_enabled_at' => now(),\n                    'totp_last_used_step' => null,\n                    'totp_recovery_codes' => [],\n                ])->save();\n            }\n            if ($role === 'driver') {
                 Driver::create(['user_id' => $user->id, 'status' => 'off_shift']);
             }
             return $user;
