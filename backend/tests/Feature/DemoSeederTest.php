@@ -56,6 +56,7 @@ class DemoSeederTest extends TestCase
             $this->postJson('/api/v1/auth/login', ['username' => 'yonetici@akdeniz', 'password' => $password, 'client' => 'web', 'otp' => Totp::codeAt($akdenizSecret, now()->timestamp)])
                 ->assertOk()->assertJsonPath('user.role', 'company_admin');
         } finally {
+            Carbon::setTestNow();
             Tenant::all()->each->delete();
             putenv('DEMO_SEED_PASSWORD');
             unset($_ENV['DEMO_SEED_PASSWORD'], $_SERVER['DEMO_SEED_PASSWORD']);
