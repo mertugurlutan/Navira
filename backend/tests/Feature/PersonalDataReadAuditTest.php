@@ -205,7 +205,7 @@ class PersonalDataReadAuditTest extends TenantTestCase
 
         $receiptPath = 'tenant/'.$this->tenant->id.'/vehicle-expenses/audit-receipt.pdf';
         $expenseId = $this->inTenant(function () use ($receiptPath, $vehicle, $admin): int {
-            \\Illuminate\\Support\\Facades\\Storage::disk('local')->put($receiptPath, 'audit receipt');
+            \Illuminate\Support\Facades\Storage::disk('local')->put($receiptPath, 'audit receipt');
 
             return DB::table('vehicle_expenses')->insertGetId([
                 'vehicle_id' => $vehicle->id,
@@ -252,7 +252,7 @@ class PersonalDataReadAuditTest extends TenantTestCase
         $this->assertSame(0, (int) $exportLog->record_count);
         $this->assertStringNotContainsString('audit receipt', json_encode($logs));
 
-        $this->inTenant(fn () => \\Illuminate\\Support\\Facades\\Storage::disk('local')->delete($receiptPath));
+        $this->inTenant(fn () => \Illuminate\Support\Facades\Storage::disk('local')->delete($receiptPath));
     }
 
 }
