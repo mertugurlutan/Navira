@@ -4,7 +4,7 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. PR #58 route-inventory guard ve PR #59 endpoint lock-order testleri de tamamlandı. Üretim ortamında gerçek anahtarlarla kontrollü prova hâlâ açık iştir.
+PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. PR #58 route-inventory guard, PR #59 endpoint lock-order testi ve PR #61 gerçek eşzamanlı HTTP yarışı da tamamlandı. Üretim ortamında gerçek anahtarlarla kontrollü prova hâlâ açık iştir.
 
 - [x] PR #56 ile authenticated hassas GET route envanteri middleware/controller loglarıyla karşılaştırıldı; mevcut açık uç bulunmadı ve CRM belge listesi, workspace export, araç makbuzu için test eklendi.
 - [x] PR #58 ile authenticated tenant/platform GET route-inventory guard eklendi; yeni route'lar açık envanter ve audit stratejisi incelemesi olmadan CI'dan geçemiyor.
@@ -12,7 +12,7 @@ PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. PR #58 ro
 - [ ] CRM belge türleri için hukuki dayanak, saklama süresi, başlangıç/bitiş ve legal hold matrisini karara bağlamak.
 - [ ] PR #51 age tabanlı şifreli yedek/restore desteğini üretim ortamında yapılandırmak; private identity'yi ayrı saklamak, eski plaintext yedekleri güvenli şekilde ele almak ve gerçek restore testi yapmak.
 - [ ] PR #54 ile eklenen APP_KEY rotasyonunu gerçek üretim benzeri ortamda prova etmek; APP_PREVIOUS_KEYS saklama penceresini ve eski yedeklerle geri yükleme prosedürünü doğrulamak. Veritabanı disk/TDE şifrelemesini canlı altyapıda teyit etmek.
-- [ ] NAV-001 eşzamanlı atama/pasifleştirme için iki ayrı HTTP isteğiyle endpoint seviyesinde regresyon testi eklemek.
+- [x] PR #61 ile iki bağımsız PHP/Laravel süreci üzerinden eşzamanlı atama/pasifleştirme yarışı doğrulandı; aynı şoförün hem atanıp hem devre dışı kalması mümkün değil.
 - [ ] Alan adı ve hosting kararı sonrası canlı API/entegrasyon, yedekleme ve geri yükleme testlerini yapmak.
 
 ---
