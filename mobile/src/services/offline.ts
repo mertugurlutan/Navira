@@ -17,7 +17,8 @@ async function readStored(owner:string,date:string){
  try{
   const count=Number(await SecureStore.getItemAsync(INDEX)||0);if(!count||count>300)return null;
   let raw='';for(let i=0;i<count;i++)raw+=await SecureStore.getItemAsync('artius_offline_'+i)||'';
-  const cache=JSON.parse(raw);if(cache.owner!==owner||cache.date!==date||Date.now()-cache.savedAt>24*60*60*1000)return null;
+  const cache=JSON.parse(raw);if(cache.owner!==owner||cache.date!==date)return null;
+  if(Date.now()-cache.savedAt>24*60*60*1000){await clearStored();return null;}
   return cache as {owner:string;date:string;jobs:any[];savedAt:number};
  }catch{return null;}
 }

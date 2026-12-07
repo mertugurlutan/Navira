@@ -116,6 +116,7 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedPlaces, setSavedPlaces] = useState<PlaceSuggestion[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -186,6 +187,7 @@ export default function App() {
     activeSessionRef.current = null;
     setSession(null);
     setJobs([]);
+    setLastSyncAt(null);
     await clearOffline();
     setDrivers([]); setVehicles([]); setFinance(null); setReport(null);
     setSavedPlaces([]);
@@ -208,15 +210,34 @@ export default function App() {
       const driversRequest = isStaff ? requestAllPages('/drivers', current.token) : Promise.resolve([]);
       const vehiclesRequest = isStaff ? requestAllPages('/vehicles', current.token) : Promise.resolve([]);
       const placesRequest = isStaff ? request('/places', current.token).then(result => result.data || []) : Promise.resolve([]);
-      const [jobResult, driverResult, vehicleResult, placesResult] = await Promise.all([jobsRequest, driversRequest, vehiclesRequest, placesRequest]);
+      // The job list is the core offline snapshot. A failure in an auxiliary
+      // directory must not discard fresh jobs or prevent their encrypted cache update.
+      const results = await Promise.allSettled([jobsRequest, driversRequest, vehiclesRequest, placesRequest]);
       if (activeSessionRef.current !== current.token) return;
-      setJobs(jobResult);
-      await saveOffline(current.tenant.code+':'+current.user.id, date, jobResult);
+      const [jobResult, driverResult, vehicleResult, placesResult] = results;
+      if (jobResult.status === 'rejected') throw jobResult.reason;
+
+      setJobs(jobResult.value);
+      const syncedAt = Date.now();
+      setLastSyncAt(syncedAt);
+      await saveOffline(current.tenant.code+':'+current.user.id, date, jobResult.value);
       if (activeSessionRef.current !== current.token) return;
-      setDrivers(driverResult);
-      setVehicles(vehicleResult);
-      setSavedPlaces(placesResult.map((place: any) => ({ label: place.address || place.name, name: place.name, lat: Number(place.lat), lng: Number(place.lng), saved: true })));
-      setError('');
+
+      const auxiliary = [driverResult, vehicleResult, placesResult];
+      const authFailure = auxiliary.find(result => result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 401);
+      if (authFailure?.status === 'rejected') {
+        await signOut(false);
+        return;
+      }
+      if (driverResult.status === 'fulfilled') setDrivers(driverResult.value);
+      if (vehicleResult.status === 'fulfilled') setVehicles(vehicleResult.value);
+      if (placesResult.status === 'fulfilled') {
+        setSavedPlaces(placesResult.value.map((place: any) => ({ label: place.address || place.name, name: place.name, lat: Number(place.lat), lng: Number(place.lng), saved: true })));
+      }
+      const auxiliaryFailed = auxiliary.some(result => result.status === 'rejected');
+      setError(auxiliaryFailed
+        ? 'Bağlantı zayıf: iş listesi güncellendi; bazı yardımcı listeler son başarılı veride kaldı.'
+        : '');
     } catch (e) {
       if (activeSessionRef.current !== current.token) return;
       const message = e instanceof Error ? e.message : 'İşler alınamadı.';
@@ -225,7 +246,7 @@ export default function App() {
         const date = dateOverride || selectedDate || dateInZone(current.tenant.timezone || 'Europe/Istanbul');
         const cached = await readOffline(current.tenant.code+':'+current.user.id,date);
         if (activeSessionRef.current !== current.token) return;
-        if (cached) { setJobs(cached.jobs); setError('Çevrimdışı: son kayıtlı liste gösteriliyor. İşlemler sunucu bağlantısı gerektirir.'); }
+        if (cached) { setJobs(cached.jobs); setLastSyncAt(cached.savedAt); setError('Çevrimdışı: son kayıtlı liste gösteriliyor. Son başarılı eşitleme: '+new Date(cached.savedAt).toLocaleString('tr-TR')+'. İşlemler sunucu bağlantısı gerektirir.'); }
         else { setJobs([]); setError(message); }
       } else setError(message);
     }
@@ -607,7 +628,7 @@ export default function App() {
     </View>
     {(!isDriver||(driverSection==='jobs'&&driverView==='today'))?<View style={styles.dateBar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Önceki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, -1) : shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
-      <View style={styles.dateCenter}><Text style={styles.dateText}>{selectedDate ? displayDate(selectedDate, session.tenant.timezone || 'Europe/Istanbul') : 'Tarih seçiliyor…'}</Text><Text style={styles.dateCount}>{activeTab === 'finance' ? (finance?.jobs.length ?? 0) : jobs.length} {activeTab === 'finance' ? 'mali kayıt' : 'transfer'}</Text></View>
+      <View style={styles.dateCenter}><Text style={styles.dateText}>{selectedDate ? displayDate(selectedDate, session.tenant.timezone || 'Europe/Istanbul') : 'Tarih seçiliyor…'}</Text><Text style={styles.dateCount}>{activeTab === 'finance' ? (finance?.jobs.length ?? 0) : jobs.length} {activeTab === 'finance' ? 'mali kayıt' : 'transfer'}</Text>{lastSyncAt ? <Text style={styles.muted}>Son eşitleme: {new Date(lastSyncAt).toLocaleTimeString('tr-TR')}</Text> : null}</View>
       <Pressable accessibilityRole="button" accessibilityLabel="Sonraki dönem" style={styles.dateArrow} onPress={() => setSelectedDate(value => activeTab === 'reports' ? shiftPeriodDate(value, reportPeriod, 1) : shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
       {selectedDate && selectedDate !== dateInZone(session.tenant.timezone || 'Europe/Istanbul') ? <Pressable accessibilityRole="button" style={styles.todayButton} onPress={() => setSelectedDate(dateInZone(session.tenant.timezone || 'Europe/Istanbul'))}><Text style={styles.todayText}>Bugün</Text></Pressable> : null}
     </View>:null}
