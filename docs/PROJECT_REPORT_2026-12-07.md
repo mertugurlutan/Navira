@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #53
+> Son tamamlanan değişiklik: PR #54
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -34,7 +34,7 @@ Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin
 
 ### CI doğrulaması
 
-PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 için [GitHub Actions run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılıdır. PR #53 için [GitHub Actions run 47711525934](https://github.com/mertugurlutan/Navira/actions/runs/47711525934) tüm kontrollerde başarılıdır. PR #54 CI doğrulaması sürmektedir.
+PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/Navira/actions/runs/47707699313), PR #51 için [GitHub Actions run 47710164625](https://github.com/mertugurlutan/Navira/actions/runs/47710164625) başarıyla tamamlanmıştır. PR #52 için [GitHub Actions run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılıdır. PR #53 için [GitHub Actions run 47711525934](https://github.com/mertugurlutan/Navira/actions/runs/47711525934) tüm kontrollerde başarılıdır. PR #54 için [GitHub Actions run 47773065937](https://github.com/mertugurlutan/Navira/actions/runs/47773065937) tüm kontrollerde başarılıdır: SQLite 146 geçti/1 atlandı (979 assertion), MariaDB 147 geçti (981 assertion), mobil kontroller, Gitleaks, backup hook ve restore cleanup başarılı.
 
 [GitHub Actions run 47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) başarıyla tamamlandı:
 
@@ -62,7 +62,7 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 - Merkezi TOTP ve HMAC imza sırları; tenant telefon, sürücü ehliyet ve CRM hassas JSON alanları kapsanır.
 - `--dry-run` kapsam sayımı yapar; decryption/schema hatasında ilgili batch/tenant durur. Eski anahtarlar eski backup setleri expire olana kadar tutulmalıdır.
 
-**PR:** [#54 — Rotate application encryption key safely](https://github.com/mertugurlutan/Navira/pull/54). CI doğrulaması bekleniyor.
+**PR:** [#54 — Rotate application encryption key safely](https://github.com/mertugurlutan/Navira/pull/54). Merge edildi; merge commit `2d9b73b1645912f79b64c89bde1ede3f33de0a34`. [CI run 47773065937](https://github.com/mertugurlutan/Navira/actions/runs/47773065937) tüm kontrollerde başarılı.
 
 ### PR #53 — Tarihsel yedekleri şifreleme aracı
 
@@ -80,6 +80,8 @@ PR #48 için [GitHub Actions run 47707699313](https://github.com/mertugurlutan/N
 
 **PR:** [#52 — Audit Google Places address lookups](https://github.com/mertugurlutan/Navira/pull/52). Merge edildi; [CI run 47710893352](https://github.com/mertugurlutan/Navira/actions/runs/47710893352) tüm kontrollerde başarılı.
 
+
+PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına kaldığında merkezi TOTP/HMAC sırları ile tenant telefon/ehliyet ve CRM hassas alanlarının çözülebildiğini; dry-run sırasında ciphertext'in değişmediğini doğrular.
 
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
