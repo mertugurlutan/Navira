@@ -130,6 +130,8 @@ Yeni belge alanları: `document_type`, `purpose`, `legal_basis`, `retention_star
 
 ## 9. Açık hukuki ve operasyonel kararlar
 
+Belge türü bazlı ilk çalışma için [CRM Belge Saklama Matrisi Taslağı](CRM_DOCUMENT_RETENTION_MATRIX_DRAFT.md) hazırlandı. Taslak, VUK/TTK kapsamını yalnızca ilgili kayıtlarla sınırlar; süreleri otomatik sisteme uygulamaz ve veri sorumlusu/hukuk/muhasebe onayı bekler.
+
 - [ ] Veri sorumlusu/veri işleyen rolleri ve müşteri sözleşmeleri teyit edilsin.
 - [ ] Sürücü, araç, cari ve CRM belge türleri için amaç, hukuki sebep, veri sahibi grubu ve alıcı gruplarını içeren ayrıntılı işleme envanteri hazırlansın.
 - [ ] Sürücü kimlik/ehliyet/SRC/psikoteknik, araç ruhsat/sigorta ve cari vergi/IBAN alanları için muhasebe, İK ve hukuk görüşüyle süreler kararlaştırılsın.
@@ -137,7 +139,7 @@ Yeni belge alanları: `document_type`, `purpose`, `legal_basis`, `retention_star
 - [ ] İlgili kişi başvuruları için 30 günlük cevap süresi, doğrulama, karar, imha ve üçüncü taraflara bildirim akışı tanımlansın.
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
 - [ ] `access_event_policy_pending` ve `operational_audit_review` sınıfları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı veri sorumlusu tarafından kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
-- [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile güvenli şekilde dönüştürülüp/retention'a göre imha edilsin.
+- [x] PR #71 ile age şifreli ve plaintext yedek setlerinden manuel DB restore ve `restore-test.sh` otomasyonu CI'da gerçek geçici age identity ile doğrulandı; yanlış identity yıkıcı DB komutuna ulaşmadan reddediliyor. [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile dönüştürülüp saklama politikasına göre güvenli şekilde ele alınsın.
 - [ ] APP_KEY rotasyon prosedürünü gerçek üretim benzeri ortamda prova et: `APP_PREVIOUS_KEYS` tanımla, dry-run yap, şifreli yedek alıp restore et, rotasyonu çalıştır ve yeni anahtar tek başına iken kritik verileri doğrula; eski anahtarı yalnızca bağlı yedeklerin saklama süresi dolduktan sonra kaldır.
 - [ ] Şifreli yedek gerçek üretim benzeri ortamda geri yüklensin; veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.

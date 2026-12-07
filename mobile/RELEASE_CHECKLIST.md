@@ -19,6 +19,10 @@ EAS proje ortam değişkenlerine production ortamı için `EXPO_PUBLIC_API_BASE=
 
 Bu adımlar Expo/Apple/Google hesap erişimi gerektirir. Hesap ve gerçek API alan adı bağlanmadan release build alınmamalıdır.
 
+## CI doğrulaması — 7 Aralık 2026
+
+PR #72 CI'da TypeScript kontrolü, 5 mobil runtime testi, Android ve iOS Expo JS export, web JS syntax kontrolü ve dependency audit başarılıdır. Bu export imzalı APK/IPA veya gerçek cihaz testi değildir. EAS project ID ve push kimlik bilgileri henüz sağlanmadı; production build için gerçek Expo/EAS proje UUID'si ve hesap erişimi gerekir.
+
 ## Yerel doğrulama — 25 Kasım 2026
 
 TypeScript ve 4 mobil çalışma zamanı testi geçti. Android ve iOS Expo JS export başarılı; imzalı APK/IPA veya gerçek cihaz testi değildir. EAS project ID ve push kimlik bilgileri henüz sağlanmadı. Çevrimdışı/zayıf bağlantı davranışı: aktif oturumda son başarılı günlük iş listesi cihaz SecureStore alanında tenant/kullanıcı/tarih kapsamıyla saklanır, 24 saat sonra otomatik temizlenir ve bağlantı yoksa son eşitleme saatiyle salt-okunur gösterilir. Yardımcı şoför/araç/kayıtlı yer istekleri başarısız olsa bile güncel iş listesi korunur; arayüz zayıf bağlantıyı bildirir. Çevrimdışı veri değişikliği kuyruğu yoktur; yazma istekleri otomatik tekrar edilmez, böylece sunucuya ulaşmış olabilecek işlemler çift uygulanmaz. Yeni giriş, değişiklikler ve gerçek senkronizasyon sunucu bağlantısı gerektirir.

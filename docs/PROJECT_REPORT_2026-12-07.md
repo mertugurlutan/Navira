@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #70
+> Son tamamlanan değişiklik: PR #72
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması, PR #68 ile read-only erişim logu yaş raporu, PR #69 ile CRM belge sınıflandırma/legal hold akışı ve PR #70 ile erişim logu sınıfları tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması, PR #68 ile read-only erişim logu yaş raporu, PR #69 ile CRM belge sınıflandırma/legal hold akışı, PR #70 ile erişim logu sınıfları, PR #71 ile age şifreli manuel restore, PR #72 ile mobil zayıf bağlantı/offline önbellek güvenliği ve PR #73 ile CRM belge saklama matrisi taslağı tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -135,6 +135,20 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 - **PR #70:** İmha işlem kayıtları `privacy_anonymize_jobs`, `privacy_anonymize_driver_locations`, `crm_document_delete` eylemleriyle ayrı sınıfa alındı; en az 3 yıl koruma notu rapora yansıtılır. Diğer erişim olayları ve operasyonel audit olayları süre kararı bekleyen sınıflarda gösterilir. Otomatik prune kapalıdır.
 - Bu PR'lar hukuki saklama sürelerini kendiliğinden belirlemez; belge türü, işleme amacı, müşteri/veri sorumlusu rolü ve özel mevzuat bazında nihai onay gereklidir.
 
+### PR #71 — Şifreli manuel veritabanı restore
+
+- scripts/restore.sh artık age şifreli arşivleri doğrular, ayrı identity ile açar ve seçilen veritabanını etkileşimli onaydan sonra geri yükler. Plaintext eski yedek setleriyle geriye uyumludur.
+- Yanlış identity, checksum hatası, yedek setinde bulunmayan veritabanı adı ve geçersiz DB identifier durumlarında MySQL'e yıkıcı komut gönderilmez.
+- CI gerçek age anahtar çifti üretip şifreli/şifresiz manuel restore ve restore-test.sh akışlarını çalıştırır; storage arşivinin bütünlüğünü de doğrular. Manuel DB restore komutu storage dosyalarını otomatik geri yüklemez.
+- PR #71 CI run [47787571790](https://github.com/mertugurlutan/Navira/actions/runs/47787571790) başarılı; merge commit f38c2e3333ec8de578f4751eb1536aae659aaf5f.
+
+### PR #72 — Mobil zayıf bağlantı ve paketleme doğrulaması
+
+- İş listesi isteği başarılı olduğunda yardımcı şoför/araç/kayıtlı yer istekleri başarısız olsa bile iş listesi state'i ve şifreli cache korunur; arayüz son başarılı eşitleme saatini gösterir.
+- Tenant/kullanıcı/tarih kapsamlı SecureStore önbelleği 24 saatten eskiyse okunmaz ve parçaları temizlenir. Çevrimdışı yazma kuyruğu yoktur; yazma istekleri otomatik retry edilmez.
+- CI Android ve iOS Expo JS bundle export'unu, mobil TypeScript/runtime testlerini ve tüm web JavaScript dosyalarının syntax kontrolünü çalıştırır. Bu, imzalı APK/IPA veya gerçek cihaz testi değildir.
+- PR #72 CI run [47788160164](https://github.com/mertugurlutan/Navira/actions/runs/47788160164) başarılı: SQLite 161 geçti/3 atlandı (1129 assertion), MariaDB 164 geçti (1160 assertion); mobil, Expo export, web syntax, Gitleaks, backup ve restore kontrolleri başarılı. Merge commit c9bbdaf43f28b73d24d31864b0704885a53d964e.
+
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
 Önceki PR'larla ana dala alınmış temel kontroller:
@@ -175,25 +189,25 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 | Öncelik | Konu | Mevcut durum / gereken karar |
 |---|---|---|
 | Yüksek | Erişim denetimi tamlığı | PR #56 controller-level audit regresyonları ve PR #58 route-inventory guard tamamlandı; bilinen denetimsiz authenticated GET kalmadı |
-| Yüksek | CRM belge saklama | PR #69 teknik alanlar, inceleme UI ve legal hold korumasını ekledi; belge türü bazlı hukuki süre ve dayanak onayı hâlâ gerekli; otomatik silme kapalı |
+| Yüksek | CRM belge saklama | PR #69 teknik alanlar/inceleme UI/legal hold, PR #73 taslak saklama matrisi eklendi; veri sorumlusu/hukuk/İK/muhasebe onayı hâlâ gerekli; otomatik silme kapalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
-| Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
+| Yüksek | Yedek şifreleme | PR #51/#53 şifreli arşiv ve tarihsel dönüşümü, PR #71 gerçek age anahtarıyla CI manuel/otomatik restore testlerini tamamladı; gerçek off-site anahtar kurulumu ve üretim restore provası canlı ortamda bekliyor |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | PR #68 yaş raporu ve PR #70 sınıflandırma tamamlandı; imha kayıtları ≥3 yıl, diğer log süreleri veri sorumlusu kararı bekliyor; otomatik prune kapalı |
 | Orta | NAV-001 eşzamanlılık | PR #59 endpoint lock order, PR #61 iki ayrı HTTP süreciyle gerçek assignment/deactivation yarışı doğrulandı |
 | Orta | Canlı servis doğrulaması | Alan adı/hosting kararı sonrası API, entegrasyon ve gerçek servis anahtarı testleri yapılmalı |
-| Orta | Üretim/mağaza dağıtımı | DNS, SSL, hosting, mobil mağaza ve gerçek cihaz adımları henüz canlı doğrulanmış değil |
+| Orta | Mobil üretim/mağaza dağıtımı | PR #72 offline/weak-network davranışı ve Android/iOS Expo JS export CI'da doğrulandı; EAS project ID, imzalı build, gerçek cihaz/push ve mağaza adımları hesap/anahtar ve canlı API bekliyor |
 
 ## 6. Önerilen sonraki çalışma sırası
 
-1. Belge türü bazında saklama süresi, işleme amacı ve hukuki dayanağı veri sorumlusu/hukuk/İK/muhasebe onayına sun; PR #69 teknik alanları ve legal hold akışını sağladı.
+1. CRM Belge Saklama Matrisi Taslağı'nı veri sorumlusu/hukuk/İK/muhasebe onayına sun; PR #69 teknik alanları ve legal hold akışını sağladı.
 2. Diğer erişim logları ve operasyonel audit olayları için saklama sürelerini amaç bazında kararlaştır; otomatik prune kapalı kalacak.
-3. APP_KEY rotasyonu ve age şifreli yedek/restore akışını izole üretim-benzeri ortamda test et; gerçek anahtar ve uzak altyapı kurulumu canlı ortam hazır olduğunda yapılacak.
-4. DB disk/TDE, hosting, DNS/SSL, gerçek servis anahtarları ve gerçek cihaz dağıtımını canlı ortam hazır olduğunda doğrula.
+3. EAS project ID/credentials ve gerçek API/push anahtarları sağlandığında imzalı Android/iOS build ve gerçek cihaz doğrulaması yap.
+4. APP_KEY/age identity üretim saklaması, DB disk/TDE, off-site yedek, hosting, DNS/SSL ve gerçek servis anahtarlarını canlı ortam hazır olduğunda doğrula.
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive/yanlış yapılandırma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği, PR #68–#70 ile log raporlama/sınıflandırma ve CRM belge saklama metadata/korumaları tamamlanmıştır. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive/yanlış yapılandırma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği, PR #68–#70 ile log raporlama/sınıflandırma ve CRM belge saklama metadata/korumaları, PR #71 ile şifreli manuel restore testi, PR #72 ile mobil offline ve Expo bundle CI doğrulaması, PR #73 ile belge saklama matrisi taslağı tamamlanmıştır. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
