@@ -76,8 +76,7 @@ class AdminDatabaseTest extends TenantTestCase
                     'totp_recovery_codes' => [],
                 ])->save();
             });
-            $this->withToken('')->postJson('/api/v1/auth/login', ['username' => 'patron@yenifirma', 'password' => 'secret-pass-1', 'client' => 'mobile', 'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp)]
-                ->assertOk()->assertJsonPath('user.role', 'company_admin');
+            $this->withToken('')->postJson('/api/v1/auth/login', ['username' => 'patron@yenifirma', 'password' => 'secret-pass-1', 'client' => 'mobile', 'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp)])->assertOk()->assertJsonPath('user.role', 'company_admin');
         } finally {
             Tenant::find('yenifirma')?->delete();
         }
