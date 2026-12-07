@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\PlatformUser;
 use App\Support\Totp;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Carbon;
 use Tests\TenantTestCase;
 
 class LoginIpTest extends TenantTestCase
@@ -30,9 +31,11 @@ class LoginIpTest extends TenantTestCase
 
     private function loginFrom(string $ip, string $username, string $client = 'web')
     {
+        Carbon::setTestNow(now()->addSeconds(30));
         $this->app['auth']->forgetGuards();
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/login', [
             'username' => $username.'@'.$this->tenant->id, 'password' => 'secret-pass-1', 'client' => $client,
+            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
         ]);
     }
 

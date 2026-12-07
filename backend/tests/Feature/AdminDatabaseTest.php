@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PlatformUser;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Support\AdminDatabase;
 use App\Support\Totp;
 use Illuminate\Support\Facades\Crypt;
@@ -67,8 +68,15 @@ class AdminDatabaseTest extends TenantTestCase
         ])->assertCreated();
 
         try {
-            $this->withToken('')->postJson('/api/v1/auth/login', ['username' => 'patron@yenifirma', 'password' => 'secret-pass-1', 'client' => 'mobile'])
-                ->assertOk()->assertJsonPath('user.role', 'company_admin');
+            Tenant::findOrFail('yenifirma')->run(function (): void {
+                User::where('username', 'patron')->firstOrFail()->forceFill([
+                    'totp_secret' => Crypt::encryptString($this->staffTotpSecret),
+                    'totp_enabled_at' => now(),
+                    'totp_last_used_step' => null,
+                    'totp_recovery_codes' => [],
+                ])->save();
+            });
+            $this->withToken('')->postJson('/api/v1/auth/login', ['username' => 'patron@yenifirma', 'password' => 'secret-pass-1', 'client' => 'mobile', 'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp)])->assertOk()->assertJsonPath('user.role', 'company_admin');
         } finally {
             Tenant::find('yenifirma')?->delete();
         }

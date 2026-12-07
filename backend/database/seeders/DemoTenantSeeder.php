@@ -57,6 +57,9 @@ class DemoTenantSeeder extends Seeder
 
         $this->command?->info('Demo hesaplarının parolası: '.$this->seedPassword());
         $this->command?->warn('Bu parolayı güvenli bir yerde saklayın; yeniden seed işlemi parolayı değiştirebilir.');
+        $this->command?->warn('Firma yöneticisi ve operatör hesaplarında giriş öncesi TOTP kurulumu zorunludur.');
+        $this->command?->line('Örnek: php artisan tenant:2fa:setup demo demo');
+        $this->command?->line('Örnek: php artisan tenant:2fa:setup demo operasyon');
     }
 
     public function seedFirm(string $code, string $name, array $users, bool $withSampleJobs = false): void

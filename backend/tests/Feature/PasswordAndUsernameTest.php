@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\Totp;
 use Tests\TenantTestCase;
 
 class PasswordAndUsernameTest extends TenantTestCase
@@ -27,7 +28,7 @@ class PasswordAndUsernameTest extends TenantTestCase
         $this->withToken($other)->getJson('/api/v1/me')->assertStatus(401);
         $this->app['auth']->forgetGuards();
         $this->withToken($current)->getJson('/api/v1/me')->assertOk();
-        $this->postJson('/api/v1/auth/login', ['username' => 'ayse@'.$this->tenant->id, 'password' => 'yeni-sifre-22', 'client' => 'web'])->assertOk();
+        $this->postJson('/api/v1/auth/login', ['username' => 'ayse@'.$this->tenant->id, 'password' => 'yeni-sifre-22', 'client' => 'web', 'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp)])->assertOk();
     }
 
     public function test_wrong_current_password_is_rejected(): void

@@ -83,16 +83,22 @@ class EncryptionKeyRotationTest extends TenantTestCase
         ]);
 
         $oldPhoneCipher = $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('phone'));
+        $oldTotpCipher = $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('totp_secret'));
+        $this->assertNotEmpty($oldTotpCipher);
         $this->useKeys($newKey, [$oldKey]);
 
         $this->artisan('app:rotate-encryption-key', ['--dry-run' => true])->assertExitCode(0);
         $this->assertSame($oldPhoneCipher, $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('phone')));
+        $this->assertSame($oldTotpCipher, $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('totp_secret')));
 
         $exitCode = \Illuminate\Support\Facades\Artisan::call('app:rotate-encryption-key');
         $this->assertSame(0, $exitCode, \Illuminate\Support\Facades\Artisan::output());
 
         // Prove all data decrypts with the new key alone; previous keys are no longer needed for these rows.
         $this->useKeys($newKey);
+        $this->assertSame($this->staffTotpSecret, Crypt::decryptString(
+            (string) $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('totp_secret'))
+        ));
         $this->assertSame('+905551112233', Crypt::decryptString(
             (string) $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('phone'))
         ));
