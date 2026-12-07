@@ -48,7 +48,7 @@ class ProductionReadinessTest extends TenantTestCase
             'backup.last_success_file' => $marker,
             'backup.directory' => $backupDir,
             'backup.encryption_required' => true,
-            'backup.age_recipient' => 'age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z',
+            'backup.age_recipient' => 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj',
         ]);
 
         try {
