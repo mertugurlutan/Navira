@@ -32,7 +32,6 @@ abstract class TenantTestCase extends TestCase
     {
         parent::setUp();
         $this->staffTotpSecret = Totp::generateSecret();
-        $this->staffTotpSecret = Totp::generateSecret();
         // Never call real external services from tests.
         Http::preventStrayRequests();
         Http::fake(['exp.host/*' => Http::response(['data' => [['status' => 'ok']]])]);
