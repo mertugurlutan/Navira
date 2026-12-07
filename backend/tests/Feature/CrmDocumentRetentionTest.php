@@ -52,6 +52,7 @@ class CrmDocumentRetentionTest extends TenantTestCase
         $this->deleteJson('/api/v1/crm/documents/'.$id)->assertStatus(409);
 
         $this->putJson('/api/v1/crm/documents/'.$id.'/retention', [
+            'retention_started_on' => '2019-01-01',
             'retention_until' => '2020-01-01',
         ])->assertOk();
 
