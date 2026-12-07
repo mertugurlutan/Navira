@@ -85,14 +85,6 @@ abstract class TenantTestCase extends TestCase
             ]);
             if (in_array($role, ['operator', 'company_admin'], true)) {
                 $user->forceFill([
-                    'totp_secret' => Crypt::encryptString(self::STAFF_TOTP_SECRET),
-                    'totp_enabled_at' => now(),
-                    'totp_last_used_step' => null,
-                    'totp_recovery_codes' => [],
-                ])->save();
-            }
-            if (in_array($role, ['operator', 'company_admin'], true)) {
-                $user->forceFill([
                     'totp_secret' => Crypt::encryptString($this->staffTotpSecret),
                     'totp_enabled_at' => now(),
                     'totp_last_used_step' => null,
