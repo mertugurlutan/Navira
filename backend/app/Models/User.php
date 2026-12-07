@@ -10,8 +10,15 @@ class User extends Authenticatable
     use HasApiTokens;
 
     protected $fillable = ['username', 'name', 'phone', 'password', 'role', 'is_active'];
-    protected $hidden = ['password'];
-    protected $casts = ['is_active' => 'boolean', 'password' => 'hashed', 'phone' => 'encrypted'];
+    protected $hidden = ['password', 'totp_secret', 'totp_recovery_codes'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'password' => 'hashed',
+        'phone' => 'encrypted',
+        'totp_enabled_at' => 'datetime',
+        'totp_last_used_step' => 'integer',
+        'totp_recovery_codes' => 'array',
+    ];
 
     // Hangi rol hangi istemciden girebilir. Kural sunucuda uygulanır.
     public const CLIENTS = [

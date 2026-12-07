@@ -174,6 +174,7 @@ class RotateApplicationEncryptionKeyCommand extends Command
                         if ($dryRun) {
                             return [
                                 'users.phone' => $this->countColumn($connection, 'users', 'phone'),
+                                'users.totp_secret' => $this->countColumn($connection, 'users', 'totp_secret'),
                                 'drivers.license_no' => $this->countColumn($connection, 'drivers', 'license_no'),
                                 'crm_records.details' => $this->countCrmRows($connection, 'crm_records'),
                                 'crm_profiles.details' => $this->countCrmRows($connection, 'crm_profiles'),
@@ -182,6 +183,7 @@ class RotateApplicationEncryptionKeyCommand extends Command
 
                         return [
                             'users.phone' => $this->rotateEncryptedColumn($connection, 'users', 'phone'),
+                            'users.totp_secret' => $this->rotateEncryptedColumn($connection, 'users', 'totp_secret'),
                             'drivers.license_no' => $this->rotateEncryptedColumn($connection, 'drivers', 'license_no'),
                             'crm_records.details' => $this->rotateCrmTable($connection, 'crm_records', 'kind', 'resources'),
                             'crm_profiles.details' => $this->rotateCrmTable($connection, 'crm_profiles', 'entity', 'profiles'),

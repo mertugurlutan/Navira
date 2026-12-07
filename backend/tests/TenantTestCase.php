@@ -6,8 +6,10 @@ use App\Models\Driver;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -21,6 +23,7 @@ abstract class TenantTestCase extends TestCase
     use RefreshDatabase;
 
     protected Tenant $tenant;
+    protected string $staffTotpSecret;
 
     /** @var Tenant[] */
     private array $createdTenants = [];
@@ -28,6 +31,7 @@ abstract class TenantTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->staffTotpSecret = Totp::generateSecret();
         // Never call real external services from tests.
         Http::preventStrayRequests();
         Http::fake(['exp.host/*' => Http::response(['data' => [['status' => 'ok']]])]);
@@ -79,6 +83,14 @@ abstract class TenantTestCase extends TestCase
                 'role' => $role,
                 'is_active' => true,
             ]);
+            if (in_array($role, ['operator', 'company_admin'], true)) {
+                $user->forceFill([
+                    'totp_secret' => Crypt::encryptString($this->staffTotpSecret),
+                    'totp_enabled_at' => now(),
+                    'totp_last_used_step' => null,
+                    'totp_recovery_codes' => [],
+                ])->save();
+            }
             if ($role === 'driver') {
                 Driver::create(['user_id' => $user->id, 'status' => 'off_shift']);
             }
