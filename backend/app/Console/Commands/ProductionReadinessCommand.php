@@ -183,7 +183,11 @@ class ProductionReadinessCommand extends Command
             }
         }
         $heartbeat = $this->safely(fn () => Cache::get('scheduler:last_run'), null);
-        $this->check('Scheduler ran in the last 5 minutes (cron schedule:run)', $heartbeat && Carbon::parse($heartbeat)->gt(now()->subMinutes(5)));
+        $schedulerFresh = $this->safely(
+            fn () => $heartbeat && Carbon::parse($heartbeat)->gt(now()->subMinutes(5)),
+            false,
+        );
+        $this->check('Scheduler ran in the last 5 minutes (cron schedule:run)', $schedulerFresh);
 
         $this->info('Yedekleme');
         $marker = (string) config('backup.last_success_file');
