@@ -206,7 +206,7 @@ class ConcurrentDriverAssignmentTest extends TenantTestCase
         string $marker,
     ): Process {
         $script = <<<'PHP'
-$input = json_decode(base64_decode($argv[0]), true, 512, JSON_THROW_ON_ERROR);
+$input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
 require $input['base_path'].'/vendor/autoload.php';
 $app = require $input['base_path'].'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
