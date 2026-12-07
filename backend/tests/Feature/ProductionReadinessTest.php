@@ -192,6 +192,9 @@ class ProductionReadinessTest extends TenantTestCase
 
     public function test_age_recipient_must_have_a_valid_bech32_public_key_shape(): void
     {
+        $validator = new \\ReflectionMethod(\\App\\Console\\Commands\\ProductionReadinessCommand::class, 'ageRecipientIsValid');
+        $this->assertTrue($validator->invoke(new \\App\\Console\\Commands\\ProductionReadinessCommand(), 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj'));
+
         config(['backup.age_recipient' => 'age1'.str_repeat('a', 58)]);
 
         $this->artisan('app:production-readiness')
