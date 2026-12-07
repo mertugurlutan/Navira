@@ -62,6 +62,91 @@ class ProductionReadinessCommand extends Command
         return strlen($value) >= $min && !str_contains($value, 'REPLACE_WITH');
     }
 
+    private function appKeyIsValid(): bool
+    {
+        $key = (string) config('app.key');
+        if (!str_starts_with($key, 'base64:')) {
+            return false;
+        }
+
+        $decoded = base64_decode(substr($key, 7), true);
+        $expectedLength = match (strtoupper((string) config('app.cipher'))) {
+            'AES-128-CBC', 'AES-128-GCM' => 16,
+            'AES-256-CBC', 'AES-256-GCM' => 32,
+            default => 0,
+        };
+
+        return $expectedLength > 0 && is_string($decoded) && strlen($decoded) === $expectedLength;
+    }
+
+    private function appUrlUsesRealDomain(): bool
+    {
+        $url = parse_url((string) config('app.url'));
+        if (!is_array($url) || strtolower((string) ($url['scheme'] ?? '')) !== 'https') {
+            return false;
+        }
+
+        $host = strtolower(rtrim((string) ($url['host'] ?? ''), '.'));
+        if (
+            $host === ''
+            || filter_var($host, FILTER_VALIDATE_IP) !== false
+            || filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false
+            || !str_contains($host, '.')
+        ) {
+            return false;
+        }
+
+        foreach (['.localhost', '.local', '.test', '.example', '.invalid', '.example.com', '.example.net', '.example.org'] as $suffix) {
+            if ($host === ltrim($suffix, '.') || str_ends_with($host, $suffix)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function ageRecipientIsValid(string $recipient): bool
+    {
+        if (preg_match('/^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$/', $recipient) !== 1) {
+            return false;
+        }
+
+        $alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+        $values = [];
+        foreach (str_split(substr($recipient, 4)) as $character) {
+            $value = strpos($alphabet, $character);
+            if ($value === false) {
+                return false;
+            }
+            $values[] = $value;
+        }
+
+        // Verify the Bech32 checksum (polymod == 1), not just the age1 prefix/length.
+        $hrp = 'age';
+        $expanded = [];
+        foreach (str_split($hrp) as $character) {
+            $expanded[] = ord($character) >> 5;
+        }
+        $expanded[] = 0;
+        foreach (str_split($hrp) as $character) {
+            $expanded[] = ord($character) & 31;
+        }
+
+        $generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+        $checksum = 1;
+        foreach (array_merge($expanded, $values) as $value) {
+            $top = $checksum >> 25;
+            $checksum = (($checksum & 0x1ffffff) << 5) ^ $value;
+            foreach ($generators as $index => $generator) {
+                if ((($top >> $index) & 1) !== 0) {
+                    $checksum ^= $generator;
+                }
+            }
+        }
+
+        return $checksum === 1;
+    }
+
     /** Migration names on disk that are not recorded in the given connection's migrations table. */
     private function pendingMigrations(string $path, ?string $connection = null): array
     {
@@ -82,14 +167,16 @@ class ProductionReadinessCommand extends Command
 
     public function handle(): int
     {
+        // Capture global backup configuration before tenant bootstrappers switch connections.
+        $configuredAgeRecipient = trim((string) config('backup.age_recipient'));
         $default = (string) config('database.default');
         $db = 'database.connections.'.$default;
 
         $this->info('Uygulama');
         $this->check('APP_ENV is production', app()->environment('production'));
         $this->check('APP_DEBUG is disabled', !config('app.debug'));
-        $this->check('APP_URL uses HTTPS and a real domain', str_starts_with((string) config('app.url'), 'https://') && !str_contains((string) config('app.url'), 'example.com'));
-        $this->check('APP_KEY is configured', str_starts_with((string) config('app.key'), 'base64:') && strlen((string) config('app.key')) >= 40);
+        $this->check('APP_URL uses HTTPS and a real domain', $this->appUrlUsesRealDomain());
+        $this->check('APP_KEY is configured', $this->appKeyIsValid());
         $this->check('Log level is not debug', $this->logLevelIsSafe());
         $this->check('Session cookies require HTTPS', (bool) config('session.secure'));
         $this->check('Session data is encrypted', (bool) config('session.encrypt'));
@@ -202,8 +289,14 @@ class ProductionReadinessCommand extends Command
         }, false);
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
         $this->check('Backup encryption is enforced (BACKUP_ENCRYPTION_REQUIRED=true)', (bool) config('backup.encryption_required'));
-        $recipient = (string) config('backup.age_recipient');
-        $this->check('Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)', str_starts_with($recipient, 'age1'));
+        $recipient = $configuredAgeRecipient;
+        $recipientValid = $this->ageRecipientIsValid($recipient);
+        $this->check(
+            'Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)',
+            $recipientValid,
+            'fail',
+            $recipientValid ? null : 'BACKUP_AGE_RECIPIENT biçimi/Bech32 checksum geçersiz (length '.strlen($recipient).')',
+        );
         $ageInstalled = function_exists('shell_exec')
             && $this->safely(fn () => trim((string) shell_exec('command -v age 2>/dev/null')) !== '', false);
         $this->check('age encryption utility is installed', $ageInstalled);
