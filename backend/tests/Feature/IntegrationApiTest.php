@@ -181,6 +181,11 @@ class IntegrationApiTest extends TenantTestCase
         $this->sendSignedIntegrationRequest($token, $payload, $key, $expiredTimestamp, $expiredSignature)
             ->assertUnauthorized()->assertJsonPath('code', 'integration_timestamp_expired');
 
+        $futureTimestamp = (string) (now()->timestamp + 301);
+        $futureSignature = $this->integrationSignature($secret, $futureTimestamp, $key, $body);
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $futureTimestamp, $futureSignature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_timestamp_expired');
+
         $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $signature)
             ->assertCreated()->assertJsonPath('duplicate', false);
     }
@@ -221,11 +226,55 @@ class IntegrationApiTest extends TenantTestCase
         });
     }
 
-    private function integrationSignature(string $secret, string $timestamp, string $key, string $body): string
+
+    public function test_v2_signature_binds_method_path_and_exact_raw_body(): void
     {
-        $canonical = implode("\n", [
+        $admin = $this->makeUser('company_admin');
+        $issued = $this->actingAsTenantUser($admin)
+            ->postJson('/api/v1/company/integrations/tokens', ['label' => 'HMAC canonical request test'])
+            ->assertCreated();
+        $token = $issued->json('data.token');
+        $secret = $issued->json('data.signature_secret');
+        $payload = $this->jobPayload();
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $key = 'canonical-request-1';
+        $timestamp = (string) now()->timestamp;
+
+        $wrongMethodSignature = $this->integrationSignature($secret, $timestamp, $key, $body, 'GET');
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $wrongMethodSignature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $wrongPathSignature = $this->integrationSignature(
+            $secret,
+            $timestamp,
+            $key,
+            $body,
             'POST',
-            '/api/v1/integrations/v2/jobs',
+            '/api/v1/integrations/jobs',
+        );
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $wrongPathSignature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $validSignature = $this->integrationSignature($secret, $timestamp, $key, $body);
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $validSignature, $body." \n")
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_signature_invalid');
+
+        $this->inTenant(function (): void {
+            $this->assertSame(0, Job::count());
+        });
+    }
+
+    private function integrationSignature(
+        string $secret,
+        string $timestamp,
+        string $key,
+        string $body,
+        string $method = 'POST',
+        string $path = '/api/v1/integrations/v2/jobs',
+    ): string {
+        $canonical = implode("\n", [
+            strtoupper($method),
+            $path,
             $timestamp,
             $key,
             $body,
@@ -234,9 +283,15 @@ class IntegrationApiTest extends TenantTestCase
         return hash_hmac('sha256', $canonical, $secret);
     }
 
-    private function sendSignedIntegrationRequest(string $token, array $payload, string $key, string $timestamp, string $signature)
-    {
-        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    private function sendSignedIntegrationRequest(
+        string $token,
+        array $payload,
+        string $key,
+        string $timestamp,
+        string $signature,
+        ?string $rawBody = null,
+    ) {
+        $body = $rawBody ?? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->withToken($token)->call(
             'POST',
