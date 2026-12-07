@@ -272,6 +272,14 @@ class PrivacyTest extends TenantTestCase
                     'ip' => '203.0.113.78',
                     'created_at' => now('UTC')->subMonths(18),
                 ],
+                [
+                    'user_id' => null,
+                    'action' => 'crm_document_delete',
+                    'detail' => 'PRIVATE_DETAIL_SHOULD_NOT_APPEAR',
+                    'record_count' => 1,
+                    'ip' => '203.0.113.80',
+                    'created_at' => now('UTC')->subYears(4),
+                ],
             ]);
         });
 
@@ -293,13 +301,17 @@ class PrivacyTest extends TenantTestCase
         $this->assertStringContainsString('platform_tenant_list', $output);
         $this->assertStringContainsString('>12 months', $output);
         $this->assertStringContainsString('>3 years', $output);
-        $this->assertStringContainsString('Yaş bantları yalnızca envanter amaçlıdır', $output);
+        $this->assertStringContainsString('destruction_record', $output);
+        $this->assertStringContainsString('En az 3 yıl', $output);
+        $this->assertStringContainsString('access_event_policy_pending', $output);
+        $this->assertStringContainsString('İmha kayıtları en az 3 yıl korunur', $output);
+        $this->assertStringContainsString('Bu rapor hiçbir kaydı silmez', $output);
         $this->assertStringNotContainsString('PRIVATE_DETAIL_SHOULD_NOT_APPEAR', $output);
         $this->assertStringNotContainsString('203.0.113.77', $output);
         $this->assertStringNotContainsString('203.0.113.78', $output);
         $this->assertStringNotContainsString('203.0.113.79', $output);
 
-        $this->assertSame(2, $this->inTenant(fn () => DB::table('personal_data_access_logs')->count()));
+        $this->assertSame(3, $this->inTenant(fn () => DB::table('personal_data_access_logs')->count()));
         $this->assertSame(1, DB::connection($central)->table('platform_data_access_logs')->count());
     }
 

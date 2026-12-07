@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #65
+> Son tamamlanan değişiklik: PR #70
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması, PR #68 ile read-only erişim logu yaş raporu, PR #69 ile CRM belge sınıflandırma/legal hold akışı ve PR #70 ile erişim logu sınıfları tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -128,6 +128,13 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 - Tenant DB kontrolü sırasında tenancy bootstrapper'larının bağlantı bağlamı değiştirmesinden etkilenmemesi için global age recipient komut başlangıcında yakalanır.
 - **PR:** [#65 — Validate production APP_KEY, domain and age recipient](https://github.com/mertugurlutan/Navira/pull/65). Merge commit `06e04de65824dbb91b91a5ab8d08160f957181e8`. CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs/47781526509) başarılı: MariaDB 159 geçti (1102 assertion), SQLite 156 geçti/3 atlandı (1071 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı.
 
+### PR #68–#70 — KVKK saklama teknik kontrolleri
+
+- **PR #68:** `privacy:access-log-retention-report [--tenant=ID]` tenant ve platform erişim loglarını eylem bazında toplu yaş bantlarıyla raporlar. Yalnızca adet, en eski/en yeni zaman ve 12 ay/3 yıl sayıları gösterilir; IP, aktör veya log detayları gösterilmez. Komut read-only'dir.
+- **PR #69:** CRM belgelerine `document_type`, `purpose`, `legal_basis`, `retention_started_on`, `retention_until`, nullable `legal_hold`, `legal_hold_reason` ve `retention_reviewed_at` alanları eklendi. Firma yöneticisi için belge arşivinde inceleme formu vardır. İncelenmemiş, sınıflandırılmamış, hukuki bekletmedeki veya asgari saklama tarihi dolmamış belge manuel silinemez. Otomatik silme yoktur.
+- **PR #70:** İmha işlem kayıtları `privacy_anonymize_jobs`, `privacy_anonymize_driver_locations`, `crm_document_delete` eylemleriyle ayrı sınıfa alındı; en az 3 yıl koruma notu rapora yansıtılır. Diğer erişim olayları ve operasyonel audit olayları süre kararı bekleyen sınıflarda gösterilir. Otomatik prune kapalıdır.
+- Bu PR'lar hukuki saklama sürelerini kendiliğinden belirlemez; belge türü, işleme amacı, müşteri/veri sorumlusu rolü ve özel mevzuat bazında nihai onay gereklidir.
+
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
 Önceki PR'larla ana dala alınmış temel kontroller:
@@ -168,26 +175,25 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 | Öncelik | Konu | Mevcut durum / gereken karar |
 |---|---|---|
 | Yüksek | Erişim denetimi tamlığı | PR #56 controller-level audit regresyonları ve PR #58 route-inventory guard tamamlandı; bilinen denetimsiz authenticated GET kalmadı |
-| Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
+| Yüksek | CRM belge saklama | PR #69 teknik alanlar, inceleme UI ve legal hold korumasını ekledi; belge türü bazlı hukuki süre ve dayanak onayı hâlâ gerekli; otomatik silme kapalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
 | Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
-| Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
+| Orta | Erişim logu saklama | PR #68 yaş raporu ve PR #70 sınıflandırma tamamlandı; imha kayıtları ≥3 yıl, diğer log süreleri veri sorumlusu kararı bekliyor; otomatik prune kapalı |
 | Orta | NAV-001 eşzamanlılık | PR #59 endpoint lock order, PR #61 iki ayrı HTTP süreciyle gerçek assignment/deactivation yarışı doğrulandı |
 | Orta | Canlı servis doğrulaması | Alan adı/hosting kararı sonrası API, entegrasyon ve gerçek servis anahtarı testleri yapılmalı |
 | Orta | Üretim/mağaza dağıtımı | DNS, SSL, hosting, mobil mağaza ve gerçek cihaz adımları henüz canlı doğrulanmış değil |
 
 ## 6. Önerilen sonraki çalışma sırası
 
-1. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
-2. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
-3. APP_KEY ve DB at-rest şifrelemesini üretim altyapısında doğrula; şifreli yedeği gerçek ortamda geri yükleyerek test et.
-4. Üretim benzeri ortamda APP_KEY rotasyonu ve age şifreli yedek restore provasını tamamla.
-5. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
+1. Belge türü bazında saklama süresi, işleme amacı ve hukuki dayanağı veri sorumlusu/hukuk/İK/muhasebe onayına sun; PR #69 teknik alanları ve legal hold akışını sağladı.
+2. Diğer erişim logları ve operasyonel audit olayları için saklama sürelerini amaç bazında kararlaştır; otomatik prune kapalı kalacak.
+3. APP_KEY rotasyonu ve age şifreli yedek/restore akışını izole üretim-benzeri ortamda test et; gerçek anahtar ve uzak altyapı kurulumu canlı ortam hazır olduğunda yapılacak.
+4. DB disk/TDE, hosting, DNS/SSL, gerçek servis anahtarları ve gerçek cihaz dağıtımını canlı ortam hazır olduğunda doğrula.
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive/yanlış yapılandırma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive/yanlış yapılandırma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği, PR #68–#70 ile log raporlama/sınıflandırma ve CRM belge saklama metadata/korumaları tamamlanmıştır. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 

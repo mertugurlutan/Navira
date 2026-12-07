@@ -77,12 +77,12 @@ class AccessLogRetentionReportCommand extends Command
             $rows = array_merge($rows, $platformRows);
         }
 
-        $this->line('Yaş bantları yalnızca envanter amaçlıdır; tüm erişim logları için saklama süresi veya silme talimatı değildir.');
+        $this->line('İmha kayıtları en az '.(int) config('privacy.destruction_minimum_years', 3).' yıl korunur. Diğer erişim loglarının süresi veri sorumlusu onayı bekler. Bu rapor hiçbir kaydı silmez.');
         if ($rows === []) {
             $this->info('Erişim logu kaydı bulunamadı.');
         } else {
             $this->table(
-                ['Scope', 'Action', 'Total', 'Oldest', 'Newest', '>12 months', '>3 years'],
+                ['Scope', 'Action', 'Retention class', 'Minimum protection', 'Total', 'Oldest', 'Newest', '>12 months', '>3 years'],
                 $rows,
             );
         }
@@ -118,15 +118,31 @@ class AccessLogRetentionReportCommand extends Command
             ->groupBy('action')
             ->orderBy('action')
             ->get()
-            ->map(fn ($row): array => [
-                $scope,
-                $row->action,
-                (int) $row->total,
-                $row->oldest,
-                $row->newest,
-                (int) $row->older_than_12_months,
-                (int) $row->older_than_3_years,
-            ])
+            ->map(function ($row) use ($scope): array {
+                $action = (string) $row->action;
+                if (in_array($action, config('privacy.destruction_actions', []), true)) {
+                    $retentionClass = 'destruction_record';
+                    $minimumProtection = 'En az '.(int) config('privacy.destruction_minimum_years', 3).' yıl';
+                } elseif (in_array($action, config('privacy.operational_audit_actions', []), true)) {
+                    $retentionClass = 'operational_audit_review';
+                    $minimumProtection = 'Politika kararı bekliyor';
+                } else {
+                    $retentionClass = 'access_event_policy_pending';
+                    $minimumProtection = 'Politika kararı bekliyor';
+                }
+
+                return [
+                    $scope,
+                    $action,
+                    $retentionClass,
+                    $minimumProtection,
+                    (int) $row->total,
+                    $row->oldest,
+                    $row->newest,
+                    (int) $row->older_than_12_months,
+                    (int) $row->older_than_3_years,
+                ];
+            })
             ->all();
     }
 }
