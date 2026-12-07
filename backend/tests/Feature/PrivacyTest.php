@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Job;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TenantTestCase;
@@ -250,4 +251,56 @@ class PrivacyTest extends TenantTestCase
         $this->assertSame($admin->id, (int) $log->user_id);
         $this->assertSame(1, (int) $log->record_count);
     }
+
+    public function test_access_log_retention_report_is_aggregate_only_and_read_only(): void
+    {
+        $this->inTenant(function (): void {
+            DB::table('personal_data_access_logs')->insert([
+                [
+                    'user_id' => null,
+                    'action' => 'privacy_anonymize_jobs',
+                    'detail' => 'PRIVATE_DETAIL_SHOULD_NOT_APPEAR',
+                    'record_count' => 2,
+                    'ip' => '203.0.113.77',
+                    'created_at' => now('UTC')->subYears(4),
+                ],
+                [
+                    'user_id' => null,
+                    'action' => 'crm_document_list',
+                    'detail' => 'PRIVATE_DETAIL_SHOULD_NOT_APPEAR',
+                    'record_count' => 3,
+                    'ip' => '203.0.113.78',
+                    'created_at' => now('UTC')->subMonths(18),
+                ],
+            ]);
+        });
+
+        $central = config('tenancy.database.central_connection');
+        DB::connection($central)->table('platform_data_access_logs')->insert([
+            'platform_user_id' => null,
+            'action' => 'platform_tenant_list',
+            'detail' => 'PRIVATE_DETAIL_SHOULD_NOT_APPEAR',
+            'record_count' => 1,
+            'ip' => '203.0.113.79',
+            'created_at' => now('UTC')->subYears(2),
+        ]);
+
+        $this->assertSame(0, Artisan::call('privacy:access-log-retention-report'));
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('privacy_anonymize_jobs', $output);
+        $this->assertStringContainsString('crm_document_list', $output);
+        $this->assertStringContainsString('platform_tenant_list', $output);
+        $this->assertStringContainsString('>12 months', $output);
+        $this->assertStringContainsString('>3 years', $output);
+        $this->assertStringContainsString('Yaş bantları yalnızca envanter amaçlıdır', $output);
+        $this->assertStringNotContainsString('PRIVATE_DETAIL_SHOULD_NOT_APPEAR', $output);
+        $this->assertStringNotContainsString('203.0.113.77', $output);
+        $this->assertStringNotContainsString('203.0.113.78', $output);
+        $this->assertStringNotContainsString('203.0.113.79', $output);
+
+        $this->assertSame(2, $this->inTenant(fn () => DB::table('personal_data_access_logs')->count()));
+        $this->assertSame(1, DB::connection($central)->table('platform_data_access_logs')->count());
+    }
+
 }
