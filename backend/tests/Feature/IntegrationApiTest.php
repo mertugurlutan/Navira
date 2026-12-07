@@ -181,6 +181,11 @@ class IntegrationApiTest extends TenantTestCase
         $this->sendSignedIntegrationRequest($token, $payload, $key, $expiredTimestamp, $expiredSignature)
             ->assertUnauthorized()->assertJsonPath('code', 'integration_timestamp_expired');
 
+        $futureTimestamp = (string) (now()->timestamp + 301);
+        $futureSignature = $this->integrationSignature($secret, $futureTimestamp, $key, $body);
+        $this->sendSignedIntegrationRequest($token, $payload, $key, $futureTimestamp, $futureSignature)
+            ->assertUnauthorized()->assertJsonPath('code', 'integration_timestamp_expired');
+
         $this->sendSignedIntegrationRequest($token, $payload, $key, $timestamp, $signature)
             ->assertCreated()->assertJsonPath('duplicate', false);
     }
