@@ -1,7 +1,14 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
-> Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #68–#70 teknik raporlama ve belge saklama kontrolleri dahil)  
+## Teknik kapanış durumu
+
+Uygulama tarafındaki KVKK teknik kapsamı tamamlanmıştır: hassas alan şifreleme, hassas okuma ve belge erişim denetimi, kapalı transfer anonimleştirmesi, edit geçmişi redaksiyonu, CRM belge sınıflandırma/inceleme/legal hold, toplu ve salt-okunur saklama raporları, imha kaydı sınıflandırması ve regresyon testleri ana dala alınmıştır.
+
+Bu tamamlanma hukuki politika onayı anlamına gelmez. Veri sorumlusu rolü, her belge türünün işleme şartı ve nihai saklama süresi müşteri/şirket özelinde yetkili hukuk, İK ve muhasebe tarafından kararlaştırılmalıdır. O kararlar gelene kadar CRM belge otomatik silme ve genel erişim logu otomatik prune devre dışıdır. Bu dokümandaki süre önerileri otomatik olarak yasal zorunluluk sayılmamalıdır.
+
+
+> Durum: Teknik kontroller uygulanmış ve test edilmiştir; veri sorumlusu tarafından onaylanmış nihai hukuki saklama politikası değildir.  
+> Son inceleme: 7 Aralık 2026 (PR #68–#70, #73 ve #75 teknik kontrolleri/dokümantasyon dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler

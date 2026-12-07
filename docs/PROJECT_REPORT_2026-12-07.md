@@ -3,9 +3,12 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #72
+> Son tamamlanan değişiklik: PR #75
 
 ## 1. Yönetici özeti
+
+**7 Aralık kapanış eki:** PR #73 ile CRM belge saklama matrisi taslağı, PR #74 ile firma yöneticisi/operatör TOTP güvenliği ve PR #75 ile proje durumu/üretim öncesi dokümantasyon tamamlanmıştır. PR #75'in tüm CI işleri başarılıdır. Kod ve test kapsamındaki teknik/KVKK işleri tamamlanmış; geriye veri sorumlusu/hukuk/İK/muhasebe onayı, GitHub deposunu Private yapma ve canlı ortam/harici hesap adımları kalmıştır. KVKK otomatik CRM belge silme ve genel erişim logu prune, hukuki saklama kararı olmadan kapalı tutulur.
+
 
 Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması, PR #68 ile read-only erişim logu yaş raporu, PR #69 ile CRM belge sınıflandırma/legal hold akışı, PR #70 ile erişim logu sınıfları, PR #71 ile age şifreli manuel restore, PR #72 ile mobil zayıf bağlantı/offline önbellek güvenliği ve PR #73 ile CRM belge saklama matrisi taslağı tamamlanmıştır.
 

@@ -4,7 +4,9 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-PR #54 APP_KEY rotasyonu, PR #58 route-inventory guard, PR #59/61 eşzamanlılık, PR #63/65 readiness doğrulamaları, PR #68–#70 KVKK log/belge kontrolleri, PR #71 şifreli restore, PR #72 mobil offline/Expo CI, PR #73 saklama matrisi taslağı ve PR #74 personel TOTP güvenliği tamamlandı. Kalanlar hukuki onay, GitHub depo görünürlüğü ayarı veya canlı ortam/harici hesap bağımlılığıdır.
+> Kod ve CI kapsamındaki teknik/KVKK geliştirmeleri tamamlandı. Aşağıdaki maddeler hukuki/işletmesel karar, depo sahibi ayarı veya canlı ortam gerektirdiği için açık tutulur; bunlar tamamlanmış teknik işleri yeniden açmaz.
+
+PR #54 APP_KEY rotasyonu, PR #58 route-inventory guard, PR #59/61 eşzamanlılık, PR #63/65 readiness doğrulamaları, PR #68–#70 KVKK log/belge kontrolleri, PR #71 şifreli restore, PR #72 mobil offline/Expo CI, PR #73 saklama matrisi taslağı, PR #74 personel TOTP güvenliği ve PR #75 kapanış dokümantasyonu tamamlandı. Kod/test kapsamındaki teknik işler tamamlanmıştır. Kalanlar veri sorumlusu/hukuk/İK/muhasebe onayı, GitHub depo görünürlüğü ayarı veya canlı ortam/harici hesap bağımlılığıdır.
 
 - [x] PR #56 ile authenticated hassas GET route envanteri middleware/controller loglarıyla karşılaştırıldı; mevcut açık uç bulunmadı ve CRM belge listesi, workspace export, araç makbuzu için test eklendi.
 - [x] PR #58 ile authenticated tenant/platform GET route-inventory guard eklendi; yeni route'lar açık envanter ve audit stratejisi incelemesi olmadan CI'dan geçemiyor.
