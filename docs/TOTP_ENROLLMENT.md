@@ -2,6 +2,8 @@
 
 Navira'da `company_admin` ve `operator` rolleri için parola sonrasında TOTP doğrulaması zorunludur. Platform yöneticileri için mevcut TOTP uygulaması devam eder. Şoför ve karşılama rolleri bu zorunluluğun dışındadır.
 
+Platform yöneticilerinin doğrulaması merkezi platform kullanıcı tablosunda tutulur; firma personelinin gizli anahtarları ise her tenant veritabanında ayrı saklanır.
+
 ## Kurulum
 
 Her firma yöneticisi ve operatör hesabı için sunucu/uygulama konsolunda aşağıdaki komutu ayrı ayrı çalıştırın:
