@@ -58,5 +58,5 @@ read -r -p "'$DB' veritabanının mevcut içeriği silinip $SET yedeğiyle deği
 gunzip -c "$RESTORE_SET/$DB.sql.gz" | "$MYSQL" "${AUTH[@]}"
 echo "$DB geri yüklendi."
 if [ -f "$RESTORE_SET/storage-app.tar.gz" ]; then
-  echo "Dosya arşivi ayrıca geri yüklenmelidir: $RESTORE_SET/storage-app.tar.gz"
+  echo "Dosya arşivi yedek setinde mevcut; bu komut yalnızca veritabanını geri yükler. Dosya geri yüklemesini ayrı kontrollü adımda yapın."
 fi
