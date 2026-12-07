@@ -287,7 +287,7 @@ class ProductionReadinessCommand extends Command
         }, false);
         $this->check('Last successful backup is recent (BACKUP_LAST_SUCCESS_FILE)', $fresh, 'fail', $marker ? null : 'scripts/backup.sh cron + BACKUP_LAST_SUCCESS_FILE');
         $this->check('Backup encryption is enforced (BACKUP_ENCRYPTION_REQUIRED=true)', (bool) config('backup.encryption_required'));
-        $recipient = (string) config('backup.age_recipient');
+        $recipient = trim((string) config('backup.age_recipient'));
         $this->check('Encrypted backup recipient is configured (BACKUP_AGE_RECIPIENT)', $this->ageRecipientIsValid($recipient));
         $ageInstalled = function_exists('shell_exec')
             && $this->safely(fn () => trim((string) shell_exec('command -v age 2>/dev/null')) !== '', false);
