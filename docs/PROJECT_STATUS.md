@@ -193,7 +193,7 @@ Kod değişikliği, CI doğrulaması ve ana dala merge edilmesi birbirinden ayr�
 
 PR #44 merge commit: 290d717bfecc2eacd9cd24ed8df8cd468fcedf4b. CI run [47703443594](https://github.com/mertugurlutan/Navira/actions/runs/47703443594) tamamlandı: SQLite ve MariaDB feature testleri, mobil bağımlılık/tip/test kontrolleri, Gitleaks, backup hook ve restore scratch DB cleanup kontrollerinin tamamı başarılı.
 
-Erişim kayıtları yanıt gövdesini veya kişisel alan değerlerini saklamaz; olay türü, kapsam/ilgili kayıt kimliği, adet, aktör, IP ve zaman gibi denetim metaverileriyle sınırlıdır. Route bazlı nihai kapsam denetimi ayrıca sürdürülecektir.
+Erişim kayıtları yanıt gövdesini veya kişisel alan değerlerini saklamaz; olay türü, kapsam/ilgili kayıt kimliği, adet, aktör, IP ve zaman gibi denetim metaverileriyle sınırlıdır. PR #56 ile gerçek `routes/api.php` GET envanteri `RecordCrmActivity`, `PlatformAuthenticate` ve controller içi `PersonalDataLog` kayıtlarıyla karşılaştırıldı. Mevcut authenticated hassas GET uçlarında eksik kayıt yolu bulunmadı; CRM belge listesi, workspace export ve araç gider makbuzu için controller-level audit regresyon testi eklendi.
 
 ## 2026-12-07 — Platform ve kalan erişim denetimi (PR #46–#48)
 
@@ -221,9 +221,13 @@ Başarılı `places/autocomplete` ve `places/details/{placeId}` çağrıları te
 
 `APP_PREVIOUS_KEYS` desteği ve `app:rotate-encryption-key` komutu eklendi. Komut merkezi `platform_users.totp_secret` ve `integration_api_tokens.signature_secret` alanları ile tenant `users.phone`, `drivers.license_no`, `crm_records.details` ve `crm_profiles.details` hassas alanlarını yeni APP_KEY ile tekrar şifreler. `--dry-run` yalnızca kapsam sayar; gerçek rotasyon batch transaction'larıyla yürütülür ve hata halinde eski anahtarlar korunur. Tenant'lar merkezi DB cursor'ı açık tutmadan 50'lik gruplar halinde işlenir. PR #54 CI run [47773065937](https://github.com/mertugurlutan/Navira/actions/runs/47773065937) tamamlandı: SQLite 146 geçti/1 atlandı (979 assertion), MariaDB 147 geçti (981 assertion); mobil, Gitleaks, backup hook ve restore cleanup kontrolleri de başarılı. Merge commit: `2d9b73b1645912f79b64c89bde1ede3f33de0a34`.
 
+## 2026-12-07 — Route envanteri ve controller-level audit testleri (PR #56)
+
+`backend/routes/api.php` içindeki authenticated GET uçları, `RecordCrmActivity`, `PlatformAuthenticate` ve controller içi `PersonalDataLog` kayıtlarıyla karşılaştırıldı. CRM belge listeleme/indirme, workspace dışa aktarma, araç gider listesi/makbuz indirme yolları ayrı ayrı incelendi. PR #56 ile CRM belge listeleme, workspace export ve araç gider makbuzu indirme olaylarının aktör, kapsam/ilgili kayıt kimliği ve kayıt adediyle loglandığını; içerik veya dosya verisinin loga girmediğini doğrulayan test eklendi. Mevcut route envanterinde denetimsiz authenticated hassas GET bulunmadı. CI run [47773896366](https://github.com/mertugurlutan/Navira/actions/runs/47773896366) başarılı: SQLite 147 geçti/1 atlandı (993 assertion), MariaDB 148 geçti (995 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. PR #56 merge commit: `861e73bcac88ecc6178a374d21937a736ebd47be`.
+
 ## Güncel teknik öncelikler
 
-1. Erişim denetimi middleware eşleştirmelerini gerçek route listesiyle karşılaştırarak kaçan/yanlış eşleşen hassas GET uçlarını belirlemek.
+1. Yeni GET route eklemelerinde audit kapsamı unutulmasını önleyecek otomatik route-inventory guard/regresyon kontrolü eklemek.
 2. personal_data_access_logs için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
 3. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
 4. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
