@@ -13,7 +13,7 @@ class CrmCompletionTest extends TenantTestCase {
   $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_list')->count()));
   $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_download')->count()));
   $other=$this->createTenant();$user=$this->makeUser('company_admin',[],$other);$this->actingAsTenantUser($user,'web',$other)->get('/api/v1/crm/documents/'.$id)->assertNotFound();
-  $this->actingAsTenantUser($admin)->deleteJson('/api/v1/crm/documents/'.$id)->assertOk();$this->getJson('/api/v1/crm/alerts')->assertJsonCount(0,'data');
+  $this->actingAsTenantUser($admin)->putJson('/api/v1/crm/documents/'.$id.'/retention',['document_type'=>'vehicle_registration','purpose'=>'Araç uygunluğunu doğrulama','legal_basis'=>'İş ilişkisinin yürütülmesi; firma hukuk birimince teyit edilecek','legal_hold'=>false])->assertOk();$this->deleteJson('/api/v1/crm/documents/'.$id)->assertOk();$this->getJson('/api/v1/crm/alerts')->assertJsonCount(0,'data');
   $this->assertSame(1,$this->inTenant(fn()=>DB::table('personal_data_access_logs')->where('action','crm_document_delete')->count()));
  }
  public function test_sensitive_crm_fields_are_encrypted_at_rest_and_decrypted_for_authorized_users():void{
