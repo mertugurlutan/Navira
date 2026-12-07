@@ -83,6 +83,12 @@ jobs:
         uses: actions/checkout@v5
       - name: Test backup hook ordering and failure handling
         run: bash scripts/test-backup-hook.sh
+      - name: Install age for encrypted restore tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+      - name: Test encrypted and plaintext manual restore
+        run: bash scripts/test-encrypted-manual-restore.sh
 
   laravel-tests:
     name: Laravel feature tests (SQLite)
