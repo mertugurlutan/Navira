@@ -219,7 +219,7 @@ Başarılı `places/autocomplete` ve `places/details/{placeId}` çağrıları te
 
 ## 2026-12-07 — APP_KEY rotasyonu (PR #54)
 
-`APP_PREVIOUS_KEYS` desteği ve `app:rotate-encryption-key` komutu eklendi. Komut merkezi `platform_users.totp_secret` ve `integration_api_tokens.signature_secret` alanları ile tenant `users.phone`, `drivers.license_no`, `crm_records.details` ve `crm_profiles.details` hassas alanlarını yeni APP_KEY ile tekrar şifreler. `--dry-run` yalnızca kapsam sayar; hata durumunda eski anahtarlar korunmalı. PR #54 CI doğrulaması sürmektedir.
+`APP_PREVIOUS_KEYS` desteği ve `app:rotate-encryption-key` komutu eklendi. Komut merkezi `platform_users.totp_secret` ve `integration_api_tokens.signature_secret` alanları ile tenant `users.phone`, `drivers.license_no`, `crm_records.details` ve `crm_profiles.details` hassas alanlarını yeni APP_KEY ile tekrar şifreler. `--dry-run` yalnızca kapsam sayar; gerçek rotasyon batch transaction'larıyla yürütülür ve hata halinde eski anahtarlar korunur. Tenant'lar merkezi DB cursor'ı açık tutmadan 50'lik gruplar halinde işlenir. PR #54 CI run [47773065937](https://github.com/mertugurlutan/Navira/actions/runs/47773065937) tamamlandı: SQLite 146 geçti/1 atlandı (979 assertion), MariaDB 147 geçti (981 assertion); mobil, Gitleaks, backup hook ve restore cleanup kontrolleri de başarılı. Merge commit: `2d9b73b1645912f79b64c89bde1ede3f33de0a34`.
 
 ## Güncel teknik öncelikler
 
