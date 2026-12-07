@@ -5,10 +5,26 @@ namespace Tests\Feature;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use App\Support\Totp;
 use Tests\TestCase;
 
 class DemoSeederTest extends TestCase
 {
+    private function enroll(Tenant $tenant, string $username): string
+    {
+        $secret = Totp::generateSecret();
+        $tenant->run(function () use ($username, $secret): void {
+            User::where('username', $username)->firstOrFail()->forceFill([
+                'totp_secret' => Crypt::encryptString($secret),
+                'totp_enabled_at' => now(),
+                'totp_last_used_step' => null,
+                'totp_recovery_codes' => [],
+            ])->save();
+        });
+        return $secret;
+    }
     use RefreshDatabase;
 
     public function test_db_seed_creates_demo_firms_and_is_idempotent(): void
@@ -25,16 +41,19 @@ class DemoSeederTest extends TestCase
             $this->assertSame(['akdeniz', 'demo', 'lara'], Tenant::orderBy('id')->pluck('id')->all());
             $demoUsers = Tenant::find('demo')->run(fn () => User::orderBy('username')->pluck('username')->all());
             $this->assertSame(['demo', 'operasyon', 'sofor1', 'sofor2'], $demoUsers);
-            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => $password, 'client' => 'web'])
+            $demoSecret = $this->enroll(Tenant::findOrFail('demo'), 'demo');
+            $akdenizSecret = $this->enroll(Tenant::findOrFail('akdeniz'), 'yonetici');
+            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => $password, 'client' => 'web', 'otp' => Totp::codeAt($demoSecret, now()->timestamp)])
                 ->assertOk()->assertJsonPath('tenant.code', 'demo');
-            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => $password, 'client' => 'mobile'])
+            Carbon::setTestNow(now()->addSeconds(30));
+            $this->postJson('/api/v1/auth/login', ['username' => 'demo@demo', 'password' => $password, 'client' => 'mobile', 'otp' => Totp::codeAt($demoSecret, now()->timestamp)])
                 ->assertOk()->assertJsonPath('tenant.code', 'demo');
             $sampleJobs = Tenant::find('demo')->run(fn () => \App\Models\Job::where('code', 'like', 'DEMO-%')->count());
             $this->assertSame(3, $sampleJobs);
             $roles = Tenant::find('akdeniz')->run(fn () => User::orderBy('id')->pluck('role')->all());
             $this->assertSame(['company_admin', 'operator', 'driver', 'driver'], $roles);
 
-            $this->postJson('/api/v1/auth/login', ['username' => 'yonetici@akdeniz', 'password' => $password, 'client' => 'web'])
+            $this->postJson('/api/v1/auth/login', ['username' => 'yonetici@akdeniz', 'password' => $password, 'client' => 'web', 'otp' => Totp::codeAt($akdenizSecret, now()->timestamp)])
                 ->assertOk()->assertJsonPath('user.role', 'company_admin');
         } finally {
             Tenant::all()->each->delete();
