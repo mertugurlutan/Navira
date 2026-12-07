@@ -114,6 +114,7 @@ export default function App() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [secondFactor, setSecondFactor] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
@@ -373,10 +374,14 @@ export default function App() {
   const login = async () => {
     setBusy(true); setError('');
     try {
-      const result = await request('/auth/login', undefined, 'POST', { username: username.trim().toLowerCase(), password, client: 'mobile' });
+      const factor = secondFactor.trim();
+      const credentials: Record<string, string> = { username: username.trim().toLowerCase(), password, client: 'mobile' };
+      if (/^[0-9]{6}$/.test(factor)) credentials.otp = factor;
+      else if (factor) credentials.recovery_code = factor;
+      const result = await request('/auth/login', undefined, 'POST', credentials);
       const value: Session = { token: result.token, user: result.user, tenant: result.tenant };
       await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(value));
-      setPassword(''); setSelectedDate(dateInZone(value.tenant.timezone || 'Europe/Istanbul')); setSession(value);
+      setPassword(''); setSecondFactor(''); setSelectedDate(dateInZone(value.tenant.timezone || 'Europe/Istanbul')); setSession(value);
     } catch (e) { setError(e instanceof Error ? e.message : 'Giriş başarısız.'); }
     finally { setBusy(false); }
   };
@@ -597,6 +602,7 @@ export default function App() {
       <Text style={styles.muted}>Firma koduyla birlikte kullanıcı adı girin.</Text>
       <TextInput accessibilityLabel="Kullanıcı adı ve firma kodu" autoCapitalize="none" autoCorrect={false} placeholder="kullanıcıadı@firmakodu" value={username} onChangeText={setUsername} style={styles.input} />
       <TextInput accessibilityLabel="Şifre" placeholder="Şifre" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={login} style={styles.input} />
+      <TextInput accessibilityLabel="İki aşamalı doğrulama kodu veya kurtarma kodu" placeholder="6 haneli kod veya kurtarma kodu" autoCapitalize="characters" autoCorrect={false} value={secondFactor} onChangeText={setSecondFactor} onSubmitEditing={login} style={styles.input} />
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       <Button label={busy ? 'Giriş yapılıyor…' : 'Giriş yap'} onPress={login} disabled={busy || !username || !password} />
       <Text style={styles.loginHint}>Firma: kullanıcıadı@firmakodu (ör. gazi@gotransfer)  ·  Demo: demo@demo / demo1234</Text>
