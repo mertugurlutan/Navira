@@ -144,4 +144,28 @@ class ProductionReadinessTest extends TenantTestCase
         }
     }
 
+    public function test_missing_queue_table_is_not_reported_as_healthy(): void
+    {
+        $central = config('tenancy.database.central_connection') ?: config('database.default');
+        config([
+            'queue.default' => 'database',
+            'queue.connections.database.connection' => $central,
+            'queue.connections.database.table' => 'missing_queue_jobs',
+        ]);
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL Queue table is on the central DB and not named "jobs"')
+            ->expectsOutputToContain('WARN No queued work older than 10 minutes (queue:work running) — Queue tablosu bulunamadı veya okunamadı')
+            ->assertFailed();
+    }
+
+    public function test_invalid_scheduler_heartbeat_is_reported_instead_of_crashing_readiness(): void
+    {
+        Cache::forever('scheduler:last_run', 'not-a-valid-timestamp');
+
+        $this->artisan('app:production-readiness')
+            ->expectsOutputToContain('FAIL Scheduler ran in the last 5 minutes (cron schedule:run)')
+            ->assertFailed();
+    }
+
 }
