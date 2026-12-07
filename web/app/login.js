@@ -12,7 +12,7 @@ document.getElementById('f').onsubmit = async e => {
   const button = e.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true;button.textContent='Giriş yapılıyor…';e.currentTarget.setAttribute('aria-busy','true');
   document.getElementById('e').textContent = '';
-  try { const session = await login(document.getElementById('u').value, document.getElementById('p').value); go(session.role); }
+  try { const session = await login(document.getElementById('u').value, document.getElementById('p').value, 'web', document.getElementById('t').value); go(session.role); }
   catch (error) { document.getElementById('e').textContent = error.message; }
   finally { button.disabled = false;button.textContent='Giriş yap';document.getElementById('f').setAttribute('aria-busy','false'); }
 };
