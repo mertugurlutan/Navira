@@ -264,7 +264,7 @@ PR #65 CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs
 
 ## Güncel açık kararlar ve canlı ortam bağımlılıkları
 
-1. Veri sorumlusu/hukuk/İK/muhasebe tarafından belge türü bazlı amaç, hukuki dayanak ve saklama sürelerini onaylamak; diğer erişim logları ve operasyonel audit olaylarının sürelerini amaç bazında belirlemek. Otomatik prune kapalı kalacak.
+1. Hazırlanan CRM Belge Saklama Matrisi Taslağı'nı veri sorumlusu/hukuk/İK/muhasebe ile onaylamak; diğer erişim logları ve operasyonel audit olaylarının sürelerini amaç bazında belirlemek. Otomatik prune kapalı kalacak.
 2. Üretim APP_KEY, APP_PREVIOUS_KEYS, age recipient/identity ve off-site yedek depolamasını gerçek güvenli ortamlarda yapılandırmak; gerçek anahtarlarla kontrollü rotasyon/restore provası yapmak.
 3. DB disk/TDE şifrelemesini, hosting, DNS/SSL, gerçek API servis anahtarları ve push kimlik bilgilerini canlı ortam hazır olduğunda doğrulamak.
 4. EAS proje UUID'si ve Expo/Apple/Google hesap erişimi sağlandığında imzalı Android/iOS build, gerçek cihaz/push testleri ve mağaza dağıtımını yapmak.
