@@ -249,12 +249,17 @@ PR #65 ile readiness kontrolleri yalnızca biçimsel önek kontrolünden çıkar
 
 PR #65 CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs/47781526509) tüm kontrollerde başarılı: MariaDB 159 test geçti (1102 assertion); SQLite 156 geçti/3 atlandı (1071 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Merge commit: `06e04de65824dbb91b91a5ab8d08160f957181e8`.
 
+## 2026-12-07 — KVKK saklama teknik kontrolleri (PR #68–#70)
+
+- PR #68: `privacy:access-log-retention-report [--tenant=ID]` tenant ve platform erişim loglarını eylem bazında, yalnızca aggregate yaş bantlarıyla raporlar. IP, aktör veya detay göstermez; hiçbir kayıt silmez.
+- PR #69: CRM belgelerine tür, amaç, hukuki dayanak, saklama başlangıç/bitişi, legal hold/gerekçe ve inceleme zamanı eklendi. İncelenmemiş veya hukuki bekletmedeki belgeler silinemez; asgari saklama tarihi dolmadan manuel silme engellenir. Web belge arşivine inceleme formu eklendi.
+- PR #70: İmha kayıtları (`privacy_anonymize_jobs`, `privacy_anonymize_driver_locations`, `crm_document_delete`) ayrı sınıfa alındı ve en az 3 yıl korunması gerektiği raporda belirtilir. Diğer erişim olayları ve belge yönetim olayları politika kararı bekleyen sınıflarda gösterilir. Otomatik prune kapalıdır.
+
 ## Güncel teknik öncelikler
 
-1. `personal_data_access_logs` için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.
-2. CRM belge türleri için belge sınıfı, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold alanlarını netleştirmek; belge bazlı otomatik silme kapalı kalacak.
-3. APP_KEY saklama/rotasyon ve DB disk/TDE şifrelemesini canlı altyapıda doğrulamak; age anahtar çiftini ayrı güvenli ortamlara kurup şifreli yedeği gerçek ortamda geri yüklemek.
-4. APP_KEY rotasyonunu ve age şifreli yedek restore akışını gerçek üretim benzeri ortamda prova etmek.
-5. Alan adı/hosting kararı sonrasında canlı API, entegrasyon, yedekleme ve geri yükleme testlerini tamamlamak.
+1. Veri sorumlusu/hukuk/İK/muhasebe tarafından belge türü bazlı amaç, hukuki dayanak ve saklama sürelerini onaylamak.
+2. Diğer erişim logları ve operasyonel audit olayları için saklama sürelerini amaç bazında onaylamak; otomatik prune ancak onaydan sonra tasarlanacak.
+3. APP_KEY saklama/rotasyon ve age şifreli yedek/restore prosedürünü üretim benzeri ortamda prova etmek (gerçek anahtarlar/uzak altyapı kurulumu canlı ortam aşamasına aittir).
+4. DB disk/TDE şifrelemesini, hosting, DNS/SSL, gerçek servis anahtarları ve gerçek cihaz dağıtımını canlı ortam hazır olduğunda doğrulamak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
