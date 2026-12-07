@@ -4,11 +4,13 @@ Bu dosyanın aşağısındaki 26 Kasım ve daha eski maddeler tarihsel talep/ça
 
 ## Şu an açık olan ana işler
 
-- [ ] PR #42–#48 sonrasında hassas kişisel veri içeren GET uçlarını gerçek Laravel route listesiyle karşılaştırıp erişim denetimi kapsamını doğrulamak.
+PR #54 — APP_KEY rotasyon aracı — tamamlandı ve CI doğrulandı. Üretim ortamında gerçek anahtarlarla kontrollü prova hâlâ açık iştir.
+
+- [ ] PR #42–#48 ve #52 sonrasında hassas kişisel veri içeren GET uçlarını gerçek Laravel route listesiyle karşılaştırıp erişim denetimi kapsamını doğrulamak.
 - [ ] Erişim logları için amaç bazlı saklama sınıflarını tasarlamak; imha/anonimleştirme işlem kayıtlarını en az 3 yıl korumak. Onay olmadan otomatik silme eklememek.
 - [ ] CRM belge türleri için hukuki dayanak, saklama süresi, başlangıç/bitiş ve legal hold matrisini karara bağlamak.
 - [ ] PR #51 age tabanlı şifreli yedek/restore desteğini üretim ortamında yapılandırmak; private identity'yi ayrı saklamak, eski plaintext yedekleri güvenli şekilde ele almak ve gerçek restore testi yapmak.
-- [ ] APP_KEY saklama/rotasyon ve veritabanı disk şifrelemesini canlı altyapıda doğrulamak.
+- [ ] PR #54 ile eklenen APP_KEY rotasyonunu gerçek üretim benzeri ortamda prova etmek; APP_PREVIOUS_KEYS saklama penceresini ve eski yedeklerle geri yükleme prosedürünü doğrulamak. Veritabanı disk/TDE şifrelemesini canlı altyapıda teyit etmek.
 - [ ] NAV-001 eşzamanlı atama/pasifleştirme için iki ayrı HTTP isteğiyle endpoint seviyesinde regresyon testi eklemek.
 - [ ] Alan adı ve hosting kararı sonrası canlı API/entegrasyon, yedekleme ve geri yükleme testlerini yapmak.
 

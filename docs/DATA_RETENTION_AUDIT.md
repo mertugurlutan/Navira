@@ -1,7 +1,7 @@
 # Navira — KVKK Veri Envanteri ve Saklama/İmha Değerlendirmesi
 
 > Durum: Teknik değerlendirme taslağı; veri sorumlusu tarafından onaylanmış hukuki politika değildir.  
-> Son inceleme: 7 Aralık 2026 (PR #54 dahil)  
+> Son inceleme: 7 Aralık 2026 (PR #54 CI doğrulaması ve merge dahil)  
 > Kapsam: Navira tenant uygulamasında tutulan transfer, CRM, belge, erişim ve anonimleştirme kayıtları.
 
 ## 1. Amaç ve temel ilkeler
@@ -99,7 +99,7 @@ Bu komut CRM sürücü profillerini, cari kartları veya CRM belge dosyalarını
 - `users.username` ve `users.name` şifrelenmez: username kimlik doğrulama/benzersizlik, name ise ekranlarda gösterim ve sıralama için kullanılmaktadır. Bunların şifrelenmesi ayrı arama/sıralama tasarımı gerektirir.
 - Şifreli değerler enc:v1: sürüm işareti taşır. Yetkili CRM API yanıtları veriyi uygulama katmanında çözer.
 - Şifreleme APP_KEY değerine bağlıdır. Bu anahtar güvenli secret yönetiminde tutulmalı, yedeklenmeli ve erişimi sınırlandırılmalıdır.
-- APP_KEY kaybı veya plansız rotasyonu, mevcut şifreli verilerin çözülememesine neden olabilir. Anahtar rotasyonu, eski anahtarla çözme ve yeni anahtarla yeniden şifreleme planıyla yapılmalıdır.
+- APP_KEY kaybı veya plansız rotasyonu, mevcut şifreli verilerin çözülememesine neden olabilir. PR #54 ile `APP_PREVIOUS_KEYS` ve `app:rotate-encryption-key` komutu eklendi. Komut merkezi `platform_users.totp_secret` / `integration_api_tokens.signature_secret` alanlarını ve tenant `users.phone`, `drivers.license_no`, `crm_records.details`, `crm_profiles.details` alanlarını yeni APP_KEY ile yeniden şifreler. `--dry-run` veri değiştirmeden kapsam sayar; gerçek işlem 100 kayıtlık transaction batch'leri ve tenant başına güvenli bağlantı geçişi kullanır. Önce eski anahtar `APP_PREVIOUS_KEYS` içinde tutulmalı, dry-run ve yedek/restore denemesi yapılmalı, ardından rotasyon çalıştırılmalı; eski anahtar ancak ona bağlı yedekler ve diğer ciphertext'ler artık geri yüklenmeyecek/çözülmeyecek hale geldikten sonra kaldırılmalıdır. PR #54 CI run [47773065937](https://github.com/mertugurlutan/Navira/actions/runs/47773065937) SQLite ve MariaDB regresyonlarını başarıyla tamamladı.
 - Bu kod değişikliği veritabanı sunucusunun disk/TDE şifrelemesini kanıtlamaz. PR #51 ile `scripts/backup.sh` age public recipient kullanarak DB dump'ları ve dosya arşivini tek bir şifreli `backup.tar.gz.age` paketine alır; şifreli modda plaintext dump'lar yedek setinden kaldırılır. `BACKUP_ENCRYPTION_REQUIRED=true` production readiness kontrolünde zorunlu tutulur. `scripts/restore-test.sh` şifreli paketin checksum'unu doğrular, uygulama sunucusunda tutulmayan `BACKUP_AGE_IDENTITY_FILE` ile açar ve geçici DB'lere restore testi yapar. Önceden oluşturulmuş eski plaintext yedekler otomatik şifrelenmez; PR #53 ile `scripts/encrypt-existing-backup.sh` aracı checksum doğrulaması sonrası tek tek yedek setlerini şifreli pakete dönüştürür ve plaintext dump/storage dosyalarını kaldırır. Eski yedekler güvenli şekilde dönüştürülmeli veya saklama politikasına göre imha edilmelidir. Üretim ortamında age anahtarının kurulumu ve gerçek yedek/restore denemesi ayrıca yapılmalıdır.
 - Cari ad/unvan ve operasyonel arama için kullanılan bazı tanımlayıcı alanlar bu PR kapsamındaki alan bazlı şifrelemeye dahil değildir; erişim kontrolü ve veri minimizasyonu ayrıca uygulanmalıdır.
 - `users.name` ve `users.username` normal sütunlarda kalır; ekranlarda gösterim/sıralama ve kimlik doğrulama/benzersizlik için gereklidir. Bu alanlar için ayrı arama/sıralama tasarımı olmadan şifreleme yapılmamalıdır.
@@ -124,7 +124,7 @@ Bu eşleştirme listesi tüm API uçlarının kesin olarak kapsandığı anlamı
 - [ ] İmha kayıtlarının en az 3 yıl korunması için yedekler ve log saklama politikası doğrulansın.
 - [ ] Diğer erişim logları için amaç bazlı saklama süresi, erişim yetkisi, dışa aktarma ve imha akışı kararlaştırılsın; 3 yıl tüm erişim kayıtları için otomatik kanuni süre olarak kabul edilmesin.
 - [ ] age public recipient ve ayrı restore identity üretim ortamında güvenli biçimde yapılandırılsın; eski plaintext yedek setleri `scripts/encrypt-existing-backup.sh` ile güvenli şekilde dönüştürülüp/retention'a göre imha edilsin.
-- [ ] APP_KEY rotasyonu gerekiyorsa PR #54 `app:rotate-encryption-key` komutunu gerçek yedek/restore testi ve `APP_PREVIOUS_KEYS` saklama penceresiyle üretimde uygula.
+- [ ] APP_KEY rotasyon prosedürünü gerçek üretim benzeri ortamda prova et: `APP_PREVIOUS_KEYS` tanımla, dry-run yap, şifreli yedek alıp restore et, rotasyonu çalıştır ve yeni anahtar tek başına iken kritik verileri doğrula; eski anahtarı yalnızca bağlı yedeklerin saklama süresi dolduktan sonra kaldır.
 - [ ] Şifreli yedek gerçek üretim benzeri ortamda geri yüklensin; veritabanı disk şifrelemesi, APP_KEY saklama/rotasyon ve felaket kurtarma prosedürü canlı altyapıda test edilsin.
 - [ ] Nihai saklama ve imha politikası veri sorumlusu tarafından onaylansın; teknik otomasyon ancak bu onaydan sonra belge türleri için ayrı ayrı test edilerek açılsın.
 
