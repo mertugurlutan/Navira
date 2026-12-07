@@ -243,6 +243,12 @@ PR #63 ile `app:production-readiness` kontrolü güçlendirildi. Kuyruk gecikmes
 
 PR #63 CI run [47778834952](https://github.com/mertugurlutan/Navira/actions/runs/47778834952) tüm kontrollerde başarılı: MariaDB 156 test geçti (1090 assertion); SQLite 153 geçti/3 atlandı (1060 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Merge commit: `949e0faa4f9605932f225b9f9709f223c30172a4`.
 
+## 2026-12-07 — Production anahtar, domain ve age recipient doğrulaması (PR #65)
+
+PR #65 ile readiness kontrolleri yalnızca biçimsel önek kontrolünden çıkarıldı. `APP_KEY` strict Base64 olarak çözülür ve seçili AES cipher'ın beklediği 16/32 byte uzunluğuyla eşleşmelidir. `APP_URL` HTTPS yanında geçerli gerçek hostname olmalı; localhost, IP adresleri ve reserved example/test domain'leri reddedilir. `BACKUP_AGE_RECIPIENT` için age Bech32 karakter kümesi, uzunluk ve checksum doğrulanır. Age recipient tenant DB kontrollerinden önce global config'ten alınır.
+
+PR #65 CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs/47781526509) tüm kontrollerde başarılı: MariaDB 159 test geçti (1102 assertion); SQLite 156 geçti/3 atlandı (1071 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı. Merge commit: `06e04de65824dbb91b91a5ab8d08160f957181e8`.
+
 ## Güncel teknik öncelikler
 
 1. `personal_data_access_logs` için imha kayıtlarını en az 3 yıl koruyan; diğer erişim loglarını ayrı amaç/süre sınıflarıyla yöneten saklama tasarımı hazırlamak. Onay olmadan otomatik prune açılmayacak.

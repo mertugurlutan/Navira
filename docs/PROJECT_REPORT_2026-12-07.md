@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #63
+> Son tamamlanan değişiklik: PR #65
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı, PR #63 ile production-readiness kuyruk ve yedek kontrollerinin hata dayanıklılığı, PR #65 ile APP_KEY/APP_URL/age recipient doğrulaması tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -120,6 +120,14 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 - Bozuk backup success marker ve scheduler heartbeat, komutu fatal error ile düşürmek yerine readiness FAIL sonucuna dönüşür.
 - **PR:** [#63 — Harden production readiness queue and backup checks](https://github.com/mertugurlutan/Navira/pull/63). Merge commit `949e0faa4f9605932f225b9f9709f223c30172a4`. CI run [47778834952](https://github.com/mertugurlutan/Navira/actions/runs/47778834952) başarılı: MariaDB 156 geçti (1090 assertion), SQLite 153 geçti/3 atlandı (1060 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı.
 
+### PR #65 — Production APP_KEY, APP_URL ve age recipient doğrulaması
+
+- `APP_KEY` strict Base64 olarak çözülür ve `app.cipher` ayarına göre 16 veya 32 byte uzunluğunda olmalıdır.
+- `APP_URL` için HTTPS yeterli sayılmaz: geçerli hostname istenir; localhost, IP literal ve reserved example/test domain'leri reddedilir.
+- `BACKUP_AGE_RECIPIENT` için `age1` public recipient biçimi, karakter kümesi, uzunluk ve Bech32 checksum doğrulanır.
+- Tenant DB kontrolü sırasında tenancy bootstrapper'larının bağlantı bağlamı değiştirmesinden etkilenmemesi için global age recipient komut başlangıcında yakalanır.
+- **PR:** [#65 — Validate production APP_KEY, domain and age recipient](https://github.com/mertugurlutan/Navira/pull/65). Merge commit `06e04de65824dbb91b91a5ab8d08160f957181e8`. CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs/47781526509) başarılı: MariaDB 159 geçti (1102 assertion), SQLite 156 geçti/3 atlandı (1071 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı.
+
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
 Önceki PR'larla ana dala alınmış temel kontroller:
@@ -179,7 +187,7 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 
 ## 7. Sonuç
 
-Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
+Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim, veri koruma ve üretim öncesi readiness false-positive/yanlış yapılandırma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
