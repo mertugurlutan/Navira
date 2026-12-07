@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #56
+> Son tamamlanan değişiklik: PR #59
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile authenticated GET route envanteri denetimi ve controller-level audit regresyonları tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -89,6 +89,20 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 - CRM belge listesi, workspace export ve araç gider makbuzu indirme logları için actor/scope/count doğrulayan test eklendi; dosya veya kişisel veri içeriğinin loga girmediği doğrulandı.
 - **PR:** [#56 — Add regression coverage for controller-level personal data reads](https://github.com/mertugurlutan/Navira/pull/56). Merge edildi; commit `861e73bcac88ecc6178a374d21937a736ebd47be`.
 
+### PR #58 — Authenticated GET route-inventory guard
+
+- 39 tenant ve 3 platform GET route açık envantere alındı.
+- Tenant GET uçlarının `RecordCrmActivity`, platform GET uçlarının `PlatformAuthenticate` middleware'inden geçtiği doğrulanıyor.
+- Yeni/değişen GET route envanter güncellemesi ve audit stratejisi incelemesi olmadan CI'dan geçemiyor.
+- **PR:** [#58 — Guard authenticated GET route audit coverage](https://github.com/mertugurlutan/Navira/pull/58). Merge edildi; commit `3ebb6d19ee8464039f50052bbaddf2d5d1e851ca`. CI run [47774738529](https://github.com/mertugurlutan/Navira/actions/runs/47774738529) başarılı.
+
+### PR #59 — NAV-001 endpoint lock-order regresyonu
+
+- Job assignment, driver deactivation ve company-user deactivation gerçek API endpoint'leri üzerinden çağrıldı.
+- MariaDB query listener ile tüm bu endpoint'lerde `drivers` kilidinin `users` kilidinden önce alındığı doğrulandı.
+- İki bağlantılı satır-kilidi testi korunuyor. Bu, gerçek paralel HTTP isteği testi değildir; paralel yarış testi hâlâ açık.
+- **PR:** [#59 — Verify driver lock order through API endpoints](https://github.com/mertugurlutan/Navira/pull/59). Merge edildi; commit `20a991f0abb68d96b249348f51ad787ce21e29f0`. CI run [47775502261](https://github.com/mertugurlutan/Navira/actions/runs/47775502261) başarılı: SQLite 148 geçti/2 atlandı (1047 assertion), MariaDB 150 geçti (1062 assertion).
+
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
 Önceki PR'larla ana dala alınmış temel kontroller:
@@ -128,23 +142,23 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 
 | Öncelik | Konu | Mevcut durum / gereken karar |
 |---|---|---|
-| Yüksek | Erişim denetimi tamlığı | PR #56 ile mevcut route envanteri karşılaştırıldı; yeni GET route eklemelerinde boşluk oluşmasını önleyecek otomatik guard öneriliyor |
+| Yüksek | Erişim denetimi tamlığı | PR #58 route-inventory guard eklendi; controller-level audit testleri PR #56 ile tamamlandı |
 | Yüksek | CRM belge saklama | Belge türü, amaç, hukuki dayanak, saklama başlangıcı/bitişi ve legal hold matrisi eksik; otomatik silme kapalı kalmalı |
 | Yüksek | APP_KEY yönetimi | Güvenli secret saklama, yedekleme, erişim ve kontrollü rotasyon prosedürü canlı ortamda doğrulanmalı |
 | Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
-| Orta | NAV-001 eşzamanlılık | Veritabanı kilit testi mevcut; iki ayrı HTTP isteğiyle endpoint seviyesi regresyon testi eklenmeli |
+| Orta | NAV-001 eşzamanlılık | PR #59 üç endpoint'te driver→user SQL kilit sırasını doğruluyor; iki ayrı HTTP isteğiyle gerçek paralel yarış testi hâlâ açık |
 | Orta | Canlı servis doğrulaması | Alan adı/hosting kararı sonrası API, entegrasyon ve gerçek servis anahtarı testleri yapılmalı |
 | Orta | Üretim/mağaza dağıtımı | DNS, SSL, hosting, mobil mağaza ve gerçek cihaz adımları henüz canlı doğrulanmış değil |
 
 ## 6. Önerilen sonraki çalışma sırası
 
-1. Yeni hassas GET route eklemelerinde audit eşleştirmesi yoksa CI'ı başarısız kılacak otomatik route-inventory guard ekle.
+1. NAV-001 için iki bağımsız HTTP isteğiyle gerçek eşzamanlı atama/devre dışı bırakma yarış testi ekle.
 2. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
 3. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
 4. APP_KEY ve DB at-rest şifrelemesini üretim altyapısında doğrula; yedek scriptine şifreli arşiv/restore akışı ekle ve şifreli yedeği geri yükleyerek test et.
-5. NAV-001 endpoint eşzamanlılık testini ekle.
+5. Üretim benzeri ortamda APP_KEY rotasyonu ve age şifreli yedek restore provasını tamamla.
 6. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
 
 ## 7. Sonuç
