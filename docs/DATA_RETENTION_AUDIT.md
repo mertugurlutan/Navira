@@ -130,6 +130,8 @@ Yeni belge alanları: `document_type`, `purpose`, `legal_basis`, `retention_star
 
 ## 9. Açık hukuki ve operasyonel kararlar
 
+Belge türü bazlı ilk çalışma için [CRM Belge Saklama Matrisi Taslağı](CRM_DOCUMENT_RETENTION_MATRIX_DRAFT.md) hazırlandı. Taslak, VUK/TTK kapsamını yalnızca ilgili kayıtlarla sınırlar; süreleri otomatik sisteme uygulamaz ve veri sorumlusu/hukuk/muhasebe onayı bekler.
+
 - [ ] Veri sorumlusu/veri işleyen rolleri ve müşteri sözleşmeleri teyit edilsin.
 - [ ] Sürücü, araç, cari ve CRM belge türleri için amaç, hukuki sebep, veri sahibi grubu ve alıcı gruplarını içeren ayrıntılı işleme envanteri hazırlansın.
 - [ ] Sürücü kimlik/ehliyet/SRC/psikoteknik, araç ruhsat/sigorta ve cari vergi/IBAN alanları için muhasebe, İK ve hukuk görüşüyle süreler kararlaştırılsın.
