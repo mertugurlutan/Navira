@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Support\Totp;
+use App\Support\TenantStaffTotpEnrollment;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TenantTestCase;
 
 class AuthTest extends TenantTestCase
@@ -238,6 +240,51 @@ class AuthTest extends TenantTestCase
             'client' => 'web',
             'otp' => Totp::codeAt($otherSecret, now()->timestamp),
         ])->assertOk();
+    }
+
+
+    public function test_staff_totp_reset_rotates_secret_and_revokes_existing_sessions(): void
+    {
+        $user = $this->makeUser('operator', ['username' => 'ayse']);
+        $token = $this->tokenFor($user, 'web');
+        $newSecret = Totp::generateSecret();
+        $recoveryCodes = Totp::generateRecoveryCodes();
+
+        $enrolled = $this->inTenant(fn () => app(TenantStaffTotpEnrollment::class)->enroll(
+            $user,
+            $newSecret,
+            Totp::codeAt($newSecret, now()->timestamp),
+            $recoveryCodes
+        ));
+
+        $this->assertTrue($enrolled);
+        $storedSecret = $this->inTenant(fn () => $user->fresh()->totp_secret);
+        $storedCodes = $this->inTenant(fn () => $user->fresh()->totp_recovery_codes);
+        $this->assertSame($newSecret, Crypt::decryptString($storedSecret));
+        $this->assertCount(10, $storedCodes);
+        $this->assertNotSame($recoveryCodes[0], $storedCodes[0]);
+        $this->assertSame(0, $this->inTenant(fn () => $user->tokens()->count()));
+
+        $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_invalid_totp_reset_does_not_change_the_existing_factor(): void
+    {
+        $user = $this->makeUser('operator', ['username' => 'ayse']);
+        $before = $this->inTenant(fn () => $user->fresh()->totp_secret);
+        $token = $this->tokenFor($user, 'web');
+        $newSecret = Totp::generateSecret();
+
+        $enrolled = $this->inTenant(fn () => app(TenantStaffTotpEnrollment::class)->enroll(
+            $user,
+            $newSecret,
+            'not-a-code',
+            Totp::generateRecoveryCodes()
+        ));
+
+        $this->assertFalse($enrolled);
+        $this->assertSame($before, $this->inTenant(fn () => $user->fresh()->totp_secret));
+        $this->assertSame(1, $this->inTenant(fn () => $user->tokens()->count()));
     }
 
 }
