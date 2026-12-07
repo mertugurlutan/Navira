@@ -3,11 +3,11 @@
 > Rapor tarihi: 7 Aralık 2026  
 > Repository: mertugurlutan/Navira  
 > İncelenen ana dal: main  
-> Son tamamlanan değişiklik: PR #59
+> Son tamamlanan değişiklik: PR #61
 
 ## 1. Yönetici özeti
 
-Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri tamamlanmıştır.
+Navira'nın mevcut mimarisi korunarak güvenlik, veri gizliliği, denetim izi ve operasyonel dayanıklılık eksikleri adım adım kapatılmıştır. Bu rapor tarihi itibarıyla PR #48 dahil erişim denetimi çalışmaları ana dala alınmıştır. PR #51 ile şifreli yedek/restore desteği eklenmiş ve CI'nin tüm kontrolleri başarıyla tamamlanmıştır. PR #52 ile Google Places aramalarının sorgu içeriğini kaydetmeden denetim izi tutulması tamamlanmış; PR #54 ile kontrollü APP_KEY rotasyonu aracı eklenip doğrulanmış; PR #56 ile controller-level audit regresyonları, PR #58 ile authenticated GET route-inventory guard, PR #59 ile NAV-001 assignment/deactivation endpoint lock-order testleri, PR #61 ile iki ayrı HTTP süreciyle gerçek eşzamanlı atama/pasifleştirme yarışı tamamlanmıştır.
 
 Proje hâlâ geliştirme/üretim öncesi aşamadadır. Kod deposundaki testlerin başarılı olması; canlı hosting, DNS, SSL, üretim sırları, gerçek servis sağlayıcıları veya gerçek cihaz dağıtımının doğrulandığı anlamına gelmez.
 
@@ -103,6 +103,15 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 - İki bağlantılı satır-kilidi testi korunuyor. Bu, gerçek paralel HTTP isteği testi değildir; paralel yarış testi hâlâ açık.
 - **PR:** [#59 — Verify driver lock order through API endpoints](https://github.com/mertugurlutan/Navira/pull/59). Merge edildi; commit `20a991f0abb68d96b249348f51ad787ce21e29f0`. CI run [47775502261](https://github.com/mertugurlutan/Navira/actions/runs/47775502261) başarılı: SQLite 148 geçti/2 atlandı (1047 assertion), MariaDB 150 geçti (1062 assertion).
 
+### PR #61 — Gerçek eşzamanlı NAV-001 HTTP regresyonu
+
+- İki bağımsız PHP/Laravel süreci, aynı şoför için atama ve pasifleştirme endpoint'lerine eşzamanlı istek gönderir.
+- Parent bağlantı şoför satırını kilitler; iki isteğin de aynı satır kilidine ulaştığı doğrulanmadan kilit serbest bırakılmaz.
+- Atama kazanırsa açık iş nedeniyle pasifleştirme reddedilir; pasifleştirme kazanırsa pasif şoför nedeniyle atama reddedilir. Son DB durumu da iki olasılık için doğrulanır.
+- PR #59 endpoint-level driver→user kilit sırası testi ve iki bağlantılı row-lock testi korunur.
+- **PR:** [#61 — Test concurrent driver assignment and deactivation requests](https://github.com/mertugurlutan/Navira/pull/61). Merge commit `e176d96f0da923431ecb3eae4d9de2902b53520d`. CI run [47777445490](https://github.com/mertugurlutan/Navira/actions/runs/47777445490) başarılı: MariaDB 151 geçti (1078 assertion), SQLite 148 geçti/3 atlandı (1047 assertion); mobil, Gitleaks, backup hook ve restore cleanup başarılı.
+- PR #61 ayrıca restore-test cleanup sahte MySQL istemcisinin pipe girdisini tüketmesini sağlayarak `sed: Broken pipe` test flakiness'ini giderdi.
+
 ## 3. Birikmiş güvenlik ve dayanıklılık kazanımları
 
 Önceki PR'larla ana dala alınmış temel kontroller:
@@ -148,23 +157,22 @@ PR #54 doğrulama notu: key rotation regresyon testi, yeni anahtar tek başına 
 | Yüksek | Yedek şifreleme | PR #51 age tabanlı şifreli arşiv/restore ve PR #53 tarihsel yedek geçiş aracı ekler; gerçek üretim anahtar kurulumu, eski yedeklerin dönüştürülmesi ve restore denemesi açık |
 | Yüksek | DB at-rest şifreleme | MariaDB disk/TDE şifrelemesi kod deposundan doğrulanamaz; altyapı sağlayıcısında teyit edilmeli |
 | Orta | Erişim logu saklama | İmha kayıtları ve diğer erişim logları ayrı sınıflandırılmalı; otomatik prune henüz yok |
-| Orta | NAV-001 eşzamanlılık | PR #59 üç endpoint'te driver→user SQL kilit sırasını doğruluyor; iki ayrı HTTP isteğiyle gerçek paralel yarış testi hâlâ açık |
+| Orta | NAV-001 eşzamanlılık | PR #59 endpoint lock order, PR #61 iki ayrı HTTP süreciyle gerçek assignment/deactivation yarışı doğrulandı |
 | Orta | Canlı servis doğrulaması | Alan adı/hosting kararı sonrası API, entegrasyon ve gerçek servis anahtarı testleri yapılmalı |
 | Orta | Üretim/mağaza dağıtımı | DNS, SSL, hosting, mobil mağaza ve gerçek cihaz adımları henüz canlı doğrulanmış değil |
 
 ## 6. Önerilen sonraki çalışma sırası
 
-1. NAV-001 için iki bağımsız HTTP isteğiyle gerçek eşzamanlı atama/devre dışı bırakma yarış testi ekle.
-2. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
-3. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
-4. APP_KEY ve DB at-rest şifrelemesini üretim altyapısında doğrula; yedek scriptine şifreli arşiv/restore akışı ekle ve şifreli yedeği geri yükleyerek test et.
-5. Üretim benzeri ortamda APP_KEY rotasyonu ve age şifreli yedek restore provasını tamamla.
-6. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
+1. Erişim logları için veri sorumlusu onayına sunulacak saklama sınıfları ve teknik tasarım hazırla; imha kayıtlarının en az 3 yıllık korunmasını güvenceye al.
+2. CRM belge sınıflandırma ve legal hold matrisini tamamla; onay gelmeden otomatik belge silme yapma.
+3. APP_KEY ve DB at-rest şifrelemesini üretim altyapısında doğrula; şifreli yedeği gerçek ortamda geri yükleyerek test et.
+4. Üretim benzeri ortamda APP_KEY rotasyonu ve age şifreli yedek restore provasını tamamla.
+5. Alan adı/hosting kararı verildikten sonra canlıya hazırlık ve gerçek servis testlerini tamamla.
 
 ## 7. Sonuç
 
 Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, denetim ve veri koruma açıklarını kapatma yaklaşımı korunmuştur. PR #46–#48 ile tenant ve platform yönetimi okuma denetimi genişletilmiş; PR #51 ile şifreli yedek/restore desteği tamamlanmış ve tüm CI kontrolleri başarılı olmuştur. PR #52 Google Places adres arama metaverisi denetimini tamamlamıştır.
 
-Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, route bazlı audit tamlığı ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
+Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi, KVKK saklama kararları, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
 Ayrıntılı kayıtlar: [Proje durumu](PROJECT_STATUS.md) · [KVKK envanteri ve saklama değerlendirmesi](DATA_RETENTION_AUDIT.md) · [Kurulum](../KURULUM.md) · [Üretim kontrol listesi](../deploy/PRODUCTION_CHECKLIST.md)
