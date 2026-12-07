@@ -36,7 +36,6 @@ class LoginIpTest extends TenantTestCase
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/login', [
             'username' => $username.'@'.$this->tenant->id, 'password' => 'secret-pass-1', 'client' => $client,
             'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
-            'otp' => Totp::codeAt($this->staffTotpSecret, now()->timestamp),
         ]);
     }
 
