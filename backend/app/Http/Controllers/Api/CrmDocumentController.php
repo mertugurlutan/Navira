@@ -62,6 +62,10 @@ class CrmDocumentController extends Controller
             'created_at' => now(),
         ]);
 
+        $documents->each(function ($document): void {
+            $document->legal_hold = $document->legal_hold === null ? null : (bool) $document->legal_hold;
+        });
+
         return response()->json(['data' => $documents]);
     }
 
@@ -172,12 +176,13 @@ class CrmDocumentController extends Controller
             ]);
         });
 
-        return response()->json([
-            'data' => DB::table('crm_documents')->where('id', $id)->first([
-                'id', 'document_type', 'purpose', 'legal_basis', 'retention_started_on',
-                'retention_until', 'legal_hold', 'legal_hold_reason', 'retention_reviewed_at',
-            ]),
+        $result = DB::table('crm_documents')->where('id', $id)->first([
+            'id', 'document_type', 'purpose', 'legal_basis', 'retention_started_on',
+            'retention_until', 'legal_hold', 'legal_hold_reason', 'retention_reviewed_at',
         ]);
+        $result->legal_hold = $result->legal_hold === null ? null : (bool) $result->legal_hold;
+
+        return response()->json(['data' => $result]);
     }
 
     public function download(Request $request, int $id)
