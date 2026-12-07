@@ -79,7 +79,7 @@ abstract class TenantTestCase extends TestCase
                 'role' => $role,
                 'is_active' => true,
             ]);
-            if ($role === 'driver') {
+            if (in_array($role, ['operator', 'company_admin'], true)) {\n                $user->forceFill([\n                    'totp_secret' => Crypt::encryptString(self::STAFF_TOTP_SECRET),\n                    'totp_enabled_at' => now(),\n                    'totp_last_used_step' => null,\n                    'totp_recovery_codes' => [],\n                ])->save();\n            }\n            if ($role === 'driver') {
                 Driver::create(['user_id' => $user->id, 'status' => 'off_shift']);
             }
             return $user;
