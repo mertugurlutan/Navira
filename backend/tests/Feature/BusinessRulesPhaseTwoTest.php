@@ -321,12 +321,6 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
         [, $driverEndpoint] = $this->makeReadyDriver();
         [$companyUserEndpoint] = $this->makeReadyDriver();
 
-        $this->actingAsTenantUser($assignmentUser, 'mobile')
-            ->postJson('/api/v1/device-tokens', [
-                'token' => 'ExpoPushToken[endpoint-lock-order-assignment]',
-                'platform' => 'android',
-            ])->assertOk();
-
         $this->actingAsTenantUser($admin);
         $job = $this->postJson('/api/v1/jobs', $this->jobPayload())->assertCreated()->json('data');
 
