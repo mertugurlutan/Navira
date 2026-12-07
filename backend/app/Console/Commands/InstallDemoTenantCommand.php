@@ -24,6 +24,9 @@ class InstallDemoTenantCommand extends Command
         $this->info('Demo firması hazır. Giriş kullanıcı adı: demo@demo');
         $this->warn('Demo parolası (yalnızca bu terminal çıktısında gösterilir): '.$seeder->seedPassword());
         $this->line('Veritabanı: ' . Tenant::findOrFail('demo')->database()->getName());
+        $this->warn('Firma yöneticisi ve operatör girişleri için TOTP kurulumu gereklidir.');
+        $this->line('Yönetici: php artisan tenant:2fa:setup demo demo');
+        $this->line('Operasyon: php artisan tenant:2fa:setup demo operasyon');
 
         return self::SUCCESS;
     }
