@@ -12,7 +12,7 @@ class AuthTest extends TenantTestCase
         $user = $this->makeUser('operator', ['username' => 'ayse']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'username' => 'Ayse@'.strtoupper($this->tenant->id), 'password' => 'secret-pass-1', 'client' => 'web',
+            'username' => 'Ayse@'.strtoupper($this->tenant->id), 'password' => 'secret-pass-1', 'client' => 'web',\n            'otp' => Totp::codeAt(self::STAFF_TOTP_SECRET, now()->timestamp),
         ]);
 
         $response->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonPath('tenant.code', $this->tenant->id);
