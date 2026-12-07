@@ -345,16 +345,14 @@ class BusinessRulesPhaseTwoTest extends TenantTestCase
 
     private function assertEndpointUsesDriverThenUserLocks(callable $request, string $operation): void
     {
-        $connection = DB::connection();
-        $connection->flushQueryLog();
-        $connection->enableQueryLog();
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
 
         $request();
 
-        $queries = collect($connection->getQueryLog())
-            ->pluck('query')
-            ->map(fn (string $query): string => strtolower($query))
-            ->values();
+        $queries = collect($queries);
 
         $driverLockIndex = $queries->search(
             fn (string $query): bool => str_contains($query, 'from `drivers`') && str_contains($query, 'for update')
