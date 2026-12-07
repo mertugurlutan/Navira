@@ -76,7 +76,7 @@ class AuthController extends Controller
 
                 $verified = DB::transaction(function () use ($user, $d, $hasOtp): bool {
                     $locked = User::whereKey($user->id)->lockForUpdate()->first();
-                    if (!$locked || !$locked->is_active || !$locked->isStaff() || !$locked->totp_enabled_at || !$locked->totp_secret) {
+                    if (!$locked || !$locked->is_active || !$locked->isStaff() || !$locked->canUseClient($d['client']) || !Hash::check($d['password'], $locked->password) || !$locked->totp_enabled_at || !$locked->totp_secret) {
                         return false;
                     }
 
