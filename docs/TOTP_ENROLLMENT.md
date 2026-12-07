@@ -6,7 +6,7 @@ Platform yöneticilerinin doğrulaması merkezi platform kullanıcı tablosunda 
 
 ## Kurulum
 
-Her firma yöneticisi ve operatör hesabı için sunucu/uygulama konsolunda aşağıdaki komutu ayrı ayrı çalıştırın:
+Mevcut tenant veritabanlarına yeni alanları uygulamadan enrollment başlatmayın. Deploy betiği merkezi ve tüm tenant migration'larını `db:migrate-all` ile çalıştırır; manuel bakımda önce `php artisan db:migrate-all --force` tamamlanmalıdır. Ardından her firma yöneticisi ve operatör hesabı için sunucu/uygulama konsolunda aşağıdaki komutu ayrı ayrı çalıştırın:
 
 ```bash
 php artisan tenant:2fa:setup <firma-kodu> <kullanıcı-adı>

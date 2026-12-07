@@ -212,3 +212,14 @@ Bu aşamada ana mimariyi değiştirmek yerine mevcut yapının güvenlik, deneti
 Bununla birlikte proje henüz canlı üretim onayı almış sayılmamalıdır. Özellikle hukuki saklama matrisi, canlı altyapı şifreleme/anahtar yönetimi ve alan adı/hosting bağımlılıkları kapanmadan üretime geçiş tamamlanmış kabul edilmemelidir.
 
 Ayrıntılı kayıtlar: [Proje durumu](PROJECT_STATUS.md) · [KVKK envanteri ve saklama değerlendirmesi](DATA_RETENTION_AUDIT.md) · [Kurulum](../KURULUM.md) · [Üretim kontrol listesi](../deploy/PRODUCTION_CHECKLIST.md)
+
+
+## PR #74 — Firma personeli için zorunlu TOTP
+
+- `company_admin` ve `operator` rolleri için web ve mobil girişte parola sonrası TOTP veya tek kullanımlık kurtarma kodu zorunlu hale getirildi. Platform yöneticilerinin mevcut TOTP koruması korunur; şoför/karşılama rolleri ayrı politika değerlendirmesi için kapsam dışıdır.
+- Tenant migration'ı TOTP gizli anahtarı, etkinleştirme zamanı, son kullanılan adım ve kurtarma kodu hash'lerini ekler. Gizli anahtar şifreli saklanır ve APP_KEY rotasyon komutuyla yeniden şifrelenir.
+- `tenant:2fa:setup <firma-kodu> <kullanıcı-adı>` komutu authenticator kodunu doğrulamadan enrollment yapmaz. Yeniden kurulum açık onay ister; kurtarma kodlarını bir kez gösterir ve mevcut oturumları iptal eder. Kullanıcı tarafında zorunlu 2FA'yı devre dışı bırakma yoktur.
+- TOTP kodunun tekrar kullanımı kilitli transaction ile engellenir; recovery code tek kullanımlıdır. Tenant izolasyonu, enrollment gerekliliği, driver istisnası, reset/session revocation ve key rotation testleri eklendi.
+- CI run [47792209562](https://github.com/mertugurlutan/Navira/actions/runs/47792209562): SQLite 169 geçti/3 atlandı (1155 assertion), MariaDB 172 geçti (1186 assertion); mobil dependency/runtime ve Android/iOS Expo export, Gitleaks full-history, backup hook ve restore cleanup kontrolleri başarılı.
+- PR #74 merge commit: `90c5afbde2553eabe7cd2bc832c0f14064e8da50`.
+- IP binding bu PR'de kaldırılmadı. Gerçek personel TOTP enrollment ve web/mobil/recovery testleri canlı ortamda başarıyla doğrulandıktan sonra ayrı PR ile kaldırılacak.

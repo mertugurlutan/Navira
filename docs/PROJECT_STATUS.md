@@ -270,3 +270,19 @@ PR #65 CI run [47781526509](https://github.com/mertugurlutan/Navira/actions/runs
 4. EAS proje UUID'si ve Expo/Apple/Google hesap erişimi sağlandığında imzalı Android/iOS build, gerçek cihaz/push testleri ve mağaza dağıtımını yapmak.
 
 Detaylar: [7 Aralık 2026 proje raporu](PROJECT_REPORT_2026-12-07.md).
+
+
+## 2026-12-07 — Firma personeli için zorunlu TOTP (PR #74)
+
+- `company_admin` ve `operator` rollerinde parola sonrası TOTP veya tek kullanımlık kurtarma kodu web ve mobil girişte zorunludur. Platform yöneticilerindeki mevcut TOTP koruması korunmuştur; şoför ve karşılama rolleri ayrı politika değerlendirmesi için kapsam dışıdır.
+- Tenant migration'ı `users.totp_secret`, etkinleştirme zamanı, son kullanılan TOTP adımı ve hash'li kurtarma kodlarını ekler. Gizli anahtar Laravel şifrelemesiyle saklanır; APP_KEY rotasyon komutu bu alanı da yeniden şifreler.
+- `tenant:2fa:setup` komutu kurulum kodunu doğrulamadan etkinleştirme yapmaz. Reset işlemi açık onay ister, yeni kurtarma kodlarını bir kez gösterir ve mevcut oturumları iptal eder. Zorunlu personel 2FA'sı kullanıcı tarafından kapatılamaz.
+- TOTP tekrar kullanımı satır kilidi altında engellenir; kurtarma kodları tek kullanımlıdır. Login throttling mevcut parola/TOTP/kurtarma akışına uygulanır.
+- SQLite: 169 geçti, 3 atlandı (1155 assertion). MariaDB: 172 geçti (1186 assertion). Mobil dependency/runtime/Android+iOS Expo export, Gitleaks tam geçmiş taraması ve backup/restore kontrolleri başarılı.
+- [PR #74](https://github.com/mertugurlutan/Navira/pull/74) ana dala alındı.
+- Eski iki-IP web kısıtı bilinçli olarak kaldırılmadı. TOTP gerçek personel hesaplarıyla canlıya alınıp doğrulandıktan sonra kaldırılması ayrı değişikliktir.
+
+## Açık, canlı dışı sahip/onay gerektiren işler
+
+- GitHub deposu şu anda public. Tam geçmiş Gitleaks taraması başarılıdır; buna rağmen depo Private yapılmalıdır. Bağlı GitHub işlemleri repository visibility güncellemesini sunmuyor; depo sahibi Settings → General → Danger Zone üzerinden değiştirmelidir.
+- CRM belge saklama matrisi taslağı hazırdır; veri sorumlusu, hukuk, İK ve muhasebe onayı beklenir. Otomatik CRM belge silme ve erişim logu prune kapalı kalır.

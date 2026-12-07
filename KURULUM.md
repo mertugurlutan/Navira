@@ -37,6 +37,23 @@ Demo kullanıcılarının parolası `DEMO_SEED_PASSWORD` ile sunucu/yerel `.env`
 
 Bu hesapları canlı ortamda kullanma.
 
+### Firma personeli için iki aşamalı doğrulama
+
+Firma yöneticileri (`company_admin`) ve operatörler (`operator`) web ve mobil girişte parola sonrasında authenticator kodu veya tek kullanımlık kurtarma kodu girmelidir. Platform yöneticilerinin mevcut TOTP akışı ayrıdır. Şoför ve karşılama hesapları bu zorunluluğun dışındadır.
+
+Yeni migration'ları tüm tenant veritabanlarına uyguladıktan sonra her yönetici/operatör için komutu ayrı ayrı çalıştır:
+
+```bash
+cd backend
+php artisan db:migrate-all --force
+php artisan tenant:2fa:setup akdeniz yonetici
+php artisan tenant:2fa:setup akdeniz operasyon
+php artisan tenant:2fa:setup lara yonetici
+php artisan tenant:2fa:setup lara operasyon
+```
+
+Demo tenant kullanılıyorsa `demo` ve `operasyon` hesapları için firma kodu `demo` kullanılır. Komut authenticator kodunu doğrulamadan 2FA'yı etkinleştirmez; kurtarma kodlarını yalnızca bir kez gösterir. Ayrıntı: [TOTP enrollment ve reset](docs/TOTP_ENROLLMENT.md).
+
 ## 4. Gerçek firma oluştur
 
 Yetkili sistem yöneticisi yeni firma için şu komutu çalıştırır. İlk yönetici parolası terminalde gizli istenir:
@@ -111,7 +128,8 @@ Migration'lar `php artisan db:migrate-all --force` ile (merkezi + tüm firmalar,
 ## Güvenlik kuralları
 
 - **Şifre değişikliği:** kullanıcı kendi şifresini `PUT /api/v1/me/password` ile değiştirir (mevcut şifre gerekir); diğer cihazlardaki oturumları kapanır. Yönetici/operasyon bir kullanıcının şifresini sıfırlarsa o kullanıcının tüm oturumları kapanır.
-- **IP kısıtı:** web'den giren operasyon ve firma yöneticisi hesapları en fazla 2 farklı IP adresinden kullanılabilir; ilk iki adres otomatik kaydedilir. Firma yöneticisi `DELETE /api/v1/company/users/{id}/login-ips` ile sıfırlar; kilitlenen firma yöneticisini platform yöneticisi açar. Mobil uygulama ve şoförler muaftır. Sunucu bir proxy/yük dengeleyici arkasındaysa `TRUSTED_PROXIES` ayarlanmalıdır, yoksa tüm istemciler proxy IP'siyle görünür.
+- **İki aşamalı doğrulama:** firma yöneticileri ve operatörler hem web hem mobil girişte TOTP veya tek kullanımlık kurtarma kodu kullanır. Şoför/karşılama rolleri bu zorunluluğun dışındadır; platform yöneticileri merkezi TOTP akışını kullanır. Enrollment/reset: `php artisan tenant:2fa:setup <firma-kodu> <kullanıcı-adı>`.
+- **IP kısıtı:** web'den giren operasyon ve firma yöneticisi hesapları en fazla 2 farklı IP adresinden kullanılabilir; ilk iki adres otomatik kaydedilir. Firma yöneticisi `DELETE /api/v1/company/users/{id}/login-ips` ile sıfırlar; kilitlenen firma yöneticisini platform yöneticisi açar. Mobil girişte IP bağlama uygulanmaz; ancak firma yöneticisi ve operatörler için TOTP zorunludur. Şoförler mevcut IP kısıtından muaftır. Eski iki-IP koruması TOTP gerçek personel hesaplarında canlıya alınıp doğrulanana kadar tutulur. Sunucu proxy/yük dengeleyici arkasındaysa `TRUSTED_PROXIES` ayarlanmalıdır.
 - **Kullanıcı adları:** küçük harf, rakam, `.`, `_`, `-`; harf/rakamla başlar. `@` ve boşluk içeremez.
 - **CSP:** sayfalarda inline script/stil yoktur. Laravel yanıtları `Content-Security-Policy` başlığını taşır; statik dosyalar için web sunucusuna `deploy/nginx-security-headers.conf` eklenir.
 
