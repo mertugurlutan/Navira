@@ -88,7 +88,9 @@ class EncryptionKeyRotationTest extends TenantTestCase
         $this->artisan('app:rotate-encryption-key', ['--dry-run' => true])->assertExitCode(0);
         $this->assertSame($oldPhoneCipher, $this->inTenant(fn () => DB::table('users')->where('id', $user->id)->value('phone')));
 
-        $this->artisan('app:rotate-encryption-key')->assertExitCode(0);
+        $this->artisan('app:rotate-encryption-key')
+            ->expectsOutputToContain('Anahtar geçişi tamamlandı.')
+            ->assertExitCode(0);
 
         // Prove all data decrypts with the new key alone; previous keys are no longer needed for these rows.
         $this->useKeys($newKey);
