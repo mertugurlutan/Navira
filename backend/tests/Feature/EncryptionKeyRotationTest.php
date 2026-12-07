@@ -19,7 +19,7 @@ class EncryptionKeyRotationTest extends TenantTestCase
             'app.previous_keys' => array_map(fn (string $key) => 'base64:'.base64_encode($key), $previous),
         ]);
 
-        Crypt::swap(new Encrypter($current, 'AES-256-CBC', $previous));
+        Crypt::swap((new Encrypter($current, 'AES-256-CBC'))->previousKeys($previous));
     }
 
     public function test_rotation_reencrypts_central_and_tenant_secrets_and_supports_dry_run(): void
